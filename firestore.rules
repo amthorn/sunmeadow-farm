@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Assumed Data Model:
 // - Collection users (ID: Firebase Auth UID) -> fields: uid: string (required, immutable, <=128), email: string (required, immutable, verified token match or empty, <=254), displayName: string (required, <=100), role: string ('player' | 'admin', immutable for non-admins), createdAt: number (required, immutable, >0), updatedAt: number (required, >0)
-// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (0..9), farmPlots: optional list (1..10 named farm plots; active plot validated for exact 7 keys and parity with top-level farm fields), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + active-plot parity checks so worst-case plant writes stay ~657 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
+// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (0..9), farmPlots: optional list (1..10 named farm plots; active plot validated for parity with top-level farm fields and exact 7 keys without barn or 9 keys with barnId + raisedAnimals when farmPlots.size() >= 3, enforcing barn capacities 4/8/14/24 and animal tier compatibility), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + active-plot parity checks so worst-case writes stay ~730 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
 // - Collection gameSettings (ID: 'global') -> fields: globalGrowthRate: number (0.1..20), globalSeedPriceMultiplier: number (0.1..10), globalHarvestPayoutMultiplier: number (0.1..10), landCostMultiplier: number (0.1..10), dailyRewardMultiplier: number (0.1..10), plantOverrides: map (<=48 entries), chemicalOverrides: map (<=7 entries), updatedAt: number (>0), updatedBy: string (display name only, no '@' or newline, 1..100)
 //
 // Access Matrix:
@@ -68,9 +68,40 @@ service cloud.firestore {
         && crop.chemicalsApplied is list && crop.chemicalsApplied.size() <= 7;
     }
 
-    function isValidActivePlot(plot, data) {
+    function isAnimalAllowedInBarn(a, b) {
+      return a is string
+        && (a in ['chicken', 'duck', 'rabbit']
+          || (a in ['goat', 'sheep', 'pig'] && b != 'small_coop')
+          || (a in ['cow', 'alpaca', 'donkey'] && b in ['pasture_barn', 'grand_barn'])
+          || (a in ['horse', 'buffalo', 'highlandbull'] && b == 'grand_barn'));
+    }
+
+    function isValidRaisedAnimal(animal, b) {
+      return animal is map
+        && animal.size() == 3
+        && animal.id is string && animal.id.size() > 0 && animal.id.size() <= 64
+        && animal.boughtAt is number && animal.boughtAt > 0
+        && isAnimalAllowedInBarn(animal.animalId, b);
+    }
+
+    function isValidPlotBarn(plot, farmCount) {
+      let b = plot.barnId;
+      let animals = plot.raisedAnimals;
+      return farmCount >= 3
+        && b is string
+        && b in ['small_coop', 'timber_barn', 'pasture_barn', 'grand_barn']
+        && animals is list
+        && ((b == 'small_coop' && animals.size() <= 4)
+          || (b == 'timber_barn' && animals.size() <= 8)
+          || (b == 'pasture_barn' && animals.size() <= 14)
+          || (b == 'grand_barn' && animals.size() <= 24))
+        && (animals.size() == 0 || isValidRaisedAnimal(animals[animals.size() - 1], b));
+    }
+
+    function isValidActivePlot(plot, data, farmCount) {
       return plot is map
-        && plot.size() == 7
+        && ((plot.size() == 7 && !('barnId' in plot) && !('raisedAnimals' in plot))
+          || (plot.size() == 9 && 'barnId' in plot && 'raisedAnimals' in plot && isValidPlotBarn(plot, farmCount)))
         && plot.id is string && plot.id.matches('^[a-z0-9-]{3,40}$')
         && plot.index is int && plot.index >= 0 && plot.index <= 9
         && plot.name == data.farmName
@@ -86,7 +117,7 @@ service cloud.firestore {
       return plots is list
         && plots.size() >= 1 && plots.size() <= 10
         && activeIdx < plots.size()
-        && isValidActivePlot(plots[activeIdx], data);
+        && isValidActivePlot(plots[activeIdx], data, plots.size());
     }
 
     function isValidDailyAdventure(adv) {

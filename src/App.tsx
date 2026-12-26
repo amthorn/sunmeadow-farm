@@ -36,6 +36,9 @@ import {
 } from './firebase';
 import {
   applyAdventureAction,
+  areBarnsUnlocked,
+  BARN_UNLOCK_FARM_COUNT,
+  canBarnHouseAnimal,
   canPlaceCrop,
   CHEMICAL_CATALOG,
   createDefaultFarm,
@@ -45,12 +48,17 @@ import {
   EXPANSION_TIERS,
   FARM_ESTATES,
   formatCurrency,
+  getAnimalGrowthState,
+  getBarnById,
   getCropGrowthState,
   getDailyAdventureForDate,
+  getEffectiveAnimalById,
+  getEffectiveBarnCost,
   getEffectiveChemical,
   getEffectiveExpansionCost,
   getEffectiveFarmUnlockCost,
   getEffectiveSeedById,
+  getMinBarnForTier,
   getTodayDateKey,
   isChemicalUnlocked,
   isSeedUnlocked,
@@ -66,6 +74,8 @@ import {
   GlobalGameSettings,
   PlantedCrop,
   PlayerFarm,
+  RaisedAnimal,
+  ShopSubTab,
   UserAccount,
 } from './game/types';
 import {
@@ -79,7 +89,7 @@ import { GardenShop } from './components/GardenShop';
 import { DailyAdventurePanel } from './components/DailyAdventurePanel';
 import { SettingsPage } from './components/SettingsPage';
 
-const APP_VERSION = `2.3.0-retro+${__BUILD_HASH__}`;
+const APP_VERSION = `2.4.0-retro+${__BUILD_HASH__}`;
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -104,7 +114,7 @@ export function App() {
   const [farm, setFarm] = useState<PlayerFarm>(() => createDefaultFarm('preview'));
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('farm');
-  const [shopSubTab, setShopSubTab] = useState<'seeds' | 'chemicals' | 'land' | 'farms'>('seeds');
+  const [shopSubTab, setShopSubTab] = useState<ShopSubTab>('seeds');
   const [activeTool, setActiveTool] = useState<FarmTool>('plant');
   const [selectedSeedId, setSelectedSeedId] = useState<string>('radish');
   const [selectedChemicalId, setSelectedChemicalId] = useState<string>('rootboost');
@@ -1166,6 +1176,9 @@ export function App() {
           0,
           nextPlots.findIndex((p) => p.id === newPlot.id)
         );
+        const justUnlockedBarns =
+          synced.farmPlots.length < BARN_UNLOCK_FARM_COUNT &&
+          nextPlots.length >= BARN_UNLOCK_FARM_COUNT;
         return {
           nextFarm: {
             ...synced,
@@ -1180,13 +1193,328 @@ export function App() {
           },
           sound: 'expand',
           toast: {
-            text: `Purchased ${estate.name}! Switched to your new 4×4 farm plot.`,
+            text: justUnlockedBarns
+              ? `Purchased ${estate.name}! You now own 3 farms — Barns & Livestock are unlocked in the Shop!`
+              : `Purchased ${estate.name}! Switched to your new 4×4 farm plot.`,
             tone: 'success',
           },
         };
       });
     },
     [settings, ensureSignedInAndPersist]
+  );
+
+  const handleBuyBarn = useCallback(
+    (plotIndex: number, barnId: string) => {
+      const barn = getBarnById(barnId);
+      if (!barn) return;
+      const cost = getEffectiveBarnCost(barn, settings);
+
+      void ensureSignedInAndPersist(`buy_barn:${barnId}@plot${plotIndex}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        if (!areBarnsUnlocked(synced)) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Own ${BARN_UNLOCK_FARM_COUNT} farms first to unlock barns.`,
+              tone: 'warning',
+            },
+          };
+        }
+        const targetPlot = synced.farmPlots[plotIndex];
+        if (!targetPlot) return null;
+
+        const existingBarn = getBarnById(targetPlot.barnId);
+        if (existingBarn && existingBarn.tier >= barn.tier) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `${targetPlot.name} already has a ${existingBarn.name}.`,
+              tone: 'warning',
+            },
+          };
+        }
+
+        if (synced.money < cost) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Need ${formatCurrency(cost - synced.money)} more to buy ${barn.name}.`,
+              tone: 'warning',
+            },
+          };
+        }
+
+        const nextPlots = synced.farmPlots.map((p, idx) =>
+          idx === plotIndex
+            ? {
+                ...p,
+                barnId: barn.id,
+                raisedAnimals: Array.isArray(p.raisedAnimals) ? p.raisedAnimals : [],
+              }
+            : p
+        );
+        const focusedPlot = nextPlots[plotIndex];
+
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money - cost,
+            activeFarmIndex: plotIndex,
+            farmName: focusedPlot.name,
+            expansionLevel: focusedPlot.expansionLevel,
+            gridWidth: focusedPlot.gridWidth,
+            gridHeight: focusedPlot.gridHeight,
+            plantedCrops: focusedPlot.plantedCrops,
+            farmPlots: nextPlots,
+          },
+          sound: 'expand',
+          toast: {
+            text: existingBarn
+              ? `Upgraded ${targetPlot.name} to ${barn.name} (${barn.capacity} stalls)!`
+              : `Built ${barn.name} on ${targetPlot.name} (${barn.capacity} stalls) — Animals are now unlocked!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleBuyAnimal = useCallback(
+    (plotIndex: number, animalId: string, quantity: number) => {
+      const animal = getEffectiveAnimalById(animalId, settings);
+      if (!animal) return;
+      const qty = Math.max(1, Math.min(24, Math.trunc(quantity)));
+      const ts = Date.now();
+
+      void ensureSignedInAndPersist(`buy_animal:${animalId}x${qty}@plot${plotIndex}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const targetPlot = synced.farmPlots[plotIndex];
+        if (!targetPlot) return null;
+
+        const barn = getBarnById(targetPlot.barnId);
+        if (!barn) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: 'Build a barn first before buying animals.',
+              tone: 'warning',
+            },
+          };
+        }
+
+        if (!canBarnHouseAnimal(barn, animal)) {
+          const minBarn = getMinBarnForTier(animal.minBarnTier);
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `${barn.name} can’t house ${animal.name} — requires ${minBarn.name} (Tier ${animal.minBarnTier}+).`,
+              tone: 'warning',
+            },
+          };
+        }
+
+        const existingAnimals = Array.isArray(targetPlot.raisedAnimals)
+          ? targetPlot.raisedAnimals
+          : [];
+        const openStalls = Math.max(0, barn.capacity - existingAnimals.length);
+        if (openStalls < qty) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `${targetPlot.name}’s ${barn.name} only has ${openStalls} open ${
+                openStalls === 1 ? 'stall' : 'stalls'
+              }. Upgrade to a bigger barn!`,
+              tone: 'warning',
+            },
+          };
+        }
+
+        const totalCost = animal.buyCost * qty;
+        if (synced.money < totalCost) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Need ${formatCurrency(totalCost - synced.money)} more to buy ${qty}× ${animal.name}.`,
+              tone: 'warning',
+            },
+          };
+        }
+
+        const newAnimals: RaisedAnimal[] = Array.from({ length: qty }, (_, i) => ({
+          id: `animal_${ts}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+          animalId: animal.id,
+          boughtAt: ts,
+        }));
+
+        const nextPlots = synced.farmPlots.map((p, idx) =>
+          idx === plotIndex
+            ? {
+                ...p,
+                raisedAnimals: [...existingAnimals, ...newAnimals],
+              }
+            : p
+        );
+        const focusedPlot = nextPlots[plotIndex];
+
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money - totalCost,
+            activeFarmIndex: plotIndex,
+            farmName: focusedPlot.name,
+            expansionLevel: focusedPlot.expansionLevel,
+            gridWidth: focusedPlot.gridWidth,
+            gridHeight: focusedPlot.gridHeight,
+            plantedCrops: focusedPlot.plantedCrops,
+            farmPlots: nextPlots,
+          },
+          sound: 'buy',
+          toast: {
+            text: `Bought ${qty}× ${animal.name} for ${formatCurrency(totalCost)} — growing in ${targetPlot.name}’s ${barn.name}!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleSellAnimal = useCallback(
+    (plotIndex: number, animalInstanceId: string) => {
+      const ts = Date.now();
+      void ensureSignedInAndPersist(`sell_animal:${animalInstanceId}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const targetPlot = synced.farmPlots[plotIndex];
+        if (!targetPlot || !Array.isArray(targetPlot.raisedAnimals)) return null;
+
+        const animal = targetPlot.raisedAnimals.find((a) => a.id === animalInstanceId);
+        if (!animal) return null;
+        const def = getEffectiveAnimalById(animal.animalId, settings);
+        if (!def) return null;
+
+        const state = getAnimalGrowthState(animal, settings, ts);
+        if (!state.isMature) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `${def.name} is still growing — wait for full maturity to sell!`,
+              tone: 'warning',
+            },
+          };
+        }
+
+        const nextPlots = synced.farmPlots.map((p, idx) =>
+          idx === plotIndex
+            ? {
+                ...p,
+                raisedAnimals: (p.raisedAnimals || []).filter((a) => a.id !== animalInstanceId),
+              }
+            : p
+        );
+
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money + def.sellValue,
+            totalEarned: synced.totalEarned + def.sellValue,
+            totalHarvests: synced.totalHarvests + 1,
+            farmPlots: nextPlots,
+          },
+          sound: 'harvest',
+          toast: {
+            text: `Sold mature ${def.name} for +${formatCurrency(def.sellValue)}!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleSellAllMatureAnimals = useCallback(
+    (plotIndex: number) => {
+      const ts = Date.now();
+      void ensureSignedInAndPersist(`sell_all_animals@plot${plotIndex}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const targetPlot = synced.farmPlots[plotIndex];
+        if (!targetPlot || !Array.isArray(targetPlot.raisedAnimals)) return null;
+
+        let earnedTotal = 0;
+        let soldCount = 0;
+        const remaining: RaisedAnimal[] = [];
+
+        for (const animal of targetPlot.raisedAnimals) {
+          const def = getEffectiveAnimalById(animal.animalId, settings);
+          const state = getAnimalGrowthState(animal, settings, ts);
+          if (def && state.isMature) {
+            earnedTotal += def.sellValue;
+            soldCount++;
+          } else {
+            remaining.push(animal);
+          }
+        }
+
+        if (soldCount === 0) return null;
+
+        const nextPlots = synced.farmPlots.map((p, idx) =>
+          idx === plotIndex
+            ? {
+                ...p,
+                raisedAnimals: remaining,
+              }
+            : p
+        );
+
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money + earnedTotal,
+            totalEarned: synced.totalEarned + earnedTotal,
+            totalHarvests: synced.totalHarvests + soldCount,
+            farmPlots: nextPlots,
+          },
+          sound: 'harvest',
+          toast: {
+            text: `Sold ${soldCount} mature ${
+              soldCount === 1 ? 'animal' : 'animals'
+            } for +${formatCurrency(earnedTotal)}!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleReleaseAnimal = useCallback(
+    (plotIndex: number, animalInstanceId: string) => {
+      void ensureSignedInAndPersist(`release_animal:${animalInstanceId}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const targetPlot = synced.farmPlots[plotIndex];
+        if (!targetPlot || !Array.isArray(targetPlot.raisedAnimals)) return null;
+        if (!targetPlot.raisedAnimals.some((a) => a.id === animalInstanceId)) return null;
+
+        const nextPlots = synced.farmPlots.map((p, idx) =>
+          idx === plotIndex
+            ? {
+                ...p,
+                raisedAnimals: (p.raisedAnimals || []).filter((a) => a.id !== animalInstanceId),
+              }
+            : p
+        );
+
+        return {
+          nextFarm: {
+            ...synced,
+            farmPlots: nextPlots,
+          },
+          toast: { text: 'Released immature animal from barn ($0 earned).', tone: 'warning' },
+        };
+      });
+    },
+    [ensureSignedInAndPersist]
   );
 
   const handleClaimDailyReward = useCallback(() => {
@@ -1616,6 +1944,9 @@ export function App() {
             onHarvestAll={handleHarvestAll}
             onUproot={handleUproot}
             onApplyChemical={handleApplyChemical}
+            onSellAnimal={handleSellAnimal}
+            onSellAllMatureAnimals={handleSellAllMatureAnimals}
+            onReleaseAnimal={handleReleaseAnimal}
             onSwitchFarm={(idx) => handleSwitchFarm(idx, false)}
             onOpenShop={(sub) => {
               if (sub) setShopSubTab(sub);
@@ -1637,6 +1968,8 @@ export function App() {
             onUnlockChemical={handleUnlockChemical}
             onExpandLand={handleExpandLand}
             onBuyFarm={handleBuyFarm}
+            onBuyBarn={handleBuyBarn}
+            onBuyAnimal={handleBuyAnimal}
             onSwitchFarm={handleSwitchFarm}
             onJumpToPlant={(seedId) => {
               setSelectedSeedId(seedId);

@@ -78,6 +78,41 @@ export interface FarmEstateDefinition {
   };
 }
 
+export type BarnTier = 1 | 2 | 3 | 4;
+
+export interface BarnDefinition {
+  id: string;
+  name: string;
+  tagline: string;
+  tier: BarnTier;
+  capacity: number;
+  cost: number;
+  accentColor: string;
+}
+
+export interface AnimalDefinition {
+  id: string;
+  name: string;
+  tagline: string;
+  minBarnTier: BarnTier;
+  buyCost: number;
+  sellValue: number;
+  growSeconds: number;
+  accentColor: string;
+}
+
+export interface EffectiveAnimal extends AnimalDefinition {
+  baseBuyCost: number;
+  baseSellValue: number;
+  baseGrowSeconds: number;
+}
+
+export interface RaisedAnimal {
+  id: string;
+  animalId: string;
+  boughtAt: number;
+}
+
 export interface FarmPlot {
   id: string;
   index: number;
@@ -86,6 +121,8 @@ export interface FarmPlot {
   gridWidth: number;
   gridHeight: number;
   plantedCrops: PlantedCrop[];
+  barnId?: string;
+  raisedAnimals?: RaisedAnimal[];
 }
 
 export type AdventureActionType =
@@ -193,4 +230,5 @@ export type GameActionEvent =
   | { type: 'harvest'; seedId: string; footprint: SeedFootprint; earned: number };
 
 export type ActiveTab = 'farm' | 'shop' | 'adventure' | 'settings';
+export type ShopSubTab = 'seeds' | 'chemicals' | 'land' | 'farms' | 'barns' | 'animals';
 export type FarmTool = 'plant' | 'chemical';

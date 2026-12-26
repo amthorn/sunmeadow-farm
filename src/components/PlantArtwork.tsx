@@ -1,5 +1,10 @@
 import React, { useMemo } from 'react';
-import { getChemicalSpriteUrl, getPlantSpriteUrl } from '../game/pixelSprites';
+import {
+  getAnimalSpriteUrl,
+  getBarnSpriteUrl,
+  getChemicalSpriteUrl,
+  getPlantSpriteUrl,
+} from '../game/pixelSprites';
 
 interface PlantArtworkProps {
   seedId: string;
@@ -45,6 +50,49 @@ export const ChemicalArtwork: React.FC<{ chemicalId: string; size?: number }> = 
       draggable={false}
       aria-hidden="true"
       className="pixel-sprite"
+      style={{ width: size, height: size }}
+    />
+  );
+};
+
+export const BarnArtwork: React.FC<{ barnId: string; size?: number; className?: string }> = ({
+  barnId,
+  size = 56,
+  className = '',
+}) => {
+  const src = useMemo(() => getBarnSpriteUrl(barnId), [barnId]);
+
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      aria-hidden="true"
+      className={`pixel-sprite ${className}`}
+      style={{ width: size, height: size }}
+    />
+  );
+};
+
+export const AnimalArtwork: React.FC<{
+  animalId: string;
+  stage?: 'baby' | 'growing' | 'mature';
+  size?: number;
+  className?: string;
+}> = ({ animalId, stage = 'mature', size = 56, className = '' }) => {
+  const src = useMemo(() => getAnimalSpriteUrl(animalId, stage), [animalId, stage]);
+
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      aria-hidden="true"
+      className={`pixel-sprite ${className}`}
       style={{ width: size, height: size }}
     />
   );
