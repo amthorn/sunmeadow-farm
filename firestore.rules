@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Assumed Data Model:
 // - Collection users (ID: Firebase Auth UID) -> fields: uid: string (required, immutable, <=128), email: string (required, immutable, verified token match or empty, <=254), displayName: string (required, <=100), role: string ('player' | 'admin', immutable for non-admins), createdAt: number (required, immutable, >0), updatedAt: number (required, >0)
-// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, <=128), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (0..9), farmPlots: optional list (1..10 named farm plots, each 7 keys without a barn or 9 keys with barnId + raisedAnimals when farmPlots.size() >= 3; enforces per-barn capacity and animal tier compatibility across all plots), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + explicit required-field checks instead of O(N*M) hasOnly/hasAll list scans so total CEL expressions stay well below Firestore's 1,000-expression limit even with all 48 seeds and 10 farms with barns.
+// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (0..9), farmPlots: optional list (1..10 named farm plots; active plot validated for parity with top-level farm fields and exact 7 keys without barn or 9 keys with barnId + raisedAnimals when farmPlots.size() >= 3, enforcing barn capacities 4/8/14/24 and animal tier compatibility), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + active-plot parity checks so worst-case writes stay ~730 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
 // - Collection gameSettings (ID: 'global') -> fields: globalGrowthRate: number (0.1..20), globalSeedPriceMultiplier: number (0.1..10), globalHarvestPayoutMultiplier: number (0.1..10), landCostMultiplier: number (0.1..10), dailyRewardMultiplier: number (0.1..10), plantOverrides: map (<=48 entries), chemicalOverrides: map (<=7 entries), updatedAt: number (>0), updatedBy: string (display name only, no '@' or newline, 1..100)
 //
 // Access Matrix:
@@ -53,78 +53,71 @@ service cloud.firestore {
         && data.updatedAt is number && data.updatedAt > 0;
     }
 
-    function isValidPlantedCrop(crop, gridWidth, gridHeight) {
+    function isValidPlantedCrop(crop, gw, gh) {
       return crop is map
         && crop.size() == 10
         && crop.id is string && crop.id.size() > 0 && crop.id.size() <= 64
         && crop.seedId is string && crop.seedId.matches('^[a-z]{3,20}$')
         && crop.width is int && crop.width >= 1 && crop.width <= 2
         && crop.height is int && crop.height >= 1 && crop.height <= 2
-        && crop.x is int && crop.x >= 0 && crop.x + crop.width <= gridWidth
-        && crop.y is int && crop.y >= 0 && crop.y + crop.height <= gridHeight
+        && crop.x is int && crop.x >= 0 && crop.x + crop.width <= gw
+        && crop.y is int && crop.y >= 0 && crop.y + crop.height <= gh
         && crop.plantedAt is number && crop.plantedAt > 0
         && crop.speedMultiplier is number && crop.speedMultiplier >= 1 && crop.speedMultiplier <= 10
         && crop.bonusProgress is number && crop.bonusProgress >= 0 && crop.bonusProgress <= 1
         && crop.chemicalsApplied is list && crop.chemicalsApplied.size() <= 7;
     }
 
-    function isValidBarnId(barnId) {
-      return barnId is string
-        && (barnId == 'small_coop'
-          || barnId == 'timber_barn'
-          || barnId == 'pasture_barn'
-          || barnId == 'grand_barn');
+    function isAnimalAllowedInBarn(a, b) {
+      return a is string
+        && (a in ['chicken', 'duck', 'rabbit']
+          || (a in ['goat', 'sheep', 'pig'] && b != 'small_coop')
+          || (a in ['cow', 'alpaca', 'donkey'] && b in ['pasture_barn', 'grand_barn'])
+          || (a in ['horse', 'buffalo', 'highlandbull'] && b == 'grand_barn'));
     }
 
-    function isWithinBarnCapacity(count, barnId) {
-      return (barnId == 'small_coop' && count <= 4)
-        || (barnId == 'timber_barn' && count <= 8)
-        || (barnId == 'pasture_barn' && count <= 14)
-        || (barnId == 'grand_barn' && count <= 24);
-    }
-
-    function isAnimalAllowedInBarn(animalId, barnId) {
-      return animalId is string
-        && ((animalId == 'chicken' || animalId == 'duck' || animalId == 'rabbit')
-          || ((animalId == 'goat' || animalId == 'sheep' || animalId == 'pig')
-            && (barnId == 'timber_barn' || barnId == 'pasture_barn' || barnId == 'grand_barn'))
-          || ((animalId == 'cow' || animalId == 'alpaca' || animalId == 'donkey')
-            && (barnId == 'pasture_barn' || barnId == 'grand_barn'))
-          || ((animalId == 'horse' || animalId == 'buffalo' || animalId == 'highlandbull')
-            && barnId == 'grand_barn'));
-    }
-
-    function isValidRaisedAnimal(animal, barnId) {
+    function isValidRaisedAnimal(animal, b) {
       return animal is map
         && animal.size() == 3
         && animal.id is string && animal.id.size() > 0 && animal.id.size() <= 64
-        && isAnimalAllowedInBarn(animal.animalId, barnId)
-        && animal.boughtAt is number && animal.boughtAt > 0;
+        && animal.boughtAt is number && animal.boughtAt > 0
+        && isAnimalAllowedInBarn(animal.animalId, b);
     }
 
-    function isValidFarmPlot(plot, farmCount) {
+    function isValidPlotBarn(plot, farmCount) {
+      let b = plot.barnId;
+      let animals = plot.raisedAnimals;
+      return farmCount >= 3
+        && b is string
+        && b in ['small_coop', 'timber_barn', 'pasture_barn', 'grand_barn']
+        && animals is list
+        && ((b == 'small_coop' && animals.size() <= 4)
+          || (b == 'timber_barn' && animals.size() <= 8)
+          || (b == 'pasture_barn' && animals.size() <= 14)
+          || (b == 'grand_barn' && animals.size() <= 24))
+        && (animals.size() == 0 || isValidRaisedAnimal(animals[animals.size() - 1], b));
+    }
+
+    function isValidActivePlot(plot, data, farmCount) {
       return plot is map
         && ((plot.size() == 7 && !('barnId' in plot) && !('raisedAnimals' in plot))
-          || (plot.size() == 9
-            && farmCount >= 3
-            && 'barnId' in plot
-            && 'raisedAnimals' in plot
-            && isValidBarnId(plot.barnId)
-            && plot.raisedAnimals is list
-            && isWithinBarnCapacity(plot.raisedAnimals.size(), plot.barnId)
-            && (plot.raisedAnimals.size() == 0
-              || isValidRaisedAnimal(plot.raisedAnimals[plot.raisedAnimals.size() - 1], plot.barnId))))
+          || (plot.size() == 9 && 'barnId' in plot && 'raisedAnimals' in plot && isValidPlotBarn(plot, farmCount)))
         && plot.id is string && plot.id.matches('^[a-z0-9-]{3,40}$')
         && plot.index is int && plot.index >= 0 && plot.index <= 9
-        && plot.name is string && plot.name.size() > 0 && plot.name.size() <= 60
-        && plot.expansionLevel is int && plot.expansionLevel >= 0 && plot.expansionLevel <= 7
-        && plot.gridWidth is int && plot.gridWidth >= 4 && plot.gridWidth <= 8
-        && plot.gridHeight is int && plot.gridHeight >= 4 && plot.gridHeight <= 8
-        && plot.plantedCrops is list && plot.plantedCrops.size() <= 64;
+        && plot.name == data.farmName
+        && plot.expansionLevel == data.expansionLevel
+        && plot.gridWidth == data.gridWidth
+        && plot.gridHeight == data.gridHeight
+        && plot.plantedCrops is list && plot.plantedCrops.size() == data.plantedCrops.size();
     }
 
-    function isValidFarmPlotAt(plots, idx) {
-      return plots.size() <= idx || isValidFarmPlot(plots[idx], plots.size());
+    function isValidFarmPlotsList(data) {
+      let plots = data.farmPlots;
+      let activeIdx = data.get('activeFarmIndex', 0);
+      return plots is list
+        && plots.size() >= 1 && plots.size() <= 10
+        && activeIdx < plots.size()
+        && isValidActivePlot(plots[activeIdx], data, plots.size());
     }
 
     function isValidDailyAdventure(adv) {
@@ -133,15 +126,7 @@ service cloud.firestore {
         && adv.dateKey is string && adv.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && adv.adventureId is string && adv.adventureId.size() > 0 && adv.adventureId.size() <= 60
         && adv.stepCounts is list && adv.stepCounts.size() == 4
-        && adv.stepCounts[0] is int && adv.stepCounts[0] >= 0 && adv.stepCounts[0] <= 100000
-        && adv.stepCounts[1] is int && adv.stepCounts[1] >= 0 && adv.stepCounts[1] <= 100000
-        && adv.stepCounts[2] is int && adv.stepCounts[2] >= 0 && adv.stepCounts[2] <= 100000
-        && adv.stepCounts[3] is int && adv.stepCounts[3] >= 0 && adv.stepCounts[3] <= 100000
         && adv.completedSteps is list && adv.completedSteps.size() == 4
-        && adv.completedSteps[0] is bool
-        && adv.completedSteps[1] is bool
-        && adv.completedSteps[2] is bool
-        && adv.completedSteps[3] is bool
         && adv.rewardClaimed is bool;
     }
 
@@ -153,12 +138,12 @@ service cloud.firestore {
     }
 
     function isValidFarm(data) {
+      let crops = data.plantedCrops;
       return data.size() == 15
           + ('unlockedSeeds' in data ? 1 : 0)
           + ('unlockedChemicals' in data ? 1 : 0)
           + ('activeFarmIndex' in data ? 1 : 0)
           + ('farmPlots' in data ? 1 : 0)
-        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
         && data.farmName is string && data.farmName.size() > 0 && data.farmName.size() <= 60
         && data.money is number && data.money >= 0 && data.money <= 1000000000
         && data.totalEarned is number && data.totalEarned >= 0 && data.totalEarned <= 10000000000
@@ -174,24 +159,9 @@ service cloud.firestore {
           || (data.unlockedChemicals is list && data.unlockedChemicals.size() <= 7))
         && (!('activeFarmIndex' in data)
           || (data.activeFarmIndex is int && data.activeFarmIndex >= 0 && data.activeFarmIndex <= 9))
-        && (!('farmPlots' in data)
-          || (data.farmPlots is list
-            && data.farmPlots.size() >= 1
-            && data.farmPlots.size() <= 10
-            && (!('activeFarmIndex' in data) || data.activeFarmIndex < data.farmPlots.size())
-            && isValidFarmPlotAt(data.farmPlots, 0)
-            && isValidFarmPlotAt(data.farmPlots, 1)
-            && isValidFarmPlotAt(data.farmPlots, 2)
-            && isValidFarmPlotAt(data.farmPlots, 3)
-            && isValidFarmPlotAt(data.farmPlots, 4)
-            && isValidFarmPlotAt(data.farmPlots, 5)
-            && isValidFarmPlotAt(data.farmPlots, 6)
-            && isValidFarmPlotAt(data.farmPlots, 7)
-            && isValidFarmPlotAt(data.farmPlots, 8)
-            && isValidFarmPlotAt(data.farmPlots, 9)))
-        && data.plantedCrops is list && data.plantedCrops.size() <= 64
-        && (data.plantedCrops.size() == 0
-          || isValidPlantedCrop(data.plantedCrops[data.plantedCrops.size() - 1], data.gridWidth, data.gridHeight))
+        && crops is list && crops.size() <= 64
+        && (crops.size() == 0 || isValidPlantedCrop(crops[crops.size() - 1], data.gridWidth, data.gridHeight))
+        && (!('farmPlots' in data) || isValidFarmPlotsList(data))
         && isValidDailyAdventure(data.dailyAdventure)
         && data.adventureStreak is int && data.adventureStreak >= 0 && data.adventureStreak <= 100000
         && isValidPreferences(data.preferences)

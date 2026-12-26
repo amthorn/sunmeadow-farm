@@ -1254,11 +1254,18 @@ export function App() {
               }
             : p
         );
+        const focusedPlot = nextPlots[plotIndex];
 
         return {
           nextFarm: {
             ...synced,
             money: synced.money - cost,
+            activeFarmIndex: plotIndex,
+            farmName: focusedPlot.name,
+            expansionLevel: focusedPlot.expansionLevel,
+            gridWidth: focusedPlot.gridWidth,
+            gridHeight: focusedPlot.gridHeight,
+            plantedCrops: focusedPlot.plantedCrops,
             farmPlots: nextPlots,
           },
           sound: 'expand',
@@ -1349,11 +1356,18 @@ export function App() {
               }
             : p
         );
+        const focusedPlot = nextPlots[plotIndex];
 
         return {
           nextFarm: {
             ...synced,
             money: synced.money - totalCost,
+            activeFarmIndex: plotIndex,
+            farmName: focusedPlot.name,
+            expansionLevel: focusedPlot.expansionLevel,
+            gridWidth: focusedPlot.gridWidth,
+            gridHeight: focusedPlot.gridHeight,
+            plantedCrops: focusedPlot.plantedCrops,
             farmPlots: nextPlots,
           },
           sound: 'buy',
