@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import {
   AlertTriangle,
+  BookOpen,
   Compass,
   Download,
   ExternalLink,
@@ -102,6 +103,7 @@ import {
   triggerDebugFileDownload,
 } from './debug/debugLogger';
 import { FarmGrid } from './components/FarmGrid';
+import { GameGuideModal } from './components/GameGuideModal';
 import { GardenShop } from './components/GardenShop';
 import { DailyAdventurePanel } from './components/DailyAdventurePanel';
 import { SettingsPage } from './components/SettingsPage';
@@ -136,6 +138,7 @@ export function App() {
   const [selectedSeedId, setSelectedSeedId] = useState<string>('radish');
   const [selectedChemicalId, setSelectedChemicalId] = useState<string>('rootboost');
   const [rotated, setRotated] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   const [now, setNow] = useState(() => Date.now());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -2091,6 +2094,18 @@ export function App() {
         </nav>
 
         <div className="top-bar-right">
+          <button
+            id="btn-open-guide"
+            type="button"
+            className="guide-top-btn"
+            onClick={() => setIsGuideOpen(true)}
+            title="How to Play & Game Mechanics Guide"
+            aria-label="Open Mimi's Farm Guide"
+          >
+            <BookOpen size={15} />
+            <span className="guide-top-btn-label">Guide</span>
+          </button>
+
           <div className="coin-pill" title="Available coins">
             <span className="coin-glyph" aria-hidden="true">
               $
@@ -2387,6 +2402,9 @@ export function App() {
           <span>Settings</span>
         </button>
       </nav>
+
+      {/* Game Guide Modal */}
+      <GameGuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
 
       {/* Toasts */}
       <div className="toast-stack" aria-live="polite">

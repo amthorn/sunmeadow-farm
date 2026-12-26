@@ -1,0 +1,400 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BookOpen,
+  Compass,
+  FlaskConical,
+  Home,
+  Layers,
+  MapPin,
+  Sparkles,
+  Sprout,
+  TrendingUp,
+  Trophy,
+  X,
+} from 'lucide-react';
+import {
+  ANIMAL_CATALOG,
+  BARN_CATALOG,
+  BARN_UNLOCK_FARM_COUNT,
+  FARM_ESTATES,
+  FARM_TONIC_COOLDOWN_MS,
+  formatCurrency,
+  MARKET_CYCLE_MS,
+  MARKET_DECAY_STEP_MS,
+  MARKET_OVERSATURATION_UNLOCK_THRESHOLD,
+  MAX_TONICS_PER_CROP,
+  SEED_CATALOG,
+  SOIL_FULL_RECOVERY_MS,
+  SOIL_HARVEST_FATIGUE_MS,
+} from '../game/catalog';
+
+interface GameGuideModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+type GuideSection = 'all' | 'farming' | 'soil-tonics' | 'market' | 'estates-barns' | 'adventures';
+
+const GUIDE_TABS: { id: GuideSection; label: string }[] = [
+  { id: 'all', label: 'All Topics' },
+  { id: 'farming', label: 'Farming' },
+  { id: 'soil-tonics', label: 'Soil & Tonics' },
+  { id: 'market', label: 'Market' },
+  { id: 'estates-barns', label: 'Farms & Barns' },
+  { id: 'adventures', label: 'Adventures' },
+];
+
+export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose }) => {
+  const [section, setSection] = useState<GuideSection>('all');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const starterSeedCount = SEED_CATALOG.filter((s) => !(s.unlockCost && s.unlockCost > 0)).length;
+  const lockedSeedCount = SEED_CATALOG.length - starterSeedCount;
+  const marketCycleMins = Math.round(MARKET_CYCLE_MS / 60000);
+  const marketDecayMins = Math.round(MARKET_DECAY_STEP_MS / 60000);
+  const tonicCooldownMins = Math.round(FARM_TONIC_COOLDOWN_MS / 60000);
+  const soilRecoveryMins = Math.round(SOIL_FULL_RECOVERY_MS / 60000);
+  const soilFatigueMins = Math.round(SOIL_HARVEST_FATIGUE_MS / 60000);
+
+  const show = (target: Exclude<GuideSection, 'all'>) => section === 'all' || section === target;
+
+  return (
+    <div
+      className="guide-modal-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        id="game-guide-modal"
+        className="guide-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guide-modal-title"
+      >
+        <div className="guide-modal-header">
+          <div className="guide-header-title">
+            <span className="guide-header-icon" aria-hidden="true">
+              <BookOpen size={20} />
+            </span>
+            <div>
+              <h2 id="guide-modal-title">Mimi&apos;s Farm Guide</h2>
+              <p>Everything you need to grow your valley from one starter plot to 10 estates.</p>
+            </div>
+          </div>
+          <button
+            id="btn-close-guide"
+            type="button"
+            className="icon-btn"
+            onClick={onClose}
+            aria-label="Close guide"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="guide-tab-strip" role="tablist" aria-label="Guide topics">
+          {GUIDE_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={section === tab.id}
+              className={`guide-tab-pill ${section === tab.id ? 'active' : ''}`}
+              onClick={() => setSection(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="guide-modal-body">
+          {section === 'all' && (
+            <div className="guide-quickstart-box">
+              <div className="guide-quickstart-title">
+                <Sparkles size={16} /> How to Play in 4 Quick Steps
+              </div>
+              <ol className="guide-quickstart-steps">
+                <li>
+                  <strong>Buy Seeds</strong> in the <strong>Garden Shop</strong>, then pick a seed
+                  from your satchel and tap open soil squares to plant.
+                </li>
+                <li>
+                  <strong>Wait for Maturity</strong> — crops keep growing even while you&apos;re
+                  away! Use <strong>Tonics</strong> to speed up slow crops.
+                </li>
+                <li>
+                  <strong>Tap Harvest Now</strong> above the board to collect all mature crops for
+                  coins (uprooting early earns <strong>$0</strong>).
+                </li>
+                <li>
+                  <strong>Expand &amp; Scale Up</strong> — expand plots up to 8×8, unlock up to{' '}
+                  {FARM_ESTATES.length} named farms, build barns at {BARN_UNLOCK_FARM_COUNT} farms,
+                  and complete Daily Adventures!
+                </li>
+              </ol>
+            </div>
+          )}
+
+          {show('farming') && (
+            <section className="guide-card">
+              <div className="guide-card-head">
+                <span className="guide-card-badge green">
+                  <Sprout size={16} />
+                </span>
+                <h3>Planting, Grid Sizes &amp; Harvesting</h3>
+              </div>
+              <ul className="guide-list">
+                <li>
+                  <strong>Crop Footprints:</strong> Seeds need <strong>1×1</strong> (1 square),{' '}
+                  <strong>1×2</strong> (2 squares), or <strong>2×2</strong> (4 squares) of clear
+                  soil. Tap <strong>Rotate</strong> when holding a 1×2 seed to switch between
+                  horizontal and vertical placement.
+                </li>
+                <li>
+                  <strong>{SEED_CATALOG.length} Total Crops:</strong> Start with{' '}
+                  <strong>{starterSeedCount} free starter seeds</strong> and unlock{' '}
+                  <strong>{lockedSeedCount} specialty crops</strong> ranging from quick 15-minute
+                  beds up to high-value 24-hour harvests.
+                </li>
+                <li>
+                  <strong>Mature Harvest Only:</strong> Plants pay out <em>only</em> once they reach
+                  100% maturity. Tap the big <strong>Harvest Now</strong> button above the board to
+                  reap all ready crops in one click, or tap any mature crop directly.
+                </li>
+                <li>
+                  <strong>Inspect &amp; Clear:</strong> Tap any growing crop to inspect its live
+                  payout, soil fertility, active tonics, or uproot it (clearing an immature plant
+                  pays $0).
+                </li>
+              </ul>
+            </section>
+          )}
+
+          {show('soil-tonics') && (
+            <>
+              <section className="guide-card">
+                <div className="guide-card-head">
+                  <span className="guide-card-badge earth">
+                    <Layers size={16} />
+                  </span>
+                  <h3>Soil Fertility &amp; Composting</h3>
+                </div>
+                <p className="guide-intro">
+                  Harvesting repeatedly from the same squares wears down the soil. Each harvest adds{' '}
+                  <strong>{soilFatigueMins}m of fatigue</strong> (−25% fertility, up to{' '}
+                  {soilRecoveryMins}m for full recovery).
+                </p>
+                <div className="guide-stat-grid">
+                  <div className="guide-stat-pill rich">
+                    <strong>Rich Soil (75–100%)</strong>
+                    <span>100% speed · 100% payout</span>
+                  </div>
+                  <div className="guide-stat-pill tired">
+                    <strong>Tired Soil (40–74%)</strong>
+                    <span>85% speed · 90% payout</span>
+                  </div>
+                  <div className="guide-stat-pill depleted">
+                    <strong>Depleted (&lt;40%)</strong>
+                    <span>65% speed · 75% payout</span>
+                  </div>
+                </div>
+                <ul className="guide-list">
+                  <li>
+                    <strong>Rest or Compost:</strong> Fatigued squares recover automatically over
+                    time — rotate between plots/farms, or tap <strong>Compost Soil</strong> on the
+                    farm toolbar to restore every tired tile on the active plot to 100% Rich Soil
+                    instantly.
+                  </li>
+                </ul>
+              </section>
+
+              <section className="guide-card">
+                <div className="guide-card-head">
+                  <span className="guide-card-badge teal">
+                    <FlaskConical size={16} />
+                  </span>
+                  <h3>Growth Tonics, Caps &amp; Cooldowns</h3>
+                </div>
+                <ul className="guide-list">
+                  <li>
+                    <strong>How to Apply:</strong> Switch to the <strong>Tonics</strong> tool,
+                    select a tonic from your satchel, and tap a growing crop (or tap{' '}
+                    <strong>Apply to All</strong> for farm-wide elixirs).
+                  </li>
+                  <li>
+                    <strong>Speed &amp; Instant Boosts:</strong> Speed multipliers immediately cut
+                    remaining real-world time (for example, a 2.5× tonic cuts 10m remaining down to
+                    4m while the countdown keeps ticking in real seconds). Tonics with an instant %
+                    boost jump maturity forward right away.
+                  </li>
+                  <li>
+                    <strong>Tonic Limits:</strong> Each planted crop can receive up to{' '}
+                    <strong>{MAX_TONICS_PER_CROP} tonic per crop</strong>, and farm-wide tonics
+                    (Meadow Cloud Mist, Sunburst Elixir, Golden Harvest Rain) share a{' '}
+                    <strong>{tonicCooldownMins}-minute cooldown</strong>.
+                  </li>
+                </ul>
+              </section>
+            </>
+          )}
+
+          {show('market') && (
+            <section className="guide-card">
+              <div className="guide-card-head">
+                <span className="guide-card-badge gold">
+                  <TrendingUp size={16} />
+                </span>
+                <h3>Village Market (Supply &amp; Demand)</h3>
+              </div>
+              <ul className="guide-list">
+                <li>
+                  <strong>High Demand Surges:</strong> The Village Market ticker above your farm
+                  rotates every <strong>{marketCycleMins} minutes</strong>, highlighting 3 trending
+                  crops (plus 2 trending animals once you own {BARN_UNLOCK_FARM_COUNT}+ farms) for{' '}
+                  <strong>+25% to +35% bonus payout</strong>!
+                </li>
+                <li>
+                  <strong>Oversupply Protection:</strong> Market oversaturation{' '}
+                  <strong>does not kick in until you unlock {MARKET_OVERSATURATION_UNLOCK_THRESHOLD}{' '}
+                  plants</strong> in the Garden Shop — early farmers enjoy full 100%+ payouts with
+                  zero oversupply penalties.
+                </li>
+                <li>
+                  <strong>Managing Oversupply (10+ Unlocked Plants):</strong> Selling the exact same
+                  crop or animal repeatedly lowers its market price by <strong>−8% per sale</strong>{' '}
+                  (down to a <strong>55% floor</strong>). Oversupply cools off automatically by 1
+                  step every <strong>{marketDecayMins} minutes</strong> — diversify crops or harvest
+                  High Demand items to maximize profit!
+                </li>
+              </ul>
+            </section>
+          )}
+
+          {show('estates-barns') && (
+            <>
+              <section className="guide-card">
+                <div className="guide-card-head">
+                  <span className="guide-card-badge green">
+                    <MapPin size={16} />
+                  </span>
+                  <h3>Land Expansions, {FARM_ESTATES.length} Farms &amp; Mastery</h3>
+                </div>
+                <ul className="guide-list">
+                  <li>
+                    <strong>Expand Each Plot:</strong> Grow any owned farm from a starter{' '}
+                    <strong>4×4</strong> (16 tiles) up to a full <strong>8×8</strong> (64 tiles) in{' '}
+                    <strong>Garden Shop → Expand Land</strong>.
+                  </li>
+                  <li>
+                    <strong>Own Up to {FARM_ESTATES.length} Named Farms:</strong> Unlock new farms
+                    in <strong>Garden Shop → Farms</strong> (from{' '}
+                    {formatCurrency(FARM_ESTATES[1].unlockCost)} for {FARM_ESTATES[1].name} up to{' '}
+                    {formatCurrency(FARM_ESTATES[FARM_ESTATES.length - 1].unlockCost)} for{' '}
+                    {FARM_ESTATES[FARM_ESTATES.length - 1].name}) and switch between them anytime
+                    using the <strong>Farm Switcher bar</strong> above the grid.
+                  </li>
+                  <li>
+                    <strong>Mastery Milestones:</strong> Higher-tier seeds, barns, and estates also
+                    check mastery milestones (like expanding your previous farm, total harvests, or
+                    animals sold). Every locked card shows your exact progress toward each
+                    milestone.
+                  </li>
+                </ul>
+              </section>
+
+              <section className="guide-card">
+                <div className="guide-card-head">
+                  <span className="guide-card-badge red">
+                    <Home size={16} />
+                  </span>
+                  <h3>Barns &amp; Livestock ({ANIMAL_CATALOG.length} Animals)</h3>
+                </div>
+                <p className="guide-intro">
+                  Barns unlock once you own <strong>{BARN_UNLOCK_FARM_COUNT} farms</strong>! Each
+                  farm can hold one barn (upgradable anytime in <strong>Garden Shop → Barns</strong>
+                  ), and mature animals are raised and sold right below your crop grid.
+                </p>
+                <div className="guide-barn-tiers">
+                  {BARN_CATALOG.map((barn) => (
+                    <div key={barn.id} className="guide-barn-row">
+                      <div>
+                        <strong>
+                          Tier {barn.tier}: {barn.name}
+                        </strong>
+                        <span>
+                          {barn.capacity} stalls · {formatCurrency(barn.cost)}
+                          {barn.requiredPriorTierAnimalsSold > 0
+                            ? ` · Requires ${barn.requiredPriorTierAnimalsSold} Tier-${
+                                barn.tier - 1
+                              } animals sold`
+                            : ' · Unlocked at 3 farms'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
+
+          {show('adventures') && (
+            <section className="guide-card">
+              <div className="guide-card-head">
+                <span className="guide-card-badge purple">
+                  <Compass size={16} />
+                </span>
+                <h3>Daily Adventures, Cloud Save &amp; Tips</h3>
+              </div>
+              <ul className="guide-list">
+                <li>
+                  <strong>Strict In-Order Quests:</strong> Every day brings a fresh 4-step{' '}
+                  <strong>Daily Adventure</strong>. Complete the steps <strong>in order</strong>{' '}
+                  (Step 1 → Step 2 → Step 3 → Step 4) to check off each task, claim bonus coins,
+                  seeds &amp; tonics, and grow your streak.
+                </li>
+                <li>
+                  <strong>Cloud Save &amp; Home Screen App:</strong> Sign in with Google to sync
+                  your farms across devices automatically. Add Mimi&apos;s Farm to your Home Screen
+                  for full-screen play.
+                </li>
+                <li>
+                  <Trophy size={13} className="guide-inline-icon" /> <strong>Pro Tip:</strong> Plant
+                  long-grow 8h–24h crops before bed, rotate across multiple farms to keep soil rich,
+                  and save mature crops or livestock for High Demand windows!
+                </li>
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <div className="guide-modal-footer">
+          <button
+            id="btn-guide-got-it"
+            type="button"
+            className="btn btn-primary"
+            onClick={onClose}
+          >
+            Got It — Back to Farming!
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
