@@ -93,5 +93,5 @@ jobs:
 
       - name: Verify live health endpoint
         run: |
-          curl -fsS https://sunmeadow-farm-pwri3pjg5a-ue.a.run.app/healthz
+          curl -fsS --retry 5 --retry-delay 3 https://sunmeadow-farm-pwri3pjg5a-ue.a.run.app/api/health
           echo ""
