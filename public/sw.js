@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mimis-farm-v20';
+const CACHE_NAME = 'mimis-farm-v21';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
