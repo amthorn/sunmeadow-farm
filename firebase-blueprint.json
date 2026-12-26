@@ -93,7 +93,23 @@
         },
         "farmPlots": {
           "type": "array",
-          "description": "List of 1 to 10 owned farm estates; once 3+ farms are owned, each plot may include barnId ('small_coop' | 'timber_barn' | 'pasture_barn' | 'grand_barn') and raisedAnimals (bounded by barn capacity and tier)"
+          "description": "List of 1 to 10 owned farm estates; each plot may include soilFatigue (per-tile recovery timestamps) and, once 3+ farms are owned, barnId and raisedAnimals"
+        },
+        "mastery": {
+          "type": "object",
+          "description": "Lifetime harvest and livestock mastery counters (h1x1, h1x2, h2x2, a1, a2, a3, a4)"
+        },
+        "marketSales": {
+          "type": "object",
+          "description": "Recent per-item sale saturation scores (1..6) for dynamic supply/demand pricing"
+        },
+        "marketUpdatedAt": {
+          "type": "number",
+          "description": "Epoch ms timestamp when marketSales was last updated for time-based decay"
+        },
+        "lastFarmTonicAt": {
+          "type": "number",
+          "description": "Epoch ms timestamp of the last farm-wide growth tonic used (5m cooldown)"
         },
         "dailyAdventure": {
           "type": "object",

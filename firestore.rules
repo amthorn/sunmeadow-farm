@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Assumed Data Model:
 // - Collection users (ID: Firebase Auth UID) -> fields: uid: string (required, immutable, <=128), email: string (required, immutable, verified token match or empty, <=254), displayName: string (required, <=100), role: string ('player' | 'admin', immutable for non-admins), createdAt: number (required, immutable, >0), updatedAt: number (required, >0)
-// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (0..9), farmPlots: optional list (1..10 named farm plots; active plot validated for parity with top-level farm fields and exact 7 keys without barn or 9 keys with barnId + raisedAnimals when farmPlots.size() >= 3, enforcing barn capacities 4/8/14/24 and animal tier compatibility), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + active-plot parity checks so worst-case writes stay ~730 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
+// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight, speedMultiplier 0.5..10 to support soil fertility), activeFarmIndex: optional int (0..9), farmPlots: optional list (1..10 named farm plots; active plot validated for parity with top-level farm fields, optional soilFatigue map <=64 entries, and optional barnId + raisedAnimals when farmPlots.size() >= 3 enforcing barn capacities 4/8/14/24 and animal tier compatibility), mastery: optional 7-int map (h1x1, h1x2, h2x2, a1, a2, a3, a4), marketSales: optional map (<=60 entries) paired with marketUpdatedAt: optional number (>0), lastFarmTonicAt: optional number (>0), dailyAdventure: map (exact 5 keys), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + active-plot parity checks so worst-case writes stay ~780 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
 // - Collection gameSettings (ID: 'global') -> fields: globalGrowthRate: number (0.1..20), globalSeedPriceMultiplier: number (0.1..10), globalHarvestPayoutMultiplier: number (0.1..10), landCostMultiplier: number (0.1..10), dailyRewardMultiplier: number (0.1..10), plantOverrides: map (<=48 entries), chemicalOverrides: map (<=7 entries), updatedAt: number (>0), updatedBy: string (display name only, no '@' or newline, 1..100)
 //
 // Access Matrix:
@@ -63,7 +63,7 @@ service cloud.firestore {
         && crop.x is int && crop.x >= 0 && crop.x + crop.width <= gw
         && crop.y is int && crop.y >= 0 && crop.y + crop.height <= gh
         && crop.plantedAt is number && crop.plantedAt > 0
-        && crop.speedMultiplier is number && crop.speedMultiplier >= 1 && crop.speedMultiplier <= 10
+        && crop.speedMultiplier is number && crop.speedMultiplier >= 0.5 && crop.speedMultiplier <= 10
         && crop.bonusProgress is number && crop.bonusProgress >= 0 && crop.bonusProgress <= 1
         && crop.chemicalsApplied is list && crop.chemicalsApplied.size() <= 7;
     }
@@ -98,10 +98,22 @@ service cloud.firestore {
         && (animals.size() == 0 || isValidRaisedAnimal(animals[animals.size() - 1], b));
     }
 
+    function isValidSoilFatigue(plot) {
+      return 'soilFatigue' in plot
+        && plot.soilFatigue is map
+        && plot.soilFatigue.size() <= 64;
+    }
+
+    function isValidPlotShape(plot, farmCount) {
+      return (plot.size() == 7 && !('barnId' in plot) && !('raisedAnimals' in plot) && !('soilFatigue' in plot))
+        || (plot.size() == 8 && !('barnId' in plot) && !('raisedAnimals' in plot) && isValidSoilFatigue(plot))
+        || (plot.size() == 9 && 'barnId' in plot && 'raisedAnimals' in plot && !('soilFatigue' in plot) && isValidPlotBarn(plot, farmCount))
+        || (plot.size() == 10 && 'barnId' in plot && 'raisedAnimals' in plot && isValidSoilFatigue(plot) && isValidPlotBarn(plot, farmCount));
+    }
+
     function isValidActivePlot(plot, data, farmCount) {
       return plot is map
-        && ((plot.size() == 7 && !('barnId' in plot) && !('raisedAnimals' in plot))
-          || (plot.size() == 9 && 'barnId' in plot && 'raisedAnimals' in plot && isValidPlotBarn(plot, farmCount)))
+        && isValidPlotShape(plot, farmCount)
         && plot.id is string && plot.id.matches('^[a-z0-9-]{3,40}$')
         && plot.index is int && plot.index >= 0 && plot.index <= 9
         && plot.name == data.farmName
@@ -118,6 +130,18 @@ service cloud.firestore {
         && plots.size() >= 1 && plots.size() <= 10
         && activeIdx < plots.size()
         && isValidActivePlot(plots[activeIdx], data, plots.size());
+    }
+
+    function isValidMastery(m) {
+      return m is map
+        && m.size() == 7
+        && m.h1x1 is int && m.h1x1 >= 0 && m.h1x1 <= 10000000
+        && m.h1x2 is int && m.h1x2 >= 0 && m.h1x2 <= 10000000
+        && m.h2x2 is int && m.h2x2 >= 0 && m.h2x2 <= 10000000
+        && m.a1 is int && m.a1 >= 0 && m.a1 <= 10000000
+        && m.a2 is int && m.a2 >= 0 && m.a2 <= 10000000
+        && m.a3 is int && m.a3 >= 0 && m.a3 <= 10000000
+        && m.a4 is int && m.a4 >= 0 && m.a4 <= 10000000;
     }
 
     function isValidDailyAdventure(adv) {
@@ -144,6 +168,10 @@ service cloud.firestore {
           + ('unlockedChemicals' in data ? 1 : 0)
           + ('activeFarmIndex' in data ? 1 : 0)
           + ('farmPlots' in data ? 1 : 0)
+          + ('mastery' in data ? 1 : 0)
+          + ('marketSales' in data ? 1 : 0)
+          + ('marketUpdatedAt' in data ? 1 : 0)
+          + ('lastFarmTonicAt' in data ? 1 : 0)
         && data.farmName is string && data.farmName.size() > 0 && data.farmName.size() <= 60
         && data.money is number && data.money >= 0 && data.money <= 1000000000
         && data.totalEarned is number && data.totalEarned >= 0 && data.totalEarned <= 10000000000
@@ -159,6 +187,13 @@ service cloud.firestore {
           || (data.unlockedChemicals is list && data.unlockedChemicals.size() <= 7))
         && (!('activeFarmIndex' in data)
           || (data.activeFarmIndex is int && data.activeFarmIndex >= 0 && data.activeFarmIndex <= 9))
+        && (!('mastery' in data) || isValidMastery(data.mastery))
+        && ((!('marketSales' in data) && !('marketUpdatedAt' in data))
+          || ('marketSales' in data && 'marketUpdatedAt' in data
+            && data.marketSales is map && data.marketSales.size() <= 60
+            && data.marketUpdatedAt is number && data.marketUpdatedAt > 0))
+        && (!('lastFarmTonicAt' in data)
+          || (data.lastFarmTonicAt is number && data.lastFarmTonicAt > 0))
         && crops is list && crops.size() <= 64
         && (crops.size() == 0 || isValidPlantedCrop(crops[crops.size() - 1], data.gridWidth, data.gridHeight))
         && (!('farmPlots' in data) || isValidFarmPlotsList(data))

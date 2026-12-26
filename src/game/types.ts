@@ -69,6 +69,9 @@ export interface FarmEstateDefinition {
   name: string;
   description: string;
   unlockCost: number;
+  requiredPrevExpansionLevel: number;
+  requiredHarvests: number;
+  requiredAnimalsSold: number;
   grassTheme: {
     base: string;
     light: string;
@@ -87,6 +90,7 @@ export interface BarnDefinition {
   tier: BarnTier;
   capacity: number;
   cost: number;
+  requiredPriorTierAnimalsSold: number;
   accentColor: string;
 }
 
@@ -123,6 +127,18 @@ export interface FarmPlot {
   plantedCrops: PlantedCrop[];
   barnId?: string;
   raisedAnimals?: RaisedAnimal[];
+  /** Map of "x,y" tile coords -> epoch ms timestamp when tile reaches 100% rich fertility */
+  soilFatigue?: Record<string, number>;
+}
+
+export interface FarmMastery {
+  h1x1: number;
+  h1x2: number;
+  h2x2: number;
+  a1: number;
+  a2: number;
+  a3: number;
+  a4: number;
 }
 
 export type AdventureActionType =
@@ -183,6 +199,10 @@ export interface PlayerFarm {
   plantedCrops: PlantedCrop[];
   activeFarmIndex: number;
   farmPlots: FarmPlot[];
+  mastery?: FarmMastery;
+  marketSales?: Record<string, number>;
+  marketUpdatedAt?: number;
+  lastFarmTonicAt?: number;
   dailyAdventure: DailyAdventureProgress;
   adventureStreak: number;
   preferences: FarmPreferences;

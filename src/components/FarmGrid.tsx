@@ -2,15 +2,19 @@ import React, { useMemo, useState } from 'react';
 import {
   FlaskConical,
   Home,
+  Leaf,
   Maximize2,
   Plus,
   RotateCw,
   Sparkles,
   Sprout,
   Trash2,
+  TrendingDown,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import {
+  ANIMAL_CATALOG,
   canPlaceCrop,
   EXPANSION_TIERS,
   FARM_ESTATES,
@@ -18,11 +22,21 @@ import {
   formatDuration,
   getAnimalGrowthState,
   getBarnById,
+  getCompostPlotInfo,
   getCropGrowthState,
   getEffectiveChemicals,
   getEffectiveExpansionCost,
+  getEffectiveMarketSales,
   getEffectiveSeedById,
   getEffectiveSeeds,
+  getFarmTonicCooldownRemainingMs,
+  getFootprintSoilQuality,
+  getItemMarketInfo,
+  getLiveCropHarvestPayout,
+  getMarketTrendingItems,
+  getTileFertility,
+  MAX_TONICS_PER_CROP,
+  SEED_CATALOG,
 } from '../game/catalog';
 import { getPlantSpriteUrl } from '../game/pixelSprites';
 import {
@@ -59,6 +73,7 @@ interface FarmGridProps {
   onHarvestAll: () => void;
   onUproot: (cropId: string) => void;
   onApplyChemical: (chemicalId: string, cropId?: string) => void;
+  onCompostSoil: () => void;
   onSellAnimal: (plotIndex: number, animalInstanceId: string) => void;
   onSellAllMatureAnimals: (plotIndex: number) => void;
   onReleaseAnimal: (plotIndex: number, animalInstanceId: string) => void;
@@ -88,6 +103,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onHarvestAll,
   onUproot,
   onApplyChemical,
+  onCompostSoil,
   onSellAnimal,
   onSellAllMatureAnimals,
   onReleaseAnimal,
@@ -100,6 +116,10 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
 
   const effectiveSeeds = useMemo(() => getEffectiveSeeds(settings), [settings]);
   const effectiveChemicals = useMemo(() => getEffectiveChemicals(settings), [settings]);
+
+  const plots = farm.farmPlots && farm.farmPlots.length > 0 ? farm.farmPlots : [];
+  const activePlot = plots[farm.activeFarmIndex] || plots[0];
+  const activeSoilFatigue = activePlot?.soilFatigue;
 
   const selectedSeed = useMemo(
     () => effectiveSeeds.find((s) => s.id === selectedSeedId) || effectiveSeeds[0],
@@ -138,21 +158,52 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     return map;
   }, [farm.plantedCrops, settings, now]);
 
-  const { matureCount, maturePayout } = useMemo(() => {
+  const { matureCount, maturePayout, untreatedGrowingCount } = useMemo(() => {
     let count = 0;
     let payout = 0;
+    let untreated = 0;
     for (const crop of farm.plantedCrops) {
       const st = cropStates.get(crop.id);
       if (st?.isMature) {
         count++;
-        const seed = getEffectiveSeedById(crop.seedId, settings);
-        if (seed) payout += seed.harvestValue;
+        payout += getLiveCropHarvestPayout(crop, activeSoilFatigue, farm, settings, now).payout;
+      } else if ((crop.chemicalsApplied?.length || 0) < MAX_TONICS_PER_CROP) {
+        untreated++;
       }
     }
-    return { matureCount: count, maturePayout: payout };
-  }, [farm.plantedCrops, cropStates, settings]);
+    return { matureCount: count, maturePayout: payout, untreatedGrowingCount: untreated };
+  }, [farm.plantedCrops, cropStates, activeSoilFatigue, farm, settings, now]);
 
-  const growingCount = farm.plantedCrops.length - matureCount;
+  const farmTonicCooldownMs = getFarmTonicCooldownRemainingMs(farm, now);
+  const compostInfo = useMemo(
+    () =>
+      getCompostPlotInfo(
+        {
+          gridWidth: farm.gridWidth,
+          gridHeight: farm.gridHeight,
+          expansionLevel: farm.expansionLevel,
+          soilFatigue: activeSoilFatigue,
+        },
+        now
+      ),
+    [farm.gridWidth, farm.gridHeight, farm.expansionLevel, activeSoilFatigue, now]
+  );
+
+  const marketTrending = useMemo(() => getMarketTrendingItems(now), [now]);
+  const oversuppliedItems = useMemo(() => {
+    const sales = getEffectiveMarketSales(farm, now);
+    const items: { id: string; name: string; pct: number }[] = [];
+    for (const [id, sat] of Object.entries(sales)) {
+      if (sat <= 0) continue;
+      const info = getItemMarketInfo(id, farm, now);
+      if (info.trend !== 'oversupplied') continue;
+      const seed = SEED_CATALOG.find((s) => s.id === id);
+      const animal = ANIMAL_CATALOG.find((a) => a.id === id);
+      const name = seed?.name || animal?.name;
+      if (name) items.push({ id, name, pct: info.pct });
+    }
+    return items.sort((a, b) => a.pct - b.pct).slice(0, 3);
+  }, [farm, now]);
 
   // Painter's algorithm sort: back-to-front along isometric depth (x + y)
   const sortedCrops = useMemo(() => {
@@ -299,8 +350,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     return items;
   }, [gw, gh, boardW, boardH]);
 
-  const plots = farm.farmPlots && farm.farmPlots.length > 0 ? farm.farmPlots : [];
-  const activePlot = plots[farm.activeFarmIndex] || plots[0];
   const activeEstate =
     FARM_ESTATES.find((e) => e.id === activePlot?.id) || FARM_ESTATES[0];
   const grassTheme = activeEstate.grassTheme;
@@ -329,6 +378,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
 
   const activeBarn = getBarnById(activePlot?.barnId);
   const activeAnimalCount = activePlot?.raisedAnimals?.length || 0;
+  const fatiguedTileCount = compostInfo.tiredTiles + compostInfo.depletedTiles;
 
   return (
     <section className="farm-workspace" aria-label="Top-Down 32-Bit Farm Workspace">
@@ -394,6 +444,44 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         )}
       </div>
 
+      {/* Live Village Market Supply & Demand Ticker */}
+      <div className="market-ticker-bar" aria-label="Village Market Demand">
+        <div className="market-ticker-group">
+          <span className="market-ticker-label surge">
+            <TrendingUp size={13} /> High Demand
+          </span>
+          {marketTrending.trendingSeeds.map((item) => (
+            <span key={item.id} className="market-chip surge">
+              {item.name} +{Math.round((item.multiplier - 1) * 100)}%
+            </span>
+          ))}
+          {plots.length >= 3 &&
+            marketTrending.trendingAnimals.map((item) => (
+              <span key={item.id} className="market-chip surge">
+                {item.name} +{Math.round((item.multiplier - 1) * 100)}%
+              </span>
+            ))}
+        </div>
+
+        <div className="market-ticker-right">
+          {oversuppliedItems.length > 0 && (
+            <div className="market-ticker-group">
+              <span className="market-ticker-label dip">
+                <TrendingDown size={13} /> Oversupplied
+              </span>
+              {oversuppliedItems.map((item) => (
+                <span key={item.id} className="market-chip dip">
+                  {item.name} {item.pct}%
+                </span>
+              ))}
+            </div>
+          )}
+          <span className="market-shift-timer">
+            Shifts in {formatDuration(marketTrending.remainingMs)}
+          </span>
+        </div>
+      </div>
+
       <div className="farm-header-bar">
         <div>
           <h1 className="farm-title">{farm.farmName}</h1>
@@ -402,6 +490,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
             {farm.plantedCrops.length} growing
             {matureCount > 0 ? ` · ${matureCount} ready to harvest` : ''}
             {activeBarn ? ` · ${activeBarn.name} (${activeAnimalCount}/${activeBarn.capacity})` : ''}
+            {fatiguedTileCount > 0 ? ` · ${fatiguedTileCount} resting soil` : ''}
           </p>
         </div>
 
@@ -446,6 +535,24 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         </div>
 
         <div className="toolbar-right-controls">
+          {fatiguedTileCount > 0 && (
+            <button
+              id="btn-compost-soil"
+              type="button"
+              className={`btn btn-sm ${
+                farm.money >= compostInfo.totalCost ? 'btn-secondary' : 'btn-soft'
+              }`}
+              disabled={farm.money < compostInfo.totalCost}
+              onClick={onCompostSoil}
+              title="Restore all tired and depleted soil squares on this farm to 100% Rich Soil"
+            >
+              <Leaf size={15} />
+              <span>
+                Compost Soil ({fatiguedTileCount}) · {formatCurrency(compostInfo.totalCost)}
+              </span>
+            </button>
+          )}
+
           {activeTool === 'plant' && selectedSeed?.footprint === '1x2' && (
             <button
               id="btn-rotate-seed"
@@ -466,12 +573,18 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               id="btn-apply-all-mist"
               type="button"
               className="btn btn-primary btn-sm"
-              disabled={selectedChemOwned <= 0 || growingCount <= 0}
+              disabled={
+                selectedChemOwned <= 0 ||
+                untreatedGrowingCount <= 0 ||
+                farmTonicCooldownMs > 0
+              }
               onClick={() => onApplyChemical(selectedChemical.id)}
             >
               <FlaskConical size={15} />
               <span>
-                Mist All ({growingCount}) · ×{selectedChemOwned}
+                {farmTonicCooldownMs > 0
+                  ? `Cooldown ${formatDuration(farmTonicCooldownMs)}`
+                  : `Mist Untreated (${untreatedGrowingCount}) · ×${selectedChemOwned}`}
               </span>
             </button>
           )}
@@ -622,6 +735,35 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                 <rect x="0" y="12" width="16" height="2" fill="#5e361f" />
                 <rect x="8" y="7" width="3" height="2" fill="#895738" />
                 <rect x="2" y="1" width="2" height="2" fill="#54301b" />
+              </pattern>
+
+              {/* Tired Soil (40-74% fertility — paler dusty earth) */}
+              <pattern
+                id="topSoilTired"
+                width="16"
+                height="16"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="16" height="16" fill="#9c7552" />
+                <rect x="0" y="3" width="16" height="2" fill="#856140" />
+                <rect x="0" y="11" width="16" height="2" fill="#856140" />
+                <rect x="4" y="6" width="3" height="2" fill="#b38c68" />
+                <rect x="11" y="13" width="2" height="2" fill="#755336" />
+              </pattern>
+
+              {/* Depleted Soil (<40% fertility — pale dry cracked earth) */}
+              <pattern
+                id="topSoilDepleted"
+                width="16"
+                height="16"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="16" height="16" fill="#bda07c" />
+                <rect x="2" y="3" width="6" height="1" fill="#8c6f4d" />
+                <rect x="8" y="4" width="1" height="4" fill="#8c6f4d" />
+                <rect x="1" y="11" width="9" height="1" fill="#8c6f4d" />
+                <rect x="10" y="12" width="4" height="1" fill="#8c6f4d" />
+                <rect x="12" y="2" width="2" height="2" fill="#cfb695" />
               </pattern>
 
               {/* Pixelated sunlit meadow grass pattern (per-farm theme) */}
@@ -861,8 +1003,15 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               const y = Math.floor(idx / gw);
               const key = `${x},${y}`;
               const isPreview = previewInfo?.cells.has(key);
+              const fertility = getTileFertility(activeSoilFatigue, x, y, now);
               const fillUrl =
-                (x + y) % 2 === 0 ? 'url(#topSoilFurrow)' : 'url(#topSoilFurrowAlt)';
+                fertility.state === 'depleted'
+                  ? 'url(#topSoilDepleted)'
+                  : fertility.state === 'tired'
+                  ? 'url(#topSoilTired)'
+                  : (x + y) % 2 === 0
+                  ? 'url(#topSoilFurrow)'
+                  : 'url(#topSoilFurrowAlt)';
               const tx = x * TILE_SIZE;
               const ty = y * TILE_SIZE;
 
@@ -886,6 +1035,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                         ? previewInfo?.valid
                           ? '#7dff87'
                           : '#ff6b6b'
+                        : fertility.state === 'depleted'
+                        ? '#8f6b43'
                         : '#4a2c19'
                     }
                     strokeWidth={isPreview ? 3 : 2}
@@ -899,6 +1050,34 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                     fill="rgba(255, 226, 185, 0.14)"
                     pointerEvents="none"
                   />
+                  {/* Resting soil indicator on tired/depleted tiles */}
+                  {fertility.state !== 'rich' && (
+                    <g pointerEvents="none" transform={`translate(${tx + TILE_SIZE - 20}, ${ty + TILE_SIZE - 12})`}>
+                      <rect
+                        x="-16"
+                        y="-7"
+                        width="32"
+                        height="13"
+                        rx="2"
+                        fill={
+                          fertility.state === 'depleted'
+                            ? 'rgba(130, 56, 26, 0.88)'
+                            : 'rgba(92, 62, 28, 0.82)'
+                        }
+                      />
+                      <text
+                        x="0"
+                        y="2.5"
+                        textAnchor="middle"
+                        fill={fertility.state === 'depleted' ? '#ffd4b8' : '#ffe9b8'}
+                        fontSize="8.5"
+                        fontWeight="700"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {fertility.pct}%
+                      </text>
+                    </g>
+                  )}
                   {isPreview && (
                     <rect
                       x={tx + 4}
@@ -1059,31 +1238,38 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                   )}
 
                   {/* Mature Pixel Coin Tag (top-center) */}
-                  {state.isMature && (
-                    <g transform={`translate(${cx}, ${boxY + 13})`} pointerEvents="none">
-                      <rect
-                        x="-33"
-                        y="-10"
-                        width="66"
-                        height="19"
-                        rx="3"
-                        fill="#f7be2d"
-                        stroke="#382307"
-                        strokeWidth="2"
-                      />
-                      <text
-                        x="0"
-                        y="3.5"
-                        textAnchor="middle"
-                        fill="#2d1b04"
-                        fontSize="11"
-                        fontWeight="700"
-                        fontFamily="JetBrains Mono, monospace"
-                      >
-                        +{formatCurrency(seed.harvestValue)}
-                      </text>
-                    </g>
-                  )}
+                  {state.isMature && (() => {
+                    const live = getLiveCropHarvestPayout(crop, activeSoilFatigue, farm, settings, now);
+                    const tagText = `+${formatCurrency(live.payout)}${
+                      live.marketTrend === 'surge' ? '↑' : live.marketTrend === 'oversupplied' ? '↓' : ''
+                    }`;
+                    const tagW = Math.max(66, tagText.length * 7.6 + 10);
+                    return (
+                      <g transform={`translate(${cx}, ${boxY + 13})`} pointerEvents="none">
+                        <rect
+                          x={-tagW / 2}
+                          y="-10"
+                          width={tagW}
+                          height="19"
+                          rx="3"
+                          fill={live.marketTrend === 'surge' ? '#ffe052' : '#f7be2d'}
+                          stroke="#382307"
+                          strokeWidth="2"
+                        />
+                        <text
+                          x="0"
+                          y="3.5"
+                          textAnchor="middle"
+                          fill="#2d1b04"
+                          fontSize="10.5"
+                          fontWeight="700"
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          {tagText}
+                        </text>
+                      </g>
+                    );
+                  })()}
 
                   {/* Pixel Progress Bar & Countdown Timer for Growing Crops (bottom-center) */}
                   {!state.isMature && (
@@ -1107,7 +1293,13 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                         y="-2.5"
                         width={Math.max(2, (53 * pct) / 100)}
                         height="4"
-                        fill={crop.speedMultiplier > 1 ? '#5ef2b8' : '#94e356'}
+                        fill={
+                          crop.speedMultiplier > 1
+                            ? '#5ef2b8'
+                            : crop.speedMultiplier < 1
+                            ? '#e8a848'
+                            : '#94e356'
+                        }
                       />
                       {farm.preferences.showTimers && (
                         <>
@@ -1173,13 +1365,42 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       {/* Placement status hint */}
       <div className="farm-hint-line">
         {activeTool === 'plant' && selectedSeed ? (
-          selectedSeedOwned > 0 ? (
-            <span>
-              Tap any soil square to plant <strong>{selectedSeed.name}</strong> (
-              {placementDims.width}×{placementDims.height}). Earns{' '}
-              <strong>{formatCurrency(selectedSeed.harvestValue)}</strong> once mature.
-            </span>
-          ) : (
+          selectedSeedOwned > 0 ? (() => {
+            const market = getItemMarketInfo(selectedSeed.id, farm, now);
+            const hoverSoil = hoverCell
+              ? getFootprintSoilQuality(
+                  activeSoilFatigue,
+                  hoverCell.x,
+                  hoverCell.y,
+                  placementDims.width,
+                  placementDims.height,
+                  now
+                )
+              : null;
+            const estPayout = Math.max(
+              1,
+              Math.round(
+                selectedSeed.harvestValue *
+                  market.multiplier *
+                  (hoverSoil ? hoverSoil.yieldFactor : 1)
+              )
+            );
+            return (
+              <span>
+                Tap soil to plant <strong>{selectedSeed.name}</strong> ({placementDims.width}×
+                {placementDims.height}) · Live payout{' '}
+                <strong>{formatCurrency(estPayout)}</strong> ({market.pct}% market)
+                {hoverSoil && hoverSoil.state !== 'rich'
+                  ? ` · ${
+                      hoverSoil.state === 'depleted' ? 'Depleted' : 'Tired'
+                    } soil (${hoverSoil.avgPct}% — ${hoverSoil.speedFactor}× speed, ${Math.round(
+                      hoverSoil.yieldFactor * 100
+                    )}% yield)`
+                  : ''}
+                .
+              </span>
+            );
+          })() : (
             <span>
               You have 0 <strong>{selectedSeed.name}</strong> seeds left — visit the Garden
               Shop to restock.
@@ -1188,13 +1409,13 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         ) : activeTool === 'chemical' && selectedChemical ? (
           <span>
             {selectedChemical.appliesToAll
-              ? `Use "${selectedChemical.name}" to accelerate every growing crop on your farm at once.`
-              : `Tap any growing crop to apply ${selectedChemical.name} (${selectedChemical.speedMultiplier}× speed).`}
+              ? `Use "${selectedChemical.name}" to boost untreated crops (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop, 5m cooldown).`
+              : `Tap any untreated growing crop to apply ${selectedChemical.name} (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop).`}
           </span>
         ) : (
           <span>
             Tap any bouncing golden-tagged mature crop to harvest coins, or tap a growing crop
-            to inspect or apply tonics.
+            to inspect or apply a tonic.
           </span>
         )}
       </div>
@@ -1204,6 +1425,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         const seed = getEffectiveSeedById(inspectedCrop.seedId, settings);
         const state = cropStates.get(inspectedCrop.id);
         if (!seed || !state) return null;
+        const live = getLiveCropHarvestPayout(inspectedCrop, activeSoilFatigue, farm, settings, now);
+        const alreadyBoosted = (inspectedCrop.chemicalsApplied?.length || 0) >= MAX_TONICS_PER_CROP;
         return (
           <div className="crop-inspector-card" role="region" aria-label="Crop Inspector">
             <div className="inspector-header">
@@ -1230,8 +1453,10 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
 
             <div className="inspector-stats">
               <div>
-                <span className="label">Maturity Payout</span>
-                <strong>{formatCurrency(seed.harvestValue)}</strong>
+                <span className="label">Live Market Payout</span>
+                <strong>
+                  {formatCurrency(live.payout)} ({live.marketPct}%)
+                </strong>
               </div>
               <div>
                 <span className="label">Current Speed</span>
@@ -1240,27 +1465,40 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                 </strong>
               </div>
               <div>
-                <span className="label">Early Removal</span>
-                <strong className="text-danger">$0 (immature)</strong>
+                <span className="label">Soil Health</span>
+                <strong>
+                  {live.soilState === 'rich'
+                    ? 'Rich (100%)'
+                    : live.soilState === 'tired'
+                    ? 'Tired (90% yield)'
+                    : 'Depleted (75% yield)'}
+                </strong>
               </div>
             </div>
 
             <div className="inspector-actions">
-              {ownedChemicals.length > 0 ? (
+              {alreadyBoosted ? (
+                <span className="owned-pill">Tonic Applied (max 1 per crop)</span>
+              ) : ownedChemicals.length > 0 ? (
                 <div className="inspector-tonics">
-                  <span className="label">Apply a Tonic:</span>
+                  <span className="label">Apply a Tonic (1 per crop):</span>
                   <div className="inspector-tonic-buttons">
-                    {ownedChemicals.map((chem) => (
-                      <button
-                        key={chem.id}
-                        type="button"
-                        className="btn btn-soft btn-sm"
-                        onClick={() => onApplyChemical(chem.id, inspectedCrop.id)}
-                      >
-                        <FlaskConical size={14} />
-                        {chem.name} (×{farm.chemicalInventory[chem.id]})
-                      </button>
-                    ))}
+                    {ownedChemicals.map((chem) => {
+                      const onCooldown = chem.appliesToAll && farmTonicCooldownMs > 0;
+                      return (
+                        <button
+                          key={chem.id}
+                          type="button"
+                          className="btn btn-soft btn-sm"
+                          disabled={onCooldown}
+                          onClick={() => onApplyChemical(chem.id, inspectedCrop.id)}
+                        >
+                          <FlaskConical size={14} />
+                          {chem.name} (×{farm.chemicalInventory[chem.id]})
+                          {onCooldown ? ` · ${formatDuration(farmTonicCooldownMs)}` : ''}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : (

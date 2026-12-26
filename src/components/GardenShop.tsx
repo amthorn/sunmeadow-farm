@@ -11,6 +11,8 @@ import {
   Maximize2,
   PawPrint,
   Sprout,
+  TrendingDown,
+  TrendingUp,
   Unlock,
 } from 'lucide-react';
 import {
@@ -19,6 +21,9 @@ import {
   BARN_CATALOG,
   BARN_UNLOCK_FARM_COUNT,
   canBarnHouseAnimal,
+  checkBarnMasteryMilestones,
+  checkEstateMilestones,
+  checkSeedUnlockMilestones,
   EXPANSION_TIERS,
   FARM_ESTATES,
   formatCurrency,
@@ -31,6 +36,7 @@ import {
   getEffectiveExpansionCost,
   getEffectiveFarmUnlockCost,
   getEffectiveSeeds,
+  getItemMarketInfo,
   getMinBarnForTier,
   getOwnedBarnPlots,
   hasAnyBarn,
@@ -312,10 +318,13 @@ export const GardenShop: React.FC<GardenShopProps> = ({
             {filteredSeeds.map((seed) => {
               const unlocked = isSeedUnlocked(farm, seed);
               const owned = farm.seedInventory[seed.id] || 0;
-              const profit = seed.harvestValue - seed.seedCost;
+              const market = getItemMarketInfo(seed.id, farm, now);
+              const liveSell = Math.max(1, Math.round(seed.harvestValue * market.multiplier));
+              const profit = liveSell - seed.seedCost;
               const canBuy1 = farm.money >= seed.seedCost;
               const canBuy5 = farm.money >= seed.seedCost * 5;
-              const canUnlock = farm.money >= seed.unlockCost;
+              const masteryCheck = checkSeedUnlockMilestones(farm, seed);
+              const canUnlock = masteryCheck.met && farm.money >= seed.unlockCost;
 
               return (
                 <article
@@ -334,9 +343,21 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                     <div className="catalog-info">
                       <div className="catalog-title-row">
                         <h3>{seed.name}</h3>
-                        <span className={`footprint-tag fp-${seed.footprint}`}>
-                          {seed.footprint.replace('x', '×')}
-                        </span>
+                        <div className="catalog-badge-cluster">
+                          {market.trend !== 'normal' && (
+                            <span className={`market-mini-badge ${market.trend}`}>
+                              {market.trend === 'surge' ? (
+                                <TrendingUp size={11} />
+                              ) : (
+                                <TrendingDown size={11} />
+                              )}
+                              {market.pct}%
+                            </span>
+                          )}
+                          <span className={`footprint-tag fp-${seed.footprint}`}>
+                            {seed.footprint.replace('x', '×')}
+                          </span>
+                        </div>
                       </div>
                       <p className="catalog-tagline">{seed.tagline}</p>
                       <div className="catalog-metrics">
@@ -347,7 +368,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                           Seed: <strong>{formatCurrency(seed.seedCost)}</strong>
                         </span>
                         <span>
-                          Sells: <strong>{formatCurrency(seed.harvestValue)}</strong>
+                          Sells: <strong>{formatCurrency(liveSell)}</strong>
                         </span>
                         <span className="metric-profit">
                           Net: {profit >= 0 ? '+' : ''}
@@ -393,8 +414,13 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                       </>
                     ) : (
                       <>
-                        <span className="locked-pill">
-                          <Lock size={12} /> Unlockable Crop
+                        <span className={`locked-pill ${masteryCheck.met ? 'milestone-met' : ''}`}>
+                          {masteryCheck.met ? <Check size={12} /> : <Lock size={12} />}
+                          {masteryCheck.required > 0
+                            ? `${Math.min(masteryCheck.current, masteryCheck.required)}/${
+                                masteryCheck.required
+                              } ${masteryCheck.footprint.replace('x', '×')} harvests`
+                            : 'Unlockable Crop'}
                         </span>
                         <div className="catalog-actions">
                           <button
@@ -689,7 +715,8 @@ export const GardenShop: React.FC<GardenShopProps> = ({
               const isOwned = Boolean(ownedEntry);
               const isActive = isOwned && ownedEntry!.plotIndex === farm.activeFarmIndex;
               const unlockCost = getEffectiveFarmUnlockCost(estate, settings);
-              const canBuy = farm.money >= unlockCost;
+              const milestone = checkEstateMilestones(farm, estate);
+              const canBuy = milestone.met && farm.money >= unlockCost;
 
               let readyCount = 0;
               let growingCount = 0;
@@ -760,6 +787,26 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                           </>
                         )}
                       </div>
+
+                      {!isOwned && estate.index > 0 && (
+                        <div className="milestone-checklist" aria-label="Estate unlock milestones">
+                          <span className={`milestone-row ${milestone.prevExpansionMet ? 'done' : ''}`}>
+                            {milestone.prevExpansionMet ? '✓' : '○'} {milestone.prevExpansionLabel}
+                          </span>
+                          <span className={`milestone-row ${milestone.harvestsMet ? 'done' : ''}`}>
+                            {milestone.harvestsMet ? '✓' : '○'} Harvests:{' '}
+                            {Math.min(milestone.currentHarvests, milestone.requiredHarvests)}/
+                            {milestone.requiredHarvests}
+                          </span>
+                          {milestone.requiredAnimals > 0 && (
+                            <span className={`milestone-row ${milestone.animalsMet ? 'done' : ''}`}>
+                              {milestone.animalsMet ? '✓' : '○'} Animals sold:{' '}
+                              {Math.min(milestone.currentAnimals, milestone.requiredAnimals)}/
+                              {milestone.requiredAnimals}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -782,8 +829,9 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                       </>
                     ) : (
                       <>
-                        <span className="locked-pill">
-                          <Lock size={12} /> Farm #{estate.index + 1}
+                        <span className={`locked-pill ${milestone.met ? 'milestone-met' : ''}`}>
+                          {milestone.met ? <Check size={12} /> : <Lock size={12} />}
+                          {milestone.met ? `Ready · Farm #${estate.index + 1}` : 'Milestones Needed'}
                         </span>
                         <div className="catalog-actions">
                           <button
@@ -886,7 +934,8 @@ export const GardenShop: React.FC<GardenShopProps> = ({
               <div className="catalog-grid">
                 {BARN_CATALOG.map((barn) => {
                   const cost = getEffectiveBarnCost(barn, settings);
-                  const canAfford = farm.money >= cost;
+                  const barnMilestone = checkBarnMasteryMilestones(farm, barn);
+                  const canAfford = barnMilestone.met && farm.money >= cost;
                   const isCurrentOnPlot = barnsUnlocked && currentBarn?.id === barn.id;
                   const isSmallerThanOwned =
                     barnsUnlocked && Boolean(currentBarn && currentBarn.tier > barn.tier);
@@ -902,7 +951,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                     <article
                       key={barn.id}
                       className={`catalog-card ${
-                        !barnsUnlocked
+                        !barnsUnlocked || (!isCurrentOnPlot && !isSmallerThanOwned && !barnMilestone.priorTierMet)
                           ? 'is-locked'
                           : isCurrentOnPlot
                           ? 'is-active-farm'
@@ -912,7 +961,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                       <div className="catalog-card-top">
                         <div className="catalog-art-box">
                           <BarnArtwork barnId={barn.id} size={60} />
-                          {!barnsUnlocked && (
+                          {(!barnsUnlocked || (!isCurrentOnPlot && !isSmallerThanOwned && !barnMilestone.priorTierMet)) && (
                             <span className="catalog-art-lock" aria-hidden="true">
                               <Lock size={13} />
                             </span>
@@ -946,6 +995,17 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                                   .map((a) => a.name)
                                   .join(', ')}
                                 {lockedAboveAnimals.length > 3 ? ' & more' : ''}
+                              </span>
+                            )}
+                            {barnMilestone.requiredSold > 0 && (
+                              <span
+                                className={`milestone-row ${
+                                  barnMilestone.priorTierMet ? 'done' : ''
+                                }`}
+                              >
+                                {barnMilestone.priorTierMet ? '✓' : '○'} Mastery: Sell{' '}
+                                {Math.min(barnMilestone.currentSold, barnMilestone.requiredSold)}/
+                                {barnMilestone.requiredSold} Tier {barnMilestone.priorTier} animals
                               </span>
                             )}
                           </div>
@@ -991,6 +1051,19 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                             <div className="catalog-actions">
                               <button type="button" className="btn btn-soft btn-sm" disabled>
                                 Bigger Barn Owned
+                              </button>
+                            </div>
+                          </>
+                        ) : !barnMilestone.priorTierMet ? (
+                          <>
+                            <span className="locked-pill">
+                              <Lock size={12} /> Sell {barnMilestone.requiredSold} T
+                              {barnMilestone.priorTier} animals ({barnMilestone.currentSold}/
+                              {barnMilestone.requiredSold})
+                            </span>
+                            <div className="catalog-actions">
+                              <button type="button" className="btn btn-soft btn-sm" disabled>
+                                <Lock size={13} /> {formatCurrency(cost)}
                               </button>
                             </div>
                           </>
@@ -1119,7 +1192,9 @@ export const GardenShop: React.FC<GardenShopProps> = ({
               <div className="catalog-grid">
                 {filteredAnimals.map((animal) => {
                   const minBarn = getMinBarnForTier(animal.minBarnTier);
-                  const profit = animal.sellValue - animal.buyCost;
+                  const market = getItemMarketInfo(animal.id, farm, now);
+                  const liveSell = Math.max(1, Math.round(animal.sellValue * market.multiplier));
+                  const profit = liveSell - animal.buyCost;
                   const barnSupports = canBarnHouseAnimal(targetBarn, animal);
                   const compatibleOtherEntry = !barnSupports
                     ? ownedBarnPlots.find((e) => canBarnHouseAnimal(e.barn, animal))
@@ -1159,11 +1234,23 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                         <div className="catalog-info">
                           <div className="catalog-title-row">
                             <h3>{animal.name}</h3>
-                            <span
-                              className={`footprint-tag barn-tier-badge-t${animal.minBarnTier}`}
-                            >
-                              Tier {animal.minBarnTier}+
-                            </span>
+                            <div className="catalog-badge-cluster">
+                              {market.trend !== 'normal' && (
+                                <span className={`market-mini-badge ${market.trend}`}>
+                                  {market.trend === 'surge' ? (
+                                    <TrendingUp size={11} />
+                                  ) : (
+                                    <TrendingDown size={11} />
+                                  )}
+                                  {market.pct}%
+                                </span>
+                              )}
+                              <span
+                                className={`footprint-tag barn-tier-badge-t${animal.minBarnTier}`}
+                              >
+                                Tier {animal.minBarnTier}+
+                              </span>
+                            </div>
                           </div>
                           <p className="catalog-tagline">{animal.tagline}</p>
                           <div className="catalog-metrics">
@@ -1174,7 +1261,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                               Cost: <strong>{formatCurrency(animal.buyCost)}</strong>
                             </span>
                             <span>
-                              Sells: <strong>{formatCurrency(animal.sellValue)}</strong>
+                              Sells: <strong>{formatCurrency(liveSell)}</strong>
                             </span>
                             <span className="metric-profit">
                               Net: {profit >= 0 ? '+' : ''}
