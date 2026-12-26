@@ -50,7 +50,7 @@ export interface PlantedCrop {
   height: 1 | 2;
   plantedAt: number;
   speedMultiplier: number;
-  bonusProgress: number; // 0 to 0.99 from instant catalysts
+  bonusProgress: number; // 0 to 1 banked progress from elapsed time + instant catalysts
   chemicalsApplied: string[];
 }
 
