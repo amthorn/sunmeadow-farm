@@ -12,7 +12,7 @@ const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
 app.disable('x-powered-by');
 
-app.get('/healthz', (_req, res) => {
+app.get(['/api/health', '/healthz'], (_req, res) => {
   res.status(200).json({ status: 'ok', app: 'sunmeadow-farm' });
 });
 
