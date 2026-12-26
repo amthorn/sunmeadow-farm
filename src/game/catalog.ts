@@ -1757,6 +1757,24 @@ export function checkBarnMasteryMilestones(
 export const MARKET_CYCLE_MS = 30 * 60 * 1000; // Trending items rotate every 30 minutes
 export const MARKET_DECAY_STEP_MS = 15 * 60 * 1000; // Oversupply decays by 1 every 15 minutes
 export const MAX_MARKET_SATURATION = 6; // Floor ~55% when saturated
+export const MARKET_OVERSATURATION_UNLOCK_THRESHOLD = 10; // Oversupply kicks in after unlocking 10 plants
+
+const VALID_LOCKED_SEED_IDS = new Set(
+  SEED_CATALOG.filter((s) => (s.unlockCost || 0) > 0).map((s) => s.id)
+);
+
+export function getUnlockedPlantCount(farm: Pick<PlayerFarm, 'unlockedSeeds'>): number {
+  if (!Array.isArray(farm.unlockedSeeds) || farm.unlockedSeeds.length === 0) return 0;
+  const unique = new Set<string>();
+  for (const id of farm.unlockedSeeds) {
+    if (VALID_LOCKED_SEED_IDS.has(id)) unique.add(id);
+  }
+  return unique.size;
+}
+
+export function isMarketOversaturationActive(farm: Pick<PlayerFarm, 'unlockedSeeds'>): boolean {
+  return getUnlockedPlantCount(farm) >= MARKET_OVERSATURATION_UNLOCK_THRESHOLD;
+}
 
 function seededPick<T>(items: T[], seed: number, offset: number): T {
   const h = Math.abs((seed * 2654435761 + offset * 1597334677) | 0);
@@ -1813,9 +1831,10 @@ export function getMarketTrendingItems(now: number): {
 }
 
 export function getEffectiveMarketSales(
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   now: number
 ): Record<string, number> {
+  if (!isMarketOversaturationActive(farm)) return {};
   const raw = farm.marketSales;
   if (!raw || typeof raw !== 'object') return {};
   const lastAt = Number(farm.marketUpdatedAt) || now;
@@ -1832,7 +1851,7 @@ export function getEffectiveMarketSales(
 
 export function getItemMarketInfo(
   itemId: string,
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   now: number
 ): {
   multiplier: number;
@@ -1854,10 +1873,13 @@ export function getItemMarketInfo(
 }
 
 export function applyMarketSalesUpdate(
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   soldCounts: Record<string, number>,
   now: number
 ): { marketSales: Record<string, number>; marketUpdatedAt: number } {
+  if (!isMarketOversaturationActive(farm)) {
+    return { marketSales: {}, marketUpdatedAt: now };
+  }
   const current = getEffectiveMarketSales(farm, now);
   const next: Record<string, number> = { ...current };
   for (const [id, qty] of Object.entries(soldCounts)) {
@@ -1987,7 +2009,7 @@ export function getFarmTonicCooldownRemainingMs(
 export function getLiveCropHarvestPayout(
   crop: Pick<PlantedCrop, 'seedId' | 'x' | 'y' | 'width' | 'height'>,
   soilFatigue: Record<string, number> | undefined,
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   settings: GlobalGameSettings,
   now: number
 ): {
@@ -2015,7 +2037,7 @@ export function getLiveCropHarvestPayout(
 
 export function getLiveAnimalSellPayout(
   animalId: string,
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   settings: GlobalGameSettings,
   now: number
 ): {

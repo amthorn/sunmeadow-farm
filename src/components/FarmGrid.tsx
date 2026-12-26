@@ -35,6 +35,9 @@ import {
   getLiveCropHarvestPayout,
   getMarketTrendingItems,
   getTileFertility,
+  getUnlockedPlantCount,
+  isMarketOversaturationActive,
+  MARKET_OVERSATURATION_UNLOCK_THRESHOLD,
   MAX_TONICS_PER_CROP,
   SEED_CATALOG,
 } from '../game/catalog';
@@ -464,17 +467,27 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         </div>
 
         <div className="market-ticker-right">
-          {oversuppliedItems.length > 0 && (
-            <div className="market-ticker-group">
-              <span className="market-ticker-label dip">
-                <TrendingDown size={13} /> Oversupplied
-              </span>
-              {oversuppliedItems.map((item) => (
-                <span key={item.id} className="market-chip dip">
-                  {item.name} {item.pct}%
+          {!isMarketOversaturationActive(farm) ? (
+            <span
+              className="market-shift-timer"
+              title={`Market oversaturation begins once you unlock ${MARKET_OVERSATURATION_UNLOCK_THRESHOLD} plants in the Garden Shop.`}
+            >
+              No oversupply ({getUnlockedPlantCount(farm)}/{MARKET_OVERSATURATION_UNLOCK_THRESHOLD}{' '}
+              plants)
+            </span>
+          ) : (
+            oversuppliedItems.length > 0 && (
+              <div className="market-ticker-group">
+                <span className="market-ticker-label dip">
+                  <TrendingDown size={13} /> Oversupplied
                 </span>
-              ))}
-            </div>
+                {oversuppliedItems.map((item) => (
+                  <span key={item.id} className="market-chip dip">
+                    {item.name} {item.pct}%
+                  </span>
+                ))}
+              </div>
+            )
           )}
           <span className="market-shift-timer">
             Shifts in {formatDuration(marketTrending.remainingMs)}
