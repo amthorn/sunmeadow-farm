@@ -1,0 +1,179 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection users (ID: Firebase Auth UID) -> fields: uid: string (required, immutable, <=128), email: string (required, immutable, verified token match or empty, <=254), displayName: string (required, <=100), role: string ('player' | 'admin', immutable for non-admins), createdAt: number (required, immutable, >0), updatedAt: number (required, >0)
+// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, <=128), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + explicit required-field checks instead of O(N*M) hasOnly/hasAll list scans so total CEL expressions stay ~160 (far below Firestore's 1,000-expression limit even with all 48 seeds).
+// - Collection gameSettings (ID: 'global') -> fields: globalGrowthRate: number (0.1..20), globalSeedPriceMultiplier: number (0.1..10), globalHarvestPayoutMultiplier: number (0.1..10), landCostMultiplier: number (0.1..10), dailyRewardMultiplier: number (0.1..10), plantOverrides: map (<=48 entries), chemicalOverrides: map (<=7 entries), updatedAt: number (>0), updatedBy: string (display name only, no '@' or newline, 1..100)
+//
+// Access Matrix:
+// - users/{userId}: get -> owner or admin; list -> admin only (protects player emails from cross-user discovery); create -> owner with uid == userId, verified token email match (or empty if token email is unverified/absent), and role == 'player' (or bootstrap admin); update -> owner (displayName/updatedAt only, role immutable) or admin (role/updatedAt only on non-owner accounts, cannot demote primary owner or self); delete -> denied
+// - farms/{farmId}: get -> owner only (farmId == request.auth.uid); list -> denied; create -> owner with ownerId == request.auth.uid; update -> owner with ownerId immutable; delete -> denied
+// - gameSettings/global: get -> any authenticated user; list -> denied; create/update -> admin only (non-PII updatedBy); delete -> denied
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isAuthenticated()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') == 'avatheavian@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isAuthenticated()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'player') == 'admin');
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 254
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$');
+    }
+
+    function isValidUserAccount(data) {
+      return data.size() == 6
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && (data.email.size() == 0 || isValidEmail(data.email))
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.role is string && (data.role == 'player' || data.role == 'admin')
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
+    function isValidPlantedCrop(crop, gridWidth, gridHeight) {
+      return crop is map
+        && crop.size() == 10
+        && crop.id is string && crop.id.size() > 0 && crop.id.size() <= 64
+        && crop.seedId is string && crop.seedId.matches('^[a-z]{3,20}$')
+        && crop.width is int && crop.width >= 1 && crop.width <= 2
+        && crop.height is int && crop.height >= 1 && crop.height <= 2
+        && crop.x is int && crop.x >= 0 && crop.x + crop.width <= gridWidth
+        && crop.y is int && crop.y >= 0 && crop.y + crop.height <= gridHeight
+        && crop.plantedAt is number && crop.plantedAt > 0
+        && crop.speedMultiplier is number && crop.speedMultiplier >= 1 && crop.speedMultiplier <= 10
+        && crop.bonusProgress is number && crop.bonusProgress >= 0 && crop.bonusProgress <= 1
+        && crop.chemicalsApplied is list && crop.chemicalsApplied.size() <= 7;
+    }
+
+    function isValidDailyAdventure(adv) {
+      return adv is map
+        && adv.size() == 5
+        && adv.dateKey is string && adv.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && adv.adventureId is string && adv.adventureId.size() > 0 && adv.adventureId.size() <= 60
+        && adv.stepCounts is list && adv.stepCounts.size() == 4
+        && adv.stepCounts[0] is int && adv.stepCounts[0] >= 0 && adv.stepCounts[0] <= 100000
+        && adv.stepCounts[1] is int && adv.stepCounts[1] >= 0 && adv.stepCounts[1] <= 100000
+        && adv.stepCounts[2] is int && adv.stepCounts[2] >= 0 && adv.stepCounts[2] <= 100000
+        && adv.stepCounts[3] is int && adv.stepCounts[3] >= 0 && adv.stepCounts[3] <= 100000
+        && adv.completedSteps is list && adv.completedSteps.size() == 4
+        && adv.completedSteps[0] is bool
+        && adv.completedSteps[1] is bool
+        && adv.completedSteps[2] is bool
+        && adv.completedSteps[3] is bool
+        && adv.rewardClaimed is bool;
+    }
+
+    function isValidPreferences(prefs) {
+      return prefs is map
+        && prefs.size() == 2
+        && prefs.soundEnabled is bool
+        && prefs.showTimers is bool;
+    }
+
+    function isValidFarm(data) {
+      return data.size() == 15 + ('unlockedSeeds' in data ? 1 : 0) + ('unlockedChemicals' in data ? 1 : 0)
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.farmName is string && data.farmName.size() > 0 && data.farmName.size() <= 60
+        && data.money is number && data.money >= 0 && data.money <= 1000000000
+        && data.totalEarned is number && data.totalEarned >= 0 && data.totalEarned <= 10000000000
+        && data.totalHarvests is int && data.totalHarvests >= 0 && data.totalHarvests <= 10000000
+        && data.expansionLevel is int && data.expansionLevel >= 0 && data.expansionLevel <= 7
+        && data.gridWidth is int && data.gridWidth >= 4 && data.gridWidth <= 8
+        && data.gridHeight is int && data.gridHeight >= 4 && data.gridHeight <= 8
+        && data.seedInventory is map && data.seedInventory.size() <= 48
+        && data.chemicalInventory is map && data.chemicalInventory.size() <= 7
+        && (!('unlockedSeeds' in data)
+          || (data.unlockedSeeds is list && data.unlockedSeeds.size() <= 48))
+        && (!('unlockedChemicals' in data)
+          || (data.unlockedChemicals is list && data.unlockedChemicals.size() <= 7))
+        && data.plantedCrops is list && data.plantedCrops.size() <= 64
+        && (data.plantedCrops.size() == 0
+          || isValidPlantedCrop(data.plantedCrops[data.plantedCrops.size() - 1], data.gridWidth, data.gridHeight))
+        && isValidDailyAdventure(data.dailyAdventure)
+        && data.adventureStreak is int && data.adventureStreak >= 0 && data.adventureStreak <= 100000
+        && isValidPreferences(data.preferences)
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
+    function isValidGameSettings(data) {
+      return data.size() == 9
+        && data.globalGrowthRate is number && data.globalGrowthRate >= 0.1 && data.globalGrowthRate <= 20
+        && data.globalSeedPriceMultiplier is number && data.globalSeedPriceMultiplier >= 0.1 && data.globalSeedPriceMultiplier <= 10
+        && data.globalHarvestPayoutMultiplier is number && data.globalHarvestPayoutMultiplier >= 0.1 && data.globalHarvestPayoutMultiplier <= 10
+        && data.landCostMultiplier is number && data.landCostMultiplier >= 0.1 && data.landCostMultiplier <= 10
+        && data.dailyRewardMultiplier is number && data.dailyRewardMultiplier >= 0.1 && data.dailyRewardMultiplier <= 10
+        && data.plantOverrides is map && data.plantOverrides.size() <= 48
+        && data.chemicalOverrides is map && data.chemicalOverrides.size() <= 7
+        && data.updatedAt is number && data.updatedAt > 0
+        && data.updatedBy is string && data.updatedBy.matches('^[^@\\r\\n]{1,100}$');
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && ((request.auth.token.get('email_verified', false) == true
+             && request.auth.token.get('email', '') != ''
+             && request.resource.data.email == request.auth.token.get('email', ''))
+          || ((request.auth.token.get('email_verified', false) != true
+               || request.auth.token.get('email', '') == '')
+             && request.resource.data.email == ''))
+        && (request.resource.data.role == 'player' || isBootstrapAdmin())
+        && isValidUserAccount(request.resource.data);
+      allow update: if isValidUserAccount(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt'])
+        && ((isOwner(userId) && areImmutableFieldsUnchanged(['role']))
+          || (isAdmin()
+            && userId != request.auth.uid
+            && resource.data.get('email', '') != 'avatheavian@gmail.com'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt'])));
+      allow delete: if false;
+    }
+
+    match /farms/{farmId} {
+      allow get: if isOwner(farmId);
+      allow list: if false;
+      allow create: if isOwner(farmId)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidFarm(request.resource.data);
+      allow update: if isOwner(farmId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && isValidFarm(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /gameSettings/{settingsId} {
+      allow get: if isAuthenticated() && settingsId == 'global';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && settingsId == 'global'
+        && isValidGameSettings(request.resource.data);
+      allow delete: if false;
+    }
+  }
+}

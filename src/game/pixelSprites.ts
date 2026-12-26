@@ -1,0 +1,1344 @@
+// Authentic 32-bit pixel-art sprite generator rendered onto crisp offscreen canvases
+// Produces cached pixelated data URLs for all 12 crops (across 4 growth stages) and 4 growth tonics
+
+const spriteCache = new Map<string, string>();
+
+interface PixelPainter {
+  w: number;
+  h: number;
+  px: (x: number, y: number, color: string) => void;
+  rect: (x: number, y: number, w: number, h: number, color: string) => void;
+  ellipse: (cx: number, cy: number, rx: number, ry: number, color: string) => void;
+  line: (x0: number, y0: number, x1: number, y1: number, color: string) => void;
+  outline: (outlineColor: string) => void;
+  toDataURL: () => string;
+}
+
+function createPainter(w: number, h: number): PixelPainter {
+  const grid: (string | null)[][] = Array.from({ length: h }, () =>
+    Array.from({ length: w }, () => null)
+  );
+
+  const px = (x: number, y: number, color: string) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    if (ix >= 0 && ix < w && iy >= 0 && iy < h) {
+      grid[iy][ix] = color;
+    }
+  };
+
+  const rect = (x: number, y: number, rw: number, rh: number, color: string) => {
+    for (let dy = 0; dy < rh; dy++) {
+      for (let dx = 0; dx < rw; dx++) {
+        px(x + dx, y + dy, color);
+      }
+    }
+  };
+
+  const ellipse = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const nx = (x - cx) / rx;
+        const ny = (y - cy) / ry;
+        if (nx * nx + ny * ny <= 1.0) {
+          px(x, y, color);
+        }
+      }
+    }
+  };
+
+  const line = (x0: number, y0: number, x1: number, y1: number, color: string) => {
+    let ix0 = Math.round(x0);
+    let iy0 = Math.round(y0);
+    const ix1 = Math.round(x1);
+    const iy1 = Math.round(y1);
+    const dx = Math.abs(ix1 - ix0);
+    const dy = Math.abs(iy1 - iy0);
+    const sx = ix0 < ix1 ? 1 : -1;
+    const sy = iy0 < iy1 ? 1 : -1;
+    let err = dx - dy;
+    while (true) {
+      px(ix0, iy0, color);
+      if (ix0 === ix1 && iy0 === iy1) break;
+      const e2 = 2 * err;
+      if (e2 > -dy) {
+        err -= dy;
+        ix0 += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        iy0 += sy;
+      }
+    }
+  };
+
+  // Classic 32-bit dark-tinted outline pass (non-intrusive 4-neighbor contour)
+  const outline = (outlineColor: string) => {
+    const toOutline: [number, number][] = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (grid[y][x] !== null) continue;
+        const hasNeighbor =
+          (y > 0 && grid[y - 1][x] !== null) ||
+          (y < h - 1 && grid[y + 1][x] !== null) ||
+          (x > 0 && grid[y][x - 1] !== null) ||
+          (x < w - 1 && grid[y][x + 1] !== null);
+        if (hasNeighbor) toOutline.push([x, y]);
+      }
+    }
+    for (const [x, y] of toOutline) {
+      grid[y][x] = outlineColor;
+    }
+  };
+
+  const toDataURL = () => {
+    if (typeof document === 'undefined') return '';
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    ctx.imageSmoothingEnabled = false;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const c = grid[y][x];
+        if (c) {
+          ctx.fillStyle = c;
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+    return canvas.toDataURL('image/png');
+  };
+
+  return { w, h, px, rect, ellipse, line, outline, toDataURL };
+}
+
+function drawGroundShadow(p: PixelPainter, cx: number, cy: number, rx: number, ry: number) {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      const nx = (x - cx) / rx;
+      const ny = (y - cy) / ry;
+      if (nx * nx + ny * ny <= 1.0) {
+        // Subtle 32-bit checkerboard dither at shadow edge
+        if (nx * nx + ny * ny > 0.72 && (x + y) % 2 === 0) continue;
+        p.px(x, y, 'rgba(32, 18, 12, 0.36)');
+      }
+    }
+  }
+}
+
+function drawSeedStage(p: PixelPainter) {
+  drawGroundShadow(p, 16, 26, 9, 3.4);
+  // Freshly mounded dark soil bed with crisp golden seeds and tiny wooden seed marker
+  p.ellipse(16, 24, 8, 3.4, '#59331d');
+  p.ellipse(16, 23, 6.5, 2.4, '#8a5534');
+  // Little wooden garden stake so freshly planted beds stand out immediately
+  p.rect(20, 14, 2, 10, '#a66e40');
+  p.rect(17, 11, 8, 5, '#f5e4bc');
+  p.rect(18, 12, 6, 3, '#fff7de');
+  p.rect(19, 13, 4, 1, '#5d9c44');
+  // Bright plump seeds with specular highlights
+  p.rect(10, 21, 3, 2, '#f5d27a');
+  p.px(10, 21, '#fff6cc');
+  p.rect(14, 22, 3, 2, '#e8bc5c');
+  p.px(14, 22, '#fff6cc');
+  p.rect(17, 20, 3, 2, '#f5d27a');
+  p.px(17, 20, '#fff6cc');
+  p.outline('#24160e');
+}
+
+function drawSproutStage(p: PixelPainter) {
+  drawGroundShadow(p, 16, 26, 7, 2.8);
+  // Stem + two crisp 32-bit shaded cotyledon leaves
+  p.line(16, 25, 16, 17, '#346c31');
+  p.px(15, 21, '#4d9442');
+  // Left leaf
+  p.ellipse(12, 16, 4.2, 2.4, '#4c9942');
+  p.ellipse(11, 15, 2.8, 1.4, '#88d65f');
+  p.px(10, 15, '#c2f08a');
+  // Right leaf
+  p.ellipse(20, 15, 4.2, 2.4, '#3e843a');
+  p.ellipse(20, 14, 2.6, 1.3, '#72c453');
+  p.px(21, 14, '#b2e87a');
+  p.outline('#1f2a1d');
+}
+
+function drawLeafCluster(
+  p: PixelPainter,
+  cx: number,
+  cy: number,
+  r: number,
+  dark = '#275933',
+  mid = '#458e44',
+  light = '#7cc957',
+  hi = '#b6eb7c'
+) {
+  p.ellipse(cx, cy + 1, r, r * 0.78, dark);
+  p.ellipse(cx, cy, r * 0.9, r * 0.68, mid);
+  p.ellipse(cx - r * 0.25, cy - r * 0.22, r * 0.55, r * 0.42, light);
+  p.px(cx - r * 0.35, cy - r * 0.3, hi);
+}
+
+const LARGE_CROP_IDS = new Set([
+  'pumpkin', 'watermelon', 'appletree', 'citrustree', 'cherrytree',
+  'cantaloupe', 'honeydew', 'peachtree', 'peartree', 'lemontree',
+  'avocadotree', 'mangotree', 'coconuttree', 'coffeetree', 'cacaotree',
+]);
+
+const WIDE_CROP_IDS = new Set([
+  'greenbean', 'corn', 'sunflower', 'grapevine', 'vanilla', 'pineapple',
+  'cucumber', 'zucchini', 'peas', 'asparagus', 'celery', 'rhubarb',
+  'blackberry', 'raspberry', 'kiwi', 'dragonfruit',
+]);
+
+function drawPlantMature(seedId: string, stage: 'growing' | 'mature'): string {
+  const isLarge = LARGE_CROP_IDS.has(seedId);
+  const isWide = WIDE_CROP_IDS.has(seedId);
+
+  const w = isLarge ? 48 : isWide ? 44 : 32;
+  const h = isLarge ? 48 : isWide ? 40 : 32;
+  const p = createPainter(w, h);
+  const cx = Math.floor(w / 2);
+  const by = h - 6;
+
+  if (stage === 'growing') {
+    // Lush mid-growth bushy foliage with budding color tips
+    drawGroundShadow(p, cx, by, isLarge ? 16 : isWide ? 14 : 9, isLarge ? 6 : 4);
+    drawLeafCluster(p, cx - 5, by - 6, isLarge ? 8 : 5);
+    drawLeafCluster(p, cx + 5, by - 5, isLarge ? 8 : 5);
+    drawLeafCluster(p, cx, by - 10, isLarge ? 9 : 6);
+    if (isWide) {
+      // Wooden stakes appearing for trellis crops
+      p.rect(cx - 10, by - 18, 2, 16, '#8b5e38');
+      p.rect(cx + 8, by - 18, 2, 16, '#6e4526');
+      p.line(cx - 10, by - 14, cx + 9, by - 14, '#a67449');
+    }
+    // Small colorful bud hints
+    const budColors: Record<string, string> = {
+      radish: '#e65b67',
+      carrot: '#f08c32',
+      strawberry: '#f45c6c',
+      tomato: '#ed473b',
+      lavender: '#9f8fe0',
+      saffron: '#e8b63a',
+      blueberry: '#5b82f2',
+      potato: '#d4ab6a',
+      onion: '#d99e52',
+      garlic: '#ede5d5',
+      chili: '#f03e2e',
+      broccoli: '#4ec25e',
+      eggplant: '#8a4fb5',
+      ginger: '#e0b05e',
+      mint: '#66e6a8',
+      tulip: '#ff70a6',
+      rose: '#e62e4d',
+      greenbean: '#82d665',
+      corn: '#f2c849',
+      sunflower: '#ffcf38',
+      grapevine: '#8d64b8',
+      vanilla: '#f7efd6',
+      pineapple: '#f5b82e',
+      cucumber: '#58c967',
+      zucchini: '#3fa357',
+      peas: '#7be06c',
+      asparagus: '#6cc45c',
+      celery: '#9ee070',
+      rhubarb: '#de4967',
+      blackberry: '#5d4799',
+      raspberry: '#f2467c',
+      kiwi: '#9ec44d',
+      dragonfruit: '#ff4294',
+      pumpkin: '#f08632',
+      watermelon: '#4ea864',
+      appletree: '#e3423b',
+      citrustree: '#f5b32e',
+      cherrytree: '#ff8fb8',
+      cantaloupe: '#ebb063',
+      honeydew: '#aef086',
+      peachtree: '#ffa878',
+      peartree: '#c9de54',
+      lemontree: '#ffe442',
+      avocadotree: '#6ca84d',
+      mangotree: '#ffa036',
+      coconuttree: '#ad7a4b',
+      coffeetree: '#d94538',
+      cacaotree: '#d4862e',
+    };
+    const bud = budColors[seedId] || '#f2c849';
+    p.rect(cx - 2, by - 12, 2, 2, bud);
+    p.rect(cx + 3, by - 9, 2, 2, bud);
+    p.outline('#1e241b');
+    return p.toDataURL();
+  }
+
+  // MATURE 32-BIT PIXEL ART SPRITES
+  switch (seedId) {
+    case 'radish': {
+      drawGroundShadow(p, 16, 26, 8, 3.2);
+      // Leafy crown
+      drawLeafCluster(p, 11, 11, 4.2);
+      drawLeafCluster(p, 21, 11, 4.2);
+      drawLeafCluster(p, 16, 9, 4.8);
+      // Plump ruby bulb with 4-shade ramp + white tip
+      p.ellipse(16, 19, 6.2, 6.2, '#7d1b2c');
+      p.ellipse(15.5, 18.5, 5.4, 5.4, '#c42e43');
+      p.ellipse(14.5, 17, 3.6, 3.8, '#e85865');
+      p.px(13, 15, '#ffadb0');
+      p.px(14, 15, '#ffadb0');
+      // Cream tapered root bottom
+      p.ellipse(16, 23.5, 3.8, 2.3, '#f2e4d3');
+      p.rect(15, 25, 2, 2, '#d9c2aa');
+      p.outline('#2a161a');
+      break;
+    }
+
+    case 'carrot': {
+      drawGroundShadow(p, 16, 27, 7.5, 3);
+      // Feathery fronds
+      p.line(16, 13, 10, 6, '#39803a');
+      p.line(16, 13, 16, 4, '#54ad49');
+      p.line(16, 13, 22, 6, '#39803a');
+      drawLeafCluster(p, 11, 8, 3.5);
+      drawLeafCluster(p, 21, 8, 3.5);
+      drawLeafCluster(p, 16, 7, 4);
+      // Orange taproot
+      for (let i = 0; i < 13; i++) {
+        const halfW = Math.max(1, Math.round(5.2 - i * 0.36));
+        const y = 13 + i;
+        p.rect(16 - halfW, y, halfW * 2, 1, '#c95516');
+        p.rect(16 - halfW, y, Math.max(1, Math.floor(halfW * 1.35)), 1, '#ee7d24');
+        if (halfW >= 3) p.px(16 - halfW + 1, y, '#ffb04f');
+        if (i % 3 === 1 && halfW >= 2) p.rect(15, y, 3, 1, '#9e3c0e');
+      }
+      p.outline('#2c1912');
+      break;
+    }
+
+    case 'strawberry': {
+      drawGroundShadow(p, 16, 26, 9, 3.5);
+      // Lush bush behind
+      drawLeafCluster(p, 10, 16, 5);
+      drawLeafCluster(p, 22, 16, 5);
+      drawLeafCluster(p, 16, 13, 6);
+      // Three ripe glossy berries
+      const berries = [
+        [11, 21],
+        [21, 21],
+        [16, 19],
+      ];
+      for (const [bx, byp] of berries) {
+        p.ellipse(bx, byp, 3.8, 4.2, '#8c192b');
+        p.ellipse(bx - 0.5, byp - 0.5, 3, 3.4, '#db3248');
+        p.px(bx - 1, byp - 2, '#ff8f99');
+        p.px(bx - 1, byp, '#ffe794');
+        p.px(bx + 1, byp + 1, '#ffe794');
+        p.px(bx, byp + 2, '#ffe794');
+        // Little green cap
+        p.rect(bx - 2, byp - 4, 5, 1, '#4ea346');
+      }
+      // Tiny white meadow blossom
+      p.rect(15, 11, 3, 3, '#fffdf4');
+      p.px(16, 12, '#f5c238');
+      p.outline('#24181a');
+      break;
+    }
+
+    case 'lavender': {
+      drawGroundShadow(p, 16, 27, 8, 3);
+      // Sage foliage base
+      drawLeafCluster(p, 12, 22, 4.5, '#30574a', '#4d826c', '#77b093', '#a6d9bd');
+      drawLeafCluster(p, 20, 22, 4.5, '#30574a', '#4d826c', '#77b093', '#a6d9bd');
+      // 5 tall aromatic spikes
+      const spikes = [
+        [9, 10],
+        [13, 7],
+        [16, 5],
+        [20, 7],
+        [23, 11],
+      ];
+      for (const [sx, sy] of spikes) {
+        p.line(sx, 23, sx, sy + 2, '#4c7c60');
+        for (let k = 0; k < 9; k += 2) {
+          p.rect(sx - 1, sy + k, 3, 2, '#5a4696');
+          p.px(sx - 1, sy + k, '#9e8be0');
+          p.px(sx, sy + k, '#c8b8ff');
+        }
+      }
+      p.outline('#221c33');
+      break;
+    }
+
+    case 'saffron': {
+      drawGroundShadow(p, 16, 26, 8, 3);
+      p.line(16, 25, 16, 17, '#3b7c3e');
+      p.line(16, 23, 9, 18, '#55a34e');
+      p.line(16, 23, 23, 18, '#55a34e');
+      // Purple crocus chalice
+      p.ellipse(11, 14, 4, 5.5, '#6d449e');
+      p.ellipse(21, 14, 4, 5.5, '#6d449e');
+      p.ellipse(16, 13, 4.5, 6.2, '#8e5ec4');
+      p.ellipse(15, 11, 2.8, 4, '#be96eb');
+      // Glowing crimson-gold saffron threads
+      p.line(16, 14, 12, 7, '#de3e1f');
+      p.line(16, 14, 16, 5, '#eb4c23');
+      p.line(16, 14, 20, 7, '#de3e1f');
+      p.rect(11, 6, 2, 2, '#ffd347');
+      p.rect(15, 4, 2, 2, '#ffe478');
+      p.rect(19, 6, 2, 2, '#ffd347');
+      p.outline('#24172e');
+      break;
+    }
+
+    case 'greenbean': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      // Isometric angled timber trellis
+      p.rect(9, 10, 3, 24, '#6e4526');
+      p.rect(10, 10, 1, 24, '#a67449');
+      p.rect(32, 10, 3, 24, '#5e391e');
+      p.rect(33, 10, 1, 24, '#94643c');
+      p.rect(8, 12, 28, 2, '#a67449');
+      p.rect(8, 21, 28, 2, '#8b5e38');
+      // Climbing vine canopies
+      drawLeafCluster(p, 13, 13, 5.5);
+      drawLeafCluster(p, 22, 11, 6.2);
+      drawLeafCluster(p, 31, 13, 5.5);
+      drawLeafCluster(p, 17, 20, 5);
+      drawLeafCluster(p, 27, 20, 5);
+      // Crisp hanging bean pods
+      for (const bx of [12, 18, 24, 30]) {
+        p.rect(bx, 18, 2, 9, '#39803b');
+        p.rect(bx, 18, 1, 8, '#7fd660');
+        p.px(bx, 19, '#c7f598');
+      }
+      p.outline('#1c261a');
+      break;
+    }
+
+    case 'corn': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      const stalks = [12, 22, 32];
+      for (const sx of stalks) {
+        // Tall green stalk + waving leaves
+        p.rect(sx - 1, 8, 3, 25, '#3b7d39');
+        p.rect(sx - 1, 8, 1, 25, '#66b550');
+        p.line(sx, 22, sx - 6, 17, '#4fa145');
+        p.line(sx, 24, sx + 6, 18, '#387a37');
+        // Golden tassel crown
+        p.rect(sx - 2, 5, 5, 3, '#d99826');
+        p.px(sx, 4, '#ffe173');
+        // Plump golden corn ear with pixel kernels
+        p.ellipse(sx + 2, 18, 3.2, 5.5, '#d68c15');
+        p.ellipse(sx + 1.5, 17.5, 2.4, 4.6, '#f5c231');
+        p.px(sx + 1, 15, '#fff099');
+        p.px(sx + 1, 18, '#fff099');
+        p.px(sx + 2, 20, '#b56e0c');
+      }
+      p.outline('#222618');
+      break;
+    }
+
+    case 'grapevine': {
+      drawGroundShadow(p, cx, by, 16, 5);
+      // Vineyard arbor posts & overhead beam
+      p.rect(8, 11, 3, 23, '#6b4226');
+      p.rect(33, 11, 3, 23, '#57341d');
+      p.rect(6, 10, 32, 3, '#96633c');
+      // Lush canopy on top
+      drawLeafCluster(p, 12, 10, 6);
+      drawLeafCluster(p, 22, 8, 7);
+      drawLeafCluster(p, 32, 10, 6);
+      // Heavy shaded grape clusters hanging below
+      const clusters = [13, 22, 31];
+      for (const gx of clusters) {
+        const dots = [
+          [gx - 2, 16],
+          [gx + 1, 16],
+          [gx - 1, 19],
+          [gx + 2, 19],
+          [gx, 22],
+          [gx, 25],
+        ];
+        for (const [dx, dy] of dots) {
+          p.ellipse(dx, dy, 2.3, 2.3, '#4c266b');
+          p.ellipse(dx - 0.5, dy - 0.5, 1.5, 1.5, '#7e48a8');
+          p.px(dx - 1, dy - 1, '#cfa6f2');
+        }
+      }
+      p.outline('#201829');
+      break;
+    }
+
+    case 'vanilla': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      p.rect(9, 10, 3, 24, '#6e472b');
+      p.rect(32, 10, 3, 24, '#593720');
+      p.rect(8, 11, 28, 2, '#996a44');
+      drawLeafCluster(p, 13, 12, 5.5);
+      drawLeafCluster(p, 31, 12, 5.5);
+      drawLeafCluster(p, 22, 11, 6);
+      // Dark aromatic vanilla pods
+      for (const vx of [13, 18, 26, 31]) {
+        p.rect(vx, 17, 2, 11, '#3b2416');
+        p.rect(vx, 17, 1, 10, '#69442d');
+      }
+      // Creamy star-shaped vanilla orchids
+      for (const ox of [15, 22, 29]) {
+        p.rect(ox - 2, 12, 5, 1, '#fff8e0');
+        p.rect(ox, 10, 1, 5, '#fff8e0');
+        p.rect(ox - 1, 11, 3, 3, '#f5e4b3');
+        p.px(ox, 12, '#e8a82e');
+      }
+      p.outline('#241a14');
+      break;
+    }
+
+    case 'pumpkin': {
+      drawGroundShadow(p, 24, 39, 19, 6.5);
+      // Sprawling vine leaves across the 2x2 bed
+      drawLeafCluster(p, 10, 29, 7);
+      drawLeafCluster(p, 38, 29, 7);
+      drawLeafCluster(p, 24, 20, 8);
+      drawLeafCluster(p, 15, 22, 6);
+      drawLeafCluster(p, 33, 22, 6);
+      // Back secondary pumpkin
+      p.ellipse(32, 27, 7, 6, '#b84912');
+      p.ellipse(31.5, 26, 5.5, 5, '#e86f1e');
+      p.ellipse(31, 25, 3, 4, '#ffa13d');
+      p.rect(31, 19, 2, 3, '#4c7a34');
+      // Hero prize pumpkin front-left
+      p.ellipse(21, 32, 11.5, 9.2, '#a33c0d');
+      p.ellipse(21, 31, 10.5, 8.2, '#db6018');
+      p.ellipse(16, 31, 4.5, 7.6, '#eb7721');
+      p.ellipse(26, 31, 4.5, 7.6, '#c74f12');
+      p.ellipse(21, 31, 5, 8.2, '#f58c2a');
+      p.ellipse(20, 28, 3, 4.5, '#ffc15e');
+      // Curled woody stem
+      p.rect(20, 20, 3, 4, '#3d6b2d');
+      p.rect(22, 18, 3, 2, '#5a9142');
+      p.outline('#291710');
+      break;
+    }
+
+    case 'watermelon': {
+      drawGroundShadow(p, 24, 39, 19, 6.5);
+      drawLeafCluster(p, 11, 28, 7);
+      drawLeafCluster(p, 37, 28, 7);
+      drawLeafCluster(p, 24, 21, 8);
+      // Back melon
+      p.ellipse(31, 26, 7.5, 6, '#1a5233');
+      p.ellipse(30.5, 25, 6.5, 5, '#2f854d');
+      p.line(28, 21, 27, 30, '#16452a');
+      p.line(33, 21, 34, 30, '#16452a');
+      // Hero striped watermelon
+      p.ellipse(20, 32, 11.5, 8.5, '#17472b');
+      p.ellipse(20, 31, 10.5, 7.5, '#2d824b');
+      p.ellipse(18, 28, 7, 4.2, '#57b56a');
+      // Dark iconic stripes
+      p.line(14, 24, 13, 38, '#17472b');
+      p.line(20, 23, 20, 39, '#17472b');
+      p.line(26, 24, 27, 38, '#17472b');
+      // Crisp specular glint
+      p.rect(15, 26, 3, 2, '#a7e8a7');
+      // Little cut ruby slice peeking beside it for unmistakable charm!
+      p.ellipse(35, 35, 5.5, 3.5, '#2b7a46');
+      p.ellipse(35, 34, 4.5, 2.5, '#e83f52');
+      p.px(34, 34, '#241515');
+      p.px(36, 34, '#241515');
+      p.outline('#17241a');
+      break;
+    }
+
+    case 'tomato': {
+      drawGroundShadow(p, 16, 27, 9, 3.2);
+      // Leafy tomato bush
+      drawLeafCluster(p, 11, 14, 5.2);
+      drawLeafCluster(p, 21, 14, 5.2);
+      drawLeafCluster(p, 16, 11, 5.8);
+      // Plump glossy vine-ripened tomatoes
+      const tomatoes = [
+        [12, 20, 4.4],
+        [20, 21, 4.2],
+        [16, 15, 4.0],
+      ];
+      for (const [tx, ty, r] of tomatoes) {
+        p.ellipse(tx, ty, r, r * 0.9, '#8c1717');
+        p.ellipse(tx - 0.3, ty - 0.3, r * 0.85, r * 0.78, '#de3126');
+        p.ellipse(tx - 1, ty - 1, r * 0.45, r * 0.4, '#ff6854');
+        p.px(tx - 1.5, ty - 1.5, '#ffd4c7');
+        // Little green calyx star
+        p.rect(tx - 1, ty - r, 3, 2, '#3d8a34');
+      }
+      p.outline('#291313');
+      break;
+    }
+
+    case 'blueberry': {
+      drawGroundShadow(p, 16, 27, 9.5, 3.4);
+      drawLeafCluster(p, 10, 17, 5.5, '#194a2b', '#2e7342', '#4ea15c', '#82d180');
+      drawLeafCluster(p, 22, 17, 5.5, '#194a2b', '#2e7342', '#4ea15c', '#82d180');
+      drawLeafCluster(p, 16, 13, 6.5, '#1c5230', '#36854c', '#5cb86a', '#96e094');
+      // Clusters of plump indigo blueberries
+      const berries = [
+        [11, 18], [14, 21], [19, 19], [22, 16], [16, 15], [13, 13], [19, 13], [17, 22],
+      ];
+      for (const [bx, by2] of berries) {
+        p.ellipse(bx, by2, 2.3, 2.3, '#1e2c6b');
+        p.ellipse(bx - 0.3, by2 - 0.3, 1.7, 1.7, '#3f62cc');
+        p.px(bx - 1, by2 - 1, '#a6c4ff');
+      }
+      p.outline('#161b33');
+      break;
+    }
+
+    case 'sunflower': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      // Tall twin sunflower stalks & big leaves
+      for (const sx of [13, 29]) {
+        p.rect(sx - 1, 15, 3, 19, '#2e6e2c');
+        p.rect(sx, 15, 1, 18, '#5ab046');
+        drawLeafCluster(p, sx - 5, 25, 4.2);
+        drawLeafCluster(p, sx + 5, 22, 4.2);
+        // Bright golden petals
+        p.ellipse(sx, 13, 8.2, 8.2, '#cc770a');
+        p.ellipse(sx, 12.5, 7.6, 7.6, '#f5b81d');
+        p.ellipse(sx, 12, 6.4, 6.4, '#ffe14d');
+        // Dark roasted seed center
+        p.ellipse(sx, 12.5, 4.2, 4.2, '#42220f');
+        p.ellipse(sx - 0.4, 12, 3.2, 3.2, '#693a1b');
+        p.px(sx - 1, 11, '#a86938');
+        p.px(sx + 1, 13, '#a86938');
+      }
+      p.outline('#26180c');
+      break;
+    }
+
+    case 'pineapple': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      drawLeafCluster(p, 10, 29, 5.5, '#194d2c', '#2d7a40', '#4ca858', '#7ed47b');
+      drawLeafCluster(p, 34, 29, 5.5, '#194d2c', '#2d7a40', '#4ca858', '#7ed47b');
+      // Twin golden tropical pineapples across 1x2 bed
+      for (const px2 of [14, 29]) {
+        // Spiky green crown
+        p.line(px2, 16, px2 - 5, 8, '#2b7a3d');
+        p.line(px2, 16, px2 + 5, 8, '#2b7a3d');
+        p.line(px2, 16, px2, 5, '#4eb857');
+        p.line(px2 - 1, 15, px2 - 3, 7, '#6bd46c');
+        p.line(px2 + 1, 15, px2 + 3, 7, '#4eb857');
+        // Textured golden pineapple body
+        p.ellipse(px2, 25, 6.4, 8.2, '#99580c');
+        p.ellipse(px2 - 0.3, 24.5, 5.5, 7.4, '#de9318');
+        p.ellipse(px2 - 1.2, 23, 3.2, 5.5, '#ffc83d');
+        // Crosshatch diamond eyes
+        for (const dy of [-4, 0, 4]) {
+          p.px(px2 - 2, 25 + dy, '#8c4908');
+          p.px(px2 + 2, 25 + dy, '#8c4908');
+          p.px(px2, 23 + dy, '#fff099');
+        }
+      }
+      p.outline('#261a0c');
+      break;
+    }
+
+    case 'appletree': {
+      drawGroundShadow(p, 24, 41, 16, 5.5);
+      // Sturdy oak-brown trunk
+      p.rect(21, 27, 6, 14, '#59331d');
+      p.rect(22, 27, 3, 13, '#824e2f');
+      p.rect(22, 28, 1, 11, '#a66841');
+      p.rect(19, 39, 10, 2, '#59331d');
+      // Rich emerald orchard canopy
+      drawLeafCluster(p, 15, 22, 10, '#194726', '#2b7038', '#4da34b', '#80d466');
+      drawLeafCluster(p, 33, 22, 10, '#194726', '#276633', '#449442', '#74c75c');
+      drawLeafCluster(p, 24, 15, 12, '#1d522c', '#358240', '#60bd55', '#9ee675');
+      // Crisp crimson apples
+      const apples = [
+        [15, 20], [24, 13], [32, 19], [20, 24], [29, 25], [17, 13], [30, 13],
+      ];
+      for (const [fx, fy] of apples) {
+        p.ellipse(fx, fy, 2.9, 2.8, '#871616');
+        p.ellipse(fx - 0.4, fy - 0.4, 2.2, 2.2, '#db2c2c');
+        p.px(fx - 1, fy - 1, '#ffb3a6');
+      }
+      p.outline('#1a1f18');
+      break;
+    }
+
+    case 'cherrytree': {
+      drawGroundShadow(p, 24, 41, 16, 5.5);
+      // Dark cherry-bark trunk
+      p.rect(21, 27, 6, 14, '#4d2626');
+      p.rect(22, 27, 3, 13, '#733b3b');
+      p.rect(22, 28, 1, 11, '#945252');
+      p.rect(19, 39, 10, 2, '#4d2626');
+      // Blossoming sakura-pink & lush canopy
+      drawLeafCluster(p, 15, 22, 10, '#963b64', '#cf6592', '#f598bd', '#ffd1e3');
+      drawLeafCluster(p, 33, 22, 10, '#8c355c', '#c45b88', '#eb8db2', '#ffc7dd');
+      drawLeafCluster(p, 24, 15, 12, '#a3406d', '#db709c', '#ffa6c9', '#ffe0ec');
+      // Hanging ruby twin cherries
+      const cherries = [
+        [15, 22], [24, 16], [32, 21], [20, 25], [29, 26], [18, 13],
+      ];
+      for (const [fx, fy] of cherries) {
+        p.line(fx, fy - 3, fx - 1, fy, '#2d6e32');
+        p.line(fx, fy - 3, fx + 2, fy, '#2d6e32');
+        p.ellipse(fx - 1, fy + 1, 2, 2, '#9c1032');
+        p.ellipse(fx + 2, fy + 1, 2, 2, '#c91844');
+        p.px(fx - 1, fy, '#ff8ca8');
+        p.px(fx + 2, fy, '#ff8ca8');
+      }
+      p.outline('#29141d');
+      break;
+    }
+
+    case 'potato': {
+      drawGroundShadow(p, 16, 27, 9, 3.2);
+      drawLeafCluster(p, 12, 12, 4.5);
+      drawLeafCluster(p, 20, 12, 4.5);
+      drawLeafCluster(p, 16, 10, 5);
+      // Golden brown potato cluster
+      p.ellipse(12, 21, 5.2, 3.8, '#875e33');
+      p.ellipse(11.6, 20.5, 4.4, 3.1, '#c49358');
+      p.px(10, 19, '#e6c08a');
+      p.px(13, 21, '#6e4923');
+      p.ellipse(20, 22, 5.4, 4.0, '#7d562d');
+      p.ellipse(19.5, 21.4, 4.6, 3.3, '#ba884e');
+      p.px(18, 20, '#e3ba82');
+      p.px(21, 22, '#63411e');
+      p.ellipse(16, 18, 4.8, 3.5, '#996d3d');
+      p.ellipse(15.6, 17.5, 4.0, 2.8, '#d4a66a');
+      p.px(14, 16, '#f2d3a0');
+      p.outline('#291d12');
+      break;
+    }
+
+    case 'onion': {
+      drawGroundShadow(p, 16, 27, 8, 3);
+      // Tall green onion shoots
+      p.line(16, 14, 12, 4, '#2d7a36');
+      p.line(16, 14, 16, 3, '#52b34c');
+      p.line(16, 14, 20, 5, '#3b913f');
+      // Golden layered bulb
+      p.ellipse(16, 20, 7.2, 6.5, '#8c531c');
+      p.ellipse(15.6, 19.6, 6.4, 5.8, '#c98536');
+      p.ellipse(14.8, 18.8, 4.4, 4.6, '#e8ae58');
+      p.line(16, 14, 16, 26, '#a66524');
+      p.px(13, 17, '#ffdf9e');
+      p.rect(14, 26, 4, 1, '#e8d8bd');
+      p.outline('#2b1b0e');
+      break;
+    }
+
+    case 'garlic': {
+      drawGroundShadow(p, 16, 27, 8.2, 3);
+      p.line(16, 13, 13, 4, '#35853d');
+      p.line(16, 13, 16, 3, '#5cc258');
+      p.line(16, 13, 19, 5, '#35853d');
+      // Segmented creamy white garlic cloves
+      p.ellipse(12.5, 20.5, 4.2, 5.2, '#b8ae9e');
+      p.ellipse(19.5, 20.5, 4.2, 5.2, '#b8ae9e');
+      p.ellipse(16, 20, 4.6, 5.8, '#d6cebe');
+      p.ellipse(12.2, 19.8, 3.2, 4.2, '#ebe4d8');
+      p.ellipse(19.2, 19.8, 3.2, 4.2, '#e3dacb');
+      p.ellipse(15.6, 19.2, 3.6, 4.8, '#fffaf0');
+      p.px(15, 16, '#ffffff');
+      p.outline('#29241e');
+      break;
+    }
+
+    case 'chili': {
+      drawGroundShadow(p, 16, 27, 8.5, 3.2);
+      drawLeafCluster(p, 11, 13, 5);
+      drawLeafCluster(p, 21, 13, 5);
+      drawLeafCluster(p, 16, 10, 5.5);
+      // Curved bright scarlet chili peppers
+      for (const [qx, qy, dir] of [[11, 18, -1], [21, 18, 1], [16, 19, 1]]) {
+        p.line(qx, qy - 2, qx + dir * 2, qy + 5, '#8c1414');
+        p.line(qx, qy - 1, qx + dir * 2, qy + 4, '#e02820');
+        p.line(qx - 1, qy, qx + dir, qy + 4, '#ff5940');
+        p.px(qx, qy, '#ffb8a3');
+        p.rect(qx - 1, qy - 3, 2, 2, '#3a8732');
+      }
+      p.outline('#2b1111');
+      break;
+    }
+
+    case 'broccoli': {
+      drawGroundShadow(p, 16, 27, 8.5, 3);
+      // Thick pale-green stalk
+      p.rect(13, 18, 6, 8, '#4e9143');
+      p.rect(14, 18, 3, 8, '#78c25f');
+      p.rect(14, 19, 1, 6, '#a6e386');
+      // Dense bumpy emerald floret crown
+      drawLeafCluster(p, 10, 14, 5.4, '#184d26', '#267837', '#3ea64b', '#7be077');
+      drawLeafCluster(p, 22, 14, 5.4, '#184d26', '#267837', '#3ea64b', '#7be077');
+      drawLeafCluster(p, 16, 10, 6.4, '#1a542a', '#2e873e', '#4ebd59', '#91eb88');
+      drawLeafCluster(p, 16, 15, 5.2, '#184d26', '#297d39', '#45b052', '#82e37d');
+      p.outline('#142617');
+      break;
+    }
+
+    case 'eggplant': {
+      drawGroundShadow(p, 16, 27, 9, 3.2);
+      drawLeafCluster(p, 11, 12, 4.8);
+      drawLeafCluster(p, 21, 12, 4.8);
+      drawLeafCluster(p, 16, 10, 5);
+      // Twin glossy deep-violet eggplants
+      for (const [ex, ey] of [[12, 20], [20, 21]]) {
+        p.ellipse(ex, ey, 4.4, 5.8, '#381554');
+        p.ellipse(ex - 0.3, ey - 0.3, 3.7, 5.0, '#62288a');
+        p.ellipse(ex - 1.2, ey - 1.4, 1.5, 2.8, '#a464cc');
+        p.px(ex - 1.5, ey - 2.2, '#e8c4ff');
+        p.ellipse(ex, ey - 5, 3.2, 1.8, '#3d8739');
+      }
+      p.outline('#1f0e2b');
+      break;
+    }
+
+    case 'ginger': {
+      drawGroundShadow(p, 16, 27, 9.5, 3.2);
+      // Narrow aromatic blades
+      p.line(14, 16, 10, 5, '#3b8c3e');
+      p.line(16, 16, 16, 4, '#5cc258');
+      p.line(18, 16, 22, 6, '#3b8c3e');
+      // Knotted golden-tan rhizome
+      p.ellipse(11, 22, 4.2, 3.4, '#8c612a');
+      p.ellipse(16, 20, 5.2, 3.8, '#a67432');
+      p.ellipse(21, 22, 4.0, 3.2, '#8c612a');
+      p.ellipse(11, 21.3, 3.4, 2.6, '#d4a150');
+      p.ellipse(15.6, 19.4, 4.4, 3.0, '#e6b865');
+      p.ellipse(20.6, 21.3, 3.2, 2.4, '#d4a150');
+      p.px(14, 18, '#fff0ba');
+      p.outline('#2b1e0f');
+      break;
+    }
+
+    case 'mint': {
+      drawGroundShadow(p, 16, 27, 9.5, 3.4);
+      // Lush bright mint-emerald herb tufts
+      drawLeafCluster(p, 10, 19, 5.6, '#185c42', '#269467', '#48cc8e', '#9ef7c8');
+      drawLeafCluster(p, 22, 19, 5.6, '#185c42', '#269467', '#48cc8e', '#9ef7c8');
+      drawLeafCluster(p, 16, 14, 6.4, '#1b6649', '#2ea875', '#5ae0a0', '#b8ffd9');
+      drawLeafCluster(p, 16, 9, 4.6, '#217856', '#3ac288', '#74f0b4', '#d6ffea');
+      p.px(13, 12, '#ffffff');
+      p.px(20, 17, '#ffffff');
+      p.outline('#11291f');
+      break;
+    }
+
+    case 'tulip': {
+      drawGroundShadow(p, 16, 27, 8, 3);
+      // Slender arching leaves & stems
+      p.line(12, 26, 8, 16, '#2e7a36');
+      p.line(20, 26, 24, 16, '#2e7a36');
+      p.rect(11, 14, 2, 12, '#3d9942');
+      p.rect(19, 13, 2, 13, '#3d9942');
+      // Twin cup-shaped festival tulips (magenta & sunny coral)
+      for (const [fx, fy, dark, mid, hi] of [
+        [12, 11, '#9c1c54', '#e34283', '#ff9ec4'] as const,
+        [20, 10, '#bd3434', '#f25c4b', '#ffb59e'] as const,
+      ]) {
+        p.ellipse(fx, fy + 1, 4.4, 4.8, dark);
+        p.ellipse(fx, fy + 0.5, 3.6, 4.0, mid);
+        p.rect(fx - 3, fy - 4, 2, 3, mid);
+        p.rect(fx + 1, fy - 4, 2, 3, mid);
+        p.px(fx - 1, fy - 1, hi);
+      }
+      p.outline('#29131d');
+      break;
+    }
+
+    case 'rose': {
+      drawGroundShadow(p, 16, 27, 9, 3.2);
+      drawLeafCluster(p, 10, 20, 4.5, '#194a27', '#2b7338', '#459e48', '#75cc6c');
+      drawLeafCluster(p, 22, 20, 4.5, '#194a27', '#2b7338', '#459e48', '#75cc6c');
+      p.rect(15, 14, 2, 12, '#2d6e32');
+      // Three lush crimson roses with swirling petal highlights
+      for (const [rx, ry, r] of [[11, 14, 4.2], [21, 15, 4.2], [16, 10, 5.2]]) {
+        p.ellipse(rx, ry, r, r * 0.9, '#6e0c1e');
+        p.ellipse(rx, ry - 0.3, r * 0.85, r * 0.78, '#bd1736');
+        p.ellipse(rx - 0.4, ry - 0.6, r * 0.55, r * 0.5, '#eb3b5a');
+        p.px(rx - 1, ry - 1, '#ff9eb0');
+        p.px(rx + 1, ry, '#8a0f26');
+      }
+      p.outline('#260c12');
+      break;
+    }
+
+    case 'cucumber': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      p.rect(9, 10, 3, 24, '#7d502d');
+      p.rect(32, 10, 3, 24, '#663f22');
+      p.rect(8, 12, 28, 2, '#a67449');
+      drawLeafCluster(p, 13, 14, 5.5);
+      drawLeafCluster(p, 22, 12, 6);
+      drawLeafCluster(p, 31, 14, 5.5);
+      // Hanging crisp green cucumbers
+      for (const [kx, ky] of [[12, 23], [19, 24], [26, 23], [32, 24]]) {
+        p.ellipse(kx, ky, 2.5, 6.2, '#1d5c2b');
+        p.ellipse(kx - 0.4, ky - 0.3, 1.8, 5.4, '#3fa34d');
+        p.px(kx - 1, ky - 2, '#99eb8d');
+      }
+      p.px(16, 14, '#ffe14d');
+      p.px(29, 13, '#ffe14d');
+      p.outline('#172418');
+      break;
+    }
+
+    case 'zucchini': {
+      drawGroundShadow(p, cx, by, 16, 5);
+      drawLeafCluster(p, 11, 22, 6.5);
+      drawLeafCluster(p, 22, 18, 7);
+      drawLeafCluster(p, 33, 22, 6.5);
+      // Plump dark-green twin zucchinis
+      for (const [zx, zy] of [[15, 28], [29, 28]]) {
+        p.ellipse(zx, zy, 8.2, 4.2, '#164525');
+        p.ellipse(zx, zy - 0.5, 7.4, 3.4, '#29753c');
+        p.ellipse(zx - 1.5, zy - 1.2, 4.8, 1.8, '#54ad5f');
+        p.rect(zx + 7, zy - 1, 2, 2, '#7da842');
+      }
+      // Sunny squash blossoms
+      p.ellipse(22, 15, 3, 2.5, '#ffbe26');
+      p.px(22, 15, '#fff099');
+      p.outline('#162417');
+      break;
+    }
+
+    case 'peas': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      p.rect(9, 10, 3, 24, '#8a5b36');
+      p.rect(32, 10, 3, 24, '#704728');
+      p.rect(8, 11, 28, 2, '#b07d4f');
+      p.rect(8, 21, 28, 2, '#996a41');
+      drawLeafCluster(p, 14, 14, 5.5);
+      drawLeafCluster(p, 22, 12, 6);
+      drawLeafCluster(p, 30, 14, 5.5);
+      // Bright emerald curved pea pods + white blooms
+      for (const [px2, py2] of [[13, 22], [18, 25], [25, 22], [30, 25]]) {
+        p.ellipse(px2, py2, 2.2, 5.5, '#2b7a34');
+        p.ellipse(px2 - 0.3, py2, 1.5, 4.8, '#6ad158');
+        p.px(px2, py2 - 2, '#b8ff9e');
+        p.px(px2, py2 + 1, '#b8ff9e');
+      }
+      p.rect(15, 11, 2, 2, '#ffffff');
+      p.rect(28, 12, 2, 2, '#ffffff');
+      p.outline('#182618');
+      break;
+    }
+
+    case 'asparagus': {
+      drawGroundShadow(p, cx, by, 15, 4.8);
+      // Neat twin clusters of upright asparagus spears
+      for (const sx of [10, 14, 18, 25, 29, 33]) {
+        const h2 = 17 + (sx % 3) * 2;
+        const top = by - h2;
+        p.rect(sx - 1, top, 3, h2, '#2d6e32');
+        p.rect(sx, top + 1, 1, h2 - 1, '#68bf58');
+        // Pointed purplish-green spear tips
+        p.rect(sx - 1, top - 2, 3, 3, '#584270');
+        p.px(sx, top - 2, '#9be07b');
+      }
+      p.outline('#172418');
+      break;
+    }
+
+    case 'celery': {
+      drawGroundShadow(p, cx, by, 15, 4.8);
+      // Twin crisp pale-green celery bunches
+      for (const bx2 of [14, 30]) {
+        p.rect(bx2 - 5, 18, 10, 15, '#549c42');
+        p.rect(bx2 - 4, 18, 2, 14, '#88d463');
+        p.rect(bx2 - 1, 17, 2, 15, '#a4e87b');
+        p.rect(bx2 + 2, 18, 2, 14, '#7ac458');
+        drawLeafCluster(p, bx2 - 4, 14, 4.5, '#2b6e30', '#48a346', '#7bd463', '#b8f598');
+        drawLeafCluster(p, bx2 + 4, 14, 4.5, '#2b6e30', '#48a346', '#7bd463', '#b8f598');
+        drawLeafCluster(p, bx2, 11, 5, '#2b6e30', '#52b34c', '#8ae36f', '#c7ffaa');
+      }
+      p.outline('#182917');
+      break;
+    }
+
+    case 'rhubarb': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      // Bold ruby-red stalks topped by huge emerald leaves
+      for (const rx2 of [14, 30]) {
+        p.rect(rx2 - 4, 18, 3, 15, '#8c1c36');
+        p.rect(rx2 - 3, 18, 1, 14, '#e04867');
+        p.rect(rx2, 17, 3, 16, '#a62442');
+        p.rect(rx2 + 1, 17, 1, 15, '#ff738f');
+        p.rect(rx2 + 3, 19, 2, 14, '#8c1c36');
+        drawLeafCluster(p, rx2 - 4, 14, 5.5);
+        drawLeafCluster(p, rx2 + 4, 14, 5.5);
+        drawLeafCluster(p, rx2, 11, 6);
+      }
+      p.outline('#261218');
+      break;
+    }
+
+    case 'blackberry': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      p.rect(9, 11, 3, 23, '#6e472b');
+      p.rect(32, 11, 3, 23, '#593720');
+      p.rect(8, 13, 28, 2, '#996a44');
+      drawLeafCluster(p, 13, 15, 6);
+      drawLeafCluster(p, 22, 13, 6.5);
+      drawLeafCluster(p, 31, 15, 6);
+      // Clusters of glossy dark-indigo blackberries
+      for (const [bx2, by2] of [[12, 22], [17, 19], [22, 23], [27, 19], [32, 22], [15, 27], [28, 27]]) {
+        p.ellipse(bx2, by2, 3, 3.4, '#1c1433');
+        p.ellipse(bx2 - 0.4, by2 - 0.4, 2.2, 2.5, '#3b2b6e');
+        p.px(bx2 - 1, by2 - 1, '#9e8ce0');
+      }
+      p.outline('#161224');
+      break;
+    }
+
+    case 'raspberry': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      p.rect(9, 11, 3, 23, '#7d5232');
+      p.rect(32, 11, 3, 23, '#633f24');
+      p.rect(8, 13, 28, 2, '#a67449');
+      drawLeafCluster(p, 13, 15, 6);
+      drawLeafCluster(p, 22, 13, 6.5);
+      drawLeafCluster(p, 31, 15, 6);
+      // Bright ruby-pink raspberry clusters
+      for (const [bx2, by2] of [[12, 22], [17, 18], [22, 23], [27, 18], [32, 22], [16, 27], [28, 27]]) {
+        p.ellipse(bx2, by2, 3, 3.2, '#8c163d');
+        p.ellipse(bx2 - 0.4, by2 - 0.4, 2.2, 2.4, '#e0346b');
+        p.px(bx2 - 1, by2 - 1, '#ff9ec2');
+      }
+      p.outline('#29121a');
+      break;
+    }
+
+    case 'kiwi': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      p.rect(9, 10, 3, 24, '#6e472b');
+      p.rect(32, 10, 3, 24, '#593720');
+      p.rect(8, 11, 28, 2, '#996a44');
+      drawLeafCluster(p, 13, 13, 6);
+      drawLeafCluster(p, 22, 11, 6.5);
+      drawLeafCluster(p, 31, 13, 6);
+      // Fuzzy brown kiwis + vibrant sliced green kiwi
+      for (const [kx, ky] of [[13, 21], [20, 23], [28, 21]]) {
+        p.ellipse(kx, ky, 3.6, 4.4, '#664622');
+        p.ellipse(kx - 0.4, ky - 0.4, 2.8, 3.6, '#9c713c');
+        p.px(kx - 1, ky - 1, '#c99f67');
+      }
+      // Sliced emerald kiwi accent on right
+      p.ellipse(32, 26, 4.2, 4.2, '#7d5629');
+      p.ellipse(32, 26, 3.4, 3.4, '#7ac938');
+      p.ellipse(32, 26, 1.4, 1.4, '#e8f7b0');
+      p.px(30, 25, '#241a10');
+      p.px(34, 27, '#241a10');
+      p.outline('#241a10');
+      break;
+    }
+
+    case 'dragonfruit': {
+      drawGroundShadow(p, cx, by, 15, 5);
+      // Twin climbing cactus pillars
+      for (const dx of [14, 30]) {
+        p.rect(dx - 3, 11, 6, 23, '#256e35');
+        p.rect(dx - 2, 11, 3, 22, '#48ad50');
+        p.rect(dx - 6, 18, 12, 3, '#338a3e');
+      }
+      // Radiant magenta scaled dragon fruits with lime tips
+      for (const [fx, fy] of [[10, 17], [18, 23], [26, 22], [34, 17]]) {
+        p.ellipse(fx, fy, 4.0, 5.0, '#96124d');
+        p.ellipse(fx - 0.3, fy - 0.3, 3.3, 4.2, '#eb2d80');
+        p.px(fx - 1, fy - 2, '#ff99c7');
+        // Lime scale tips
+        p.px(fx - 3, fy - 1, '#8ef056');
+        p.px(fx + 3, fy - 1, '#8ef056');
+        p.px(fx, fy - 5, '#8ef056');
+      }
+      p.outline('#26101c');
+      break;
+    }
+
+    case 'cantaloupe': {
+      drawGroundShadow(p, 24, 39, 19, 6.5);
+      drawLeafCluster(p, 11, 28, 7);
+      drawLeafCluster(p, 37, 28, 7);
+      drawLeafCluster(p, 24, 21, 8);
+      // Back cantaloupe
+      p.ellipse(31, 26, 7.2, 6.2, '#997343');
+      p.ellipse(30.5, 25.5, 6.2, 5.2, '#c9a36b');
+      // Hero netted cantaloupe
+      p.ellipse(20, 31, 10.8, 8.6, '#8f6939');
+      p.ellipse(19.5, 30.2, 9.8, 7.6, '#cca66c');
+      p.ellipse(18, 28, 6.2, 4.5, '#e8c98e');
+      p.line(14, 25, 25, 36, '#a67f49');
+      p.line(25, 25, 14, 36, '#a67f49');
+      // Juicy orange slice peeking beside it
+      p.ellipse(35, 35, 5.5, 3.5, '#a8834d');
+      p.ellipse(35, 34, 4.5, 2.5, '#f5922f');
+      p.outline('#261c11');
+      break;
+    }
+
+    case 'honeydew': {
+      drawGroundShadow(p, 24, 39, 19, 6.5);
+      drawLeafCluster(p, 11, 28, 7);
+      drawLeafCluster(p, 37, 28, 7);
+      drawLeafCluster(p, 24, 21, 8);
+      // Back smooth pale-jade honeydew
+      p.ellipse(31, 26, 7.2, 6.2, '#6ca352');
+      p.ellipse(30.5, 25.5, 6.2, 5.2, '#a8de7c');
+      // Hero honeydew melon
+      p.ellipse(20, 31, 10.8, 8.6, '#62994a');
+      p.ellipse(19.5, 30.2, 9.8, 7.6, '#a8e37b');
+      p.ellipse(17.8, 27.8, 6.2, 4.5, '#d6ffa8');
+      p.rect(15, 26, 3, 2, '#f2ffe0');
+      // Pale jade slice
+      p.ellipse(35, 35, 5.5, 3.5, '#598f43');
+      p.ellipse(35, 34, 4.5, 2.5, '#b8f285');
+      p.outline('#182615');
+      break;
+    }
+
+    case 'peachtree':
+    case 'peartree':
+    case 'lemontree':
+    case 'avocadotree':
+    case 'mangotree':
+    case 'coffeetree': {
+      const treeSpecs: Record<
+        string,
+        {
+          canopy: [string, string, string, string];
+          fruitDark: string;
+          fruitMid: string;
+          fruitHi: string;
+          rx: number;
+          ry: number;
+        }
+      > = {
+        peachtree: {
+          canopy: ['#1c4f2b', '#338040', '#5eb856', '#9ae678'],
+          fruitDark: '#c94c38',
+          fruitMid: '#ff8e66',
+          fruitHi: '#ffe0b3',
+          rx: 2.9,
+          ry: 2.8,
+        },
+        peartree: {
+          canopy: ['#1d4f28', '#36803b', '#62b84f', '#9ee673'],
+          fruitDark: '#7a8f1b',
+          fruitMid: '#bdd43b',
+          fruitHi: '#f0ff8f',
+          rx: 2.4,
+          ry: 3.3,
+        },
+        lemontree: {
+          canopy: ['#174729', '#29733b', '#4ba84f', '#82db6e'],
+          fruitDark: '#b8940b',
+          fruitMid: '#f7d626',
+          fruitHi: '#fff7a8',
+          rx: 3.1,
+          ry: 2.3,
+        },
+        avocadotree: {
+          canopy: ['#143b22', '#236131', '#3d8f44', '#6bc263'],
+          fruitDark: '#1b3d1e',
+          fruitMid: '#3a6e34',
+          fruitHi: '#85bf62',
+          rx: 2.5,
+          ry: 3.4,
+        },
+        mangotree: {
+          canopy: ['#174a29', '#2b783c', '#52b04d', '#8ae06c'],
+          fruitDark: '#bd3d17',
+          fruitMid: '#f58b24',
+          fruitHi: '#ffe36b',
+          rx: 2.8,
+          ry: 3.4,
+        },
+        coffeetree: {
+          canopy: ['#123820', '#1f5e30', '#368a42', '#64ba61'],
+          fruitDark: '#6e1018',
+          fruitMid: '#c92634',
+          fruitHi: '#ff8c8c',
+          rx: 2.1,
+          ry: 2.1,
+        },
+      };
+      const spec = treeSpecs[seedId];
+      drawGroundShadow(p, 24, 41, 16, 5.5);
+      p.rect(21, 27, 6, 14, '#5c3821');
+      p.rect(22, 27, 3, 13, '#825233');
+      p.rect(22, 28, 1, 11, '#a66e46');
+      p.rect(19, 39, 10, 2, '#5c3821');
+      drawLeafCluster(p, 15, 22, 10, ...spec.canopy);
+      drawLeafCluster(p, 33, 22, 10, ...spec.canopy);
+      drawLeafCluster(p, 24, 15, 12, ...spec.canopy);
+      const pts = [
+        [15, 20], [24, 13], [32, 19], [20, 24], [29, 25], [17, 13], [30, 14],
+      ];
+      for (const [fx, fy] of pts) {
+        p.ellipse(fx, fy, spec.rx, spec.ry, spec.fruitDark);
+        p.ellipse(fx - 0.4, fy - 0.4, spec.rx * 0.78, spec.ry * 0.78, spec.fruitMid);
+        p.px(fx - 1, fy - 1, spec.fruitHi);
+      }
+      p.outline('#182419');
+      break;
+    }
+
+    case 'coconuttree': {
+      drawGroundShadow(p, 24, 42, 15, 5);
+      // Curved ringed palm trunk
+      for (let i = 0; i < 22; i++) {
+        const tx = Math.round(23 + Math.sin(i * 0.14) * 3);
+        const ty = 40 - i;
+        p.rect(tx - 2, ty, 5, 1, i % 3 === 0 ? '#6e4726' : '#9c6b3e');
+        p.px(tx - 1, ty, '#c99762');
+      }
+      // Sweeping arching tropical palm fronds
+      const fronds = [
+        [24, 17, 7, 12], [24, 17, 6, 20], [24, 17, 12, 7],
+        [24, 17, 41, 12], [24, 17, 42, 20], [24, 17, 36, 7], [24, 17, 24, 5],
+      ];
+      for (const [x1, y1, x2, y2] of fronds) {
+        p.line(x1, y1, x2, y2, '#246b30');
+        p.line(x1, y1 - 1, x2, y2 - 1, '#52b54c');
+        p.line(x1, y1 + 1, x2, y2 + 1, '#368a3d');
+      }
+      // Clustered brown coconuts under the crown
+      for (const [cx2, cy2] of [[21, 20], [27, 20], [24, 22]]) {
+        p.ellipse(cx2, cy2, 3.2, 3.0, '#4d2e17');
+        p.ellipse(cx2 - 0.4, cy2 - 0.4, 2.4, 2.2, '#82522d');
+        p.px(cx2 - 1, cy2 - 1, '#b88254');
+      }
+      p.outline('#1b2416');
+      break;
+    }
+
+    case 'cacaotree': {
+      drawGroundShadow(p, 24, 41, 17, 5.5);
+      // Grand tropical cacao trunk
+      p.rect(20, 24, 8, 17, '#4f2c1a');
+      p.rect(21, 24, 4, 16, '#78462a');
+      p.rect(22, 25, 2, 14, '#9c603c');
+      p.rect(18, 39, 12, 2, '#4f2c1a');
+      // Rich rainforest canopy with golden sunlit highlights
+      drawLeafCluster(p, 14, 20, 10.5, '#143d22', '#266e35', '#4ca64a', '#96e371');
+      drawLeafCluster(p, 34, 20, 10.5, '#143d22', '#236631', '#459944', '#8ad667');
+      drawLeafCluster(p, 24, 13, 12.5, '#184727', '#2f823d', '#5ec255', '#b5f587');
+      // Iconic golden-bronze & burgundy cacao pods hanging from boughs & trunk
+      const pods: [number, number, string, string, string][] = [
+        [15, 22, '#7d2814', '#d9781e', '#ffe073'],
+        [33, 21, '#6e1d26', '#bd4032', '#ffad85'],
+        [20, 30, '#85490c', '#eb9e24', '#fff099'],
+        [28, 29, '#7d2814', '#d9781e', '#ffe073'],
+        [24, 15, '#85490c', '#f5b82e', '#ffffb8'],
+      ];
+      for (const [px2, py2, dk, md, hi] of pods) {
+        p.ellipse(px2, py2, 2.6, 4.2, dk);
+        p.ellipse(px2 - 0.3, py2 - 0.3, 1.9, 3.4, md);
+        p.px(px2 - 1, py2 - 1, hi);
+      }
+      p.outline('#1c1914');
+      break;
+    }
+
+    case 'citrustree':
+    default: {
+      drawGroundShadow(p, 24, 41, 16, 5.5);
+      // Textured woody trunk + roots
+      p.rect(21, 27, 6, 14, '#5c3821');
+      p.rect(22, 27, 3, 13, '#825233');
+      p.rect(22, 28, 1, 11, '#a66e46');
+      p.rect(19, 39, 10, 2, '#5c3821');
+      // Multi-layered lush 32-bit canopy
+      drawLeafCluster(p, 15, 22, 10, '#1c4a2b', '#2f7339', '#56ab48', '#8cd962');
+      drawLeafCluster(p, 33, 22, 10, '#1c4a2b', '#2b6935', '#4c9e44', '#82cf5d');
+      drawLeafCluster(p, 24, 15, 12, '#1f522e', '#3a853f', '#6ac252', '#a8eb75');
+      // Radiant golden citrus fruits nestled in leaves
+      const fruits = [
+        [15, 20],
+        [24, 13],
+        [32, 19],
+        [21, 24],
+        [29, 25],
+        [17, 13],
+      ];
+      for (const [fx, fy] of fruits) {
+        p.ellipse(fx, fy, 2.8, 2.8, '#c7680c');
+        p.ellipse(fx - 0.4, fy - 0.4, 2.2, 2.2, '#f7a61c');
+        p.px(fx - 1, fy - 1, '#ffe885');
+      }
+      p.outline('#182419');
+      break;
+    }
+  }
+
+  return p.toDataURL();
+}
+
+export function getPlantSpriteUrl(
+  seedId: string,
+  stage: 'seed' | 'sprout' | 'growing' | 'mature'
+): string {
+  const key = `plant:${seedId}:${stage}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  let url = '';
+  if (stage === 'seed') {
+    const p = createPainter(32, 32);
+    drawSeedStage(p);
+    url = p.toDataURL();
+  } else if (stage === 'sprout') {
+    const p = createPainter(32, 32);
+    drawSproutStage(p);
+    url = p.toDataURL();
+  } else {
+    url = drawPlantMature(seedId, stage);
+  }
+
+  if (url) spriteCache.set(key, url);
+  return url;
+}
+
+export function getChemicalSpriteUrl(chemicalId: string): string {
+  const key = `chem:${chemicalId}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  const palettes: Record<string, { dark: string; mid: string; hi: string; bubble: string }> = {
+    rootboost: { dark: '#1e6640', mid: '#3bb56d', hi: '#8ef0ab', bubble: '#d6ffe0' },
+    heliogrow: { dark: '#a85a0e', mid: '#f09e24', hi: '#ffe170', bubble: '#fff8c4' },
+    chronobloom: { dark: '#185c6b', mid: '#32a8bd', hi: '#8ef0ff', bubble: '#dbfbff' },
+    cloudmist: { dark: '#274d85', mid: '#4e89d6', hi: '#9cd0ff', bubble: '#e0f2ff' },
+    sunburst: { dark: '#b8460b', mid: '#f58c1d', hi: '#ffe45e', bubble: '#fff9cc' },
+    starlight: { dark: '#3e2282', mid: '#7d4ce0', hi: '#cca3ff', bubble: '#f4e6ff' },
+    harvestrain: { dark: '#9e5d06', mid: '#e8a81c', hi: '#fff085', bubble: '#ffffdb' },
+  };
+  const pal = palettes[chemicalId] || palettes.rootboost;
+
+  const p = createPainter(28, 28);
+  drawGroundShadow(p, 14, 24, 7, 2.2);
+  // Cork stopper
+  p.rect(11, 3, 6, 3, '#8a5933');
+  p.rect(12, 3, 3, 2, '#c48d5a');
+  // Glass flask neck & flared body
+  p.rect(11, 6, 6, 4, '#d9e6ea');
+  p.rect(12, 6, 2, 4, '#ffffff');
+  p.ellipse(14, 17, 8, 7, '#b8cbd4');
+  p.ellipse(14, 16.5, 7, 6, '#e6f2f5');
+  // Glowing alchemical liquid
+  p.ellipse(14, 18.5, 6.2, 4.4, pal.dark);
+  p.ellipse(14, 17.5, 5.6, 3.6, pal.mid);
+  p.rect(10, 15, 8, 2, pal.hi);
+  // Sparkle bubbles & glass shine
+  p.px(11, 18, pal.bubble);
+  p.px(16, 19, pal.bubble);
+  p.px(14, 13, pal.bubble);
+  p.rect(9, 13, 2, 4, '#ffffff');
+  p.outline('#231d21');
+
+  const url = p.toDataURL();
+  if (url) spriteCache.set(key, url);
+  return url;
+}

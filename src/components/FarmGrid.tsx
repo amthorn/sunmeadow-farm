@@ -1,0 +1,1185 @@
+import React, { useMemo, useState } from 'react';
+import {
+  FlaskConical,
+  Maximize2,
+  RotateCw,
+  Sparkles,
+  Sprout,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  canPlaceCrop,
+  EXPANSION_TIERS,
+  formatCurrency,
+  formatDuration,
+  getCropGrowthState,
+  getEffectiveChemicals,
+  getEffectiveExpansionCost,
+  getEffectiveSeedById,
+  getEffectiveSeeds,
+} from '../game/catalog';
+import { getPlantSpriteUrl } from '../game/pixelSprites';
+import {
+  FarmTool,
+  GlobalGameSettings,
+  PlantedCrop,
+  PlayerFarm,
+} from '../game/types';
+import { ChemicalArtwork, PlantArtwork } from './PlantArtwork';
+
+interface FloatingCoin {
+  id: string;
+  x: number;
+  y: number;
+  amount: number;
+}
+
+interface FarmGridProps {
+  farm: PlayerFarm;
+  settings: GlobalGameSettings;
+  now: number;
+  activeTool: FarmTool;
+  onSelectTool: (tool: FarmTool) => void;
+  selectedSeedId: string;
+  onSelectSeedId: (seedId: string) => void;
+  selectedChemicalId: string;
+  onSelectChemicalId: (chemicalId: string) => void;
+  rotated: boolean;
+  onToggleRotate: () => void;
+  onPlant: (x: number, y: number, width: 1 | 2, height: 1 | 2, seedId: string) => void;
+  onHarvest: (cropId: string) => void;
+  onHarvestAll: () => void;
+  onUproot: (cropId: string) => void;
+  onApplyChemical: (chemicalId: string, cropId?: string) => void;
+  onOpenShop: (subTab?: 'seeds' | 'chemicals' | 'land') => void;
+  floatingCoins: FloatingCoin[];
+}
+
+// Crisp 32-bit retro top-down farm grid constants
+const TILE_SIZE = 96;
+const GRASS_PAD = 46;
+
+export const FarmGrid: React.FC<FarmGridProps> = ({
+  farm,
+  settings,
+  now,
+  activeTool,
+  onSelectTool,
+  selectedSeedId,
+  onSelectSeedId,
+  selectedChemicalId,
+  onSelectChemicalId,
+  rotated,
+  onToggleRotate,
+  onPlant,
+  onHarvest,
+  onHarvestAll,
+  onUproot,
+  onApplyChemical,
+  onOpenShop,
+  floatingCoins,
+}) => {
+  const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
+  const [inspectedCropId, setInspectedCropId] = useState<string | null>(null);
+
+  const effectiveSeeds = useMemo(() => getEffectiveSeeds(settings), [settings]);
+  const effectiveChemicals = useMemo(() => getEffectiveChemicals(settings), [settings]);
+
+  const selectedSeed = useMemo(
+    () => effectiveSeeds.find((s) => s.id === selectedSeedId) || effectiveSeeds[0],
+    [effectiveSeeds, selectedSeedId]
+  );
+
+  const selectedChemical = useMemo(
+    () =>
+      effectiveChemicals.find((c) => c.id === selectedChemicalId) || effectiveChemicals[0],
+    [effectiveChemicals, selectedChemicalId]
+  );
+
+  const placementDims = useMemo<{ width: 1 | 2; height: 1 | 2 }>(() => {
+    if (!selectedSeed) return { width: 1, height: 1 };
+    if (selectedSeed.footprint === '1x2') {
+      return rotated ? { width: 1, height: 2 } : { width: 2, height: 1 };
+    }
+    return { width: selectedSeed.width, height: selectedSeed.height };
+  }, [selectedSeed, rotated]);
+
+  const ownedSeeds = useMemo(
+    () => effectiveSeeds.filter((s) => (farm.seedInventory[s.id] || 0) > 0),
+    [effectiveSeeds, farm.seedInventory]
+  );
+
+  const ownedChemicals = useMemo(
+    () => effectiveChemicals.filter((c) => (farm.chemicalInventory[c.id] || 0) > 0),
+    [effectiveChemicals, farm.chemicalInventory]
+  );
+
+  const cropStates = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getCropGrowthState>>();
+    for (const crop of farm.plantedCrops) {
+      map.set(crop.id, getCropGrowthState(crop, settings, now));
+    }
+    return map;
+  }, [farm.plantedCrops, settings, now]);
+
+  const { matureCount, maturePayout } = useMemo(() => {
+    let count = 0;
+    let payout = 0;
+    for (const crop of farm.plantedCrops) {
+      const st = cropStates.get(crop.id);
+      if (st?.isMature) {
+        count++;
+        const seed = getEffectiveSeedById(crop.seedId, settings);
+        if (seed) payout += seed.harvestValue;
+      }
+    }
+    return { matureCount: count, maturePayout: payout };
+  }, [farm.plantedCrops, cropStates, settings]);
+
+  const growingCount = farm.plantedCrops.length - matureCount;
+
+  // Painter's algorithm sort: back-to-front along isometric depth (x + y)
+  const sortedCrops = useMemo(() => {
+    return [...farm.plantedCrops].sort((a, b) => {
+      const depthA = a.x + a.width + a.y + a.height;
+      const depthB = b.x + b.width + b.y + b.height;
+      if (depthA !== depthB) return depthA - depthB;
+      return a.x - b.x;
+    });
+  }, [farm.plantedCrops]);
+
+  const inspectedCrop = useMemo(
+    () => farm.plantedCrops.find((c) => c.id === inspectedCropId) || null,
+    [farm.plantedCrops, inspectedCropId]
+  );
+
+  const nextTier = EXPANSION_TIERS[farm.expansionLevel + 1] || null;
+  const nextTierCost = nextTier ? getEffectiveExpansionCost(nextTier, settings) : 0;
+
+  const previewInfo = useMemo(() => {
+    if (activeTool !== 'plant' || !hoverCell || !selectedSeed) return null;
+    const qty = farm.seedInventory[selectedSeed.id] || 0;
+    const fits = canPlaceCrop(
+      farm.gridWidth,
+      farm.gridHeight,
+      farm.plantedCrops,
+      hoverCell.x,
+      hoverCell.y,
+      placementDims.width,
+      placementDims.height
+    );
+    const cells = new Set<string>();
+    for (let dy = 0; dy < placementDims.height; dy++) {
+      for (let dx = 0; dx < placementDims.width; dx++) {
+        const cx = hoverCell.x + dx;
+        const cy = hoverCell.y + dy;
+        if (cx >= 0 && cy >= 0 && cx < farm.gridWidth && cy < farm.gridHeight) {
+          cells.add(`${cx},${cy}`);
+        }
+      }
+    }
+    return { cells, valid: fits && qty > 0 };
+  }, [
+    activeTool,
+    hoverCell,
+    selectedSeed,
+    farm.seedInventory,
+    farm.gridWidth,
+    farm.gridHeight,
+    farm.plantedCrops,
+    placementDims,
+  ]);
+
+  const handleEmptyTileClick = (x: number, y: number) => {
+    setInspectedCropId(null);
+    if (activeTool !== 'plant' || !selectedSeed) return;
+    const qty = farm.seedInventory[selectedSeed.id] || 0;
+    if (qty <= 0) {
+      onOpenShop('seeds');
+      return;
+    }
+    if (
+      canPlaceCrop(
+        farm.gridWidth,
+        farm.gridHeight,
+        farm.plantedCrops,
+        x,
+        y,
+        placementDims.width,
+        placementDims.height
+      )
+    ) {
+      onPlant(x, y, placementDims.width, placementDims.height, selectedSeed.id);
+    }
+  };
+
+  const handleCropClick = (crop: PlantedCrop) => {
+    const state = cropStates.get(crop.id);
+    if (state?.isMature) {
+      setInspectedCropId(null);
+      onHarvest(crop.id);
+      return;
+    }
+    if (activeTool === 'chemical' && selectedChemical) {
+      const chemQty = farm.chemicalInventory[selectedChemical.id] || 0;
+      if (chemQty > 0) {
+        onApplyChemical(selectedChemical.id, crop.id);
+        return;
+      }
+    }
+    setInspectedCropId((prev) => (prev === crop.id ? null : crop.id));
+  };
+
+  const selectedSeedOwned = selectedSeed ? farm.seedInventory[selectedSeed.id] || 0 : 0;
+  const selectedChemOwned = selectedChemical
+    ? farm.chemicalInventory[selectedChemical.id] || 0
+    : 0;
+
+  // Top-down farm board geometry bounds
+  const gw = farm.gridWidth;
+  const gh = farm.gridHeight;
+  const boardW = gw * TILE_SIZE;
+  const boardH = gh * TILE_SIZE;
+  const minX = -GRASS_PAD;
+  const minY = -GRASS_PAD;
+  const vbWidth = boardW + GRASS_PAD * 2;
+  const vbHeight = boardH + GRASS_PAD * 2;
+
+  // Deterministic meadow wildflowers & pebbles outside the perimeter fence
+  const grassDecor = useMemo(() => {
+    const items: { x: number; y: number; kind: 'flower' | 'pebble'; color: string }[] = [];
+    for (let i = 0; i < gw; i++) {
+      const cx = i * TILE_SIZE + TILE_SIZE * 0.5;
+      items.push({
+        x: cx + (i % 2 === 0 ? -12 : 14),
+        y: -GRASS_PAD + 11,
+        kind: i % 2 === 0 ? 'flower' : 'pebble',
+        color: i % 3 === 0 ? '#ffe066' : '#ff99aa',
+      });
+      if (Math.abs(cx - boardW / 2) > 42) {
+        items.push({
+          x: cx + (i % 2 === 0 ? 10 : -10),
+          y: boardH + GRASS_PAD - 11,
+          kind: i % 2 === 1 ? 'flower' : 'pebble',
+          color: i % 3 === 0 ? '#fff6cc' : '#85d6ff',
+        });
+      }
+    }
+    for (let j = 0; j < gh; j++) {
+      const cy = j * TILE_SIZE + TILE_SIZE * 0.5;
+      items.push({
+        x: -GRASS_PAD + 11,
+        y: cy + (j % 2 === 0 ? -8 : 8),
+        kind: j % 2 === 1 ? 'flower' : 'pebble',
+        color: j % 3 === 0 ? '#ffe066' : '#fff6cc',
+      });
+      items.push({
+        x: boardW + GRASS_PAD - 11,
+        y: cy + (j % 2 === 0 ? 10 : -8),
+        kind: j % 2 === 0 ? 'flower' : 'pebble',
+        color: j % 3 === 0 ? '#ff99aa' : '#85d6ff',
+      });
+    }
+    return items;
+  }, [gw, gh, boardW, boardH]);
+
+  return (
+    <section className="farm-workspace" aria-label="Top-Down 32-Bit Farm Workspace">
+      <div className="farm-header-bar">
+        <div>
+          <h1 className="farm-title">{farm.farmName}</h1>
+          <p className="farm-subtitle">
+            {farm.gridWidth}×{farm.gridHeight} Farm Plot · {farm.plantedCrops.length}{' '}
+            growing
+            {matureCount > 0 ? ` · ${matureCount} ready to harvest` : ''}
+          </p>
+        </div>
+
+        <div className="farm-header-actions">
+          {nextTier && (
+            <button
+              id="btn-expand-land-chip"
+              type="button"
+              className={`btn ${farm.money >= nextTierCost ? 'btn-primary' : 'btn-soft'}`}
+              onClick={() => onOpenShop('land')}
+            >
+              <Maximize2 size={15} />
+              <span>
+                Expand {nextTier.width}×{nextTier.height} ({formatCurrency(nextTierCost)})
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Tool Bar */}
+      <div className="farm-toolbar" role="toolbar" aria-label="Farming tools">
+        <div className="tool-segmented">
+          <button
+            id="tool-plant"
+            type="button"
+            className={`tool-btn ${activeTool === 'plant' ? 'active' : ''}`}
+            onClick={() => onSelectTool('plant')}
+          >
+            <Sprout size={16} />
+            <span>Plant</span>
+          </button>
+          <button
+            id="tool-chemical"
+            type="button"
+            className={`tool-btn ${activeTool === 'chemical' ? 'active' : ''}`}
+            onClick={() => onSelectTool('chemical')}
+          >
+            <FlaskConical size={16} />
+            <span>Tonics</span>
+          </button>
+        </div>
+
+        <div className="toolbar-right-controls">
+          {activeTool === 'plant' && selectedSeed?.footprint === '1x2' && (
+            <button
+              id="btn-rotate-seed"
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={onToggleRotate}
+              title="Rotate 1×2 crop orientation (R)"
+            >
+              <RotateCw size={15} />
+              <span>
+                Rotate ({placementDims.width}×{placementDims.height})
+              </span>
+            </button>
+          )}
+
+          {activeTool === 'chemical' && selectedChemical?.appliesToAll && (
+            <button
+              id="btn-apply-all-mist"
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={selectedChemOwned <= 0 || growingCount <= 0}
+              onClick={() => onApplyChemical(selectedChemical.id)}
+            >
+              <FlaskConical size={15} />
+              <span>
+                Mist All ({growingCount}) · ×{selectedChemOwned}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Satchel Picker */}
+      {activeTool === 'plant' && (
+        <div className="satchel-strip" aria-label="Seed Satchel">
+          {ownedSeeds.length === 0 ? (
+            <div className="satchel-empty">
+              <span>Your seed satchel is empty.</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onOpenShop('seeds')}
+              >
+                Buy Seeds in Shop
+              </button>
+            </div>
+          ) : (
+            ownedSeeds.map((seed) => {
+              const count = farm.seedInventory[seed.id] || 0;
+              const isSelected = seed.id === selectedSeed?.id;
+              return (
+                <button
+                  key={seed.id}
+                  id={`satchel-seed-${seed.id}`}
+                  type="button"
+                  className={`satchel-chip ${isSelected ? 'selected' : ''}`}
+                  onClick={() => onSelectSeedId(seed.id)}
+                >
+                  <PlantArtwork seedId={seed.id} stage="mature" size={34} />
+                  <div className="satchel-chip-text">
+                    <span className="satchel-chip-name">{seed.name}</span>
+                    <span className="satchel-chip-meta">
+                      {seed.footprint.replace('x', '×')} ·{' '}
+                      {formatDuration(seed.growSeconds * 1000)}
+                    </span>
+                  </div>
+                  <span className="satchel-count">×{count}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {activeTool === 'chemical' && (
+        <div className="satchel-strip" aria-label="Growth Chemicals">
+          {ownedChemicals.length === 0 ? (
+            <div className="satchel-empty">
+              <span>No growth tonics in stock.</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onOpenShop('chemicals')}
+              >
+                Buy Tonics in Shop
+              </button>
+            </div>
+          ) : (
+            ownedChemicals.map((chem) => {
+              const count = farm.chemicalInventory[chem.id] || 0;
+              const isSelected = chem.id === selectedChemical?.id;
+              return (
+                <button
+                  key={chem.id}
+                  id={`satchel-chem-${chem.id}`}
+                  type="button"
+                  className={`satchel-chip ${isSelected ? 'selected' : ''}`}
+                  onClick={() => onSelectChemicalId(chem.id)}
+                >
+                  <ChemicalArtwork chemicalId={chem.id} size={32} />
+                  <div className="satchel-chip-text">
+                    <span className="satchel-chip-name">{chem.name}</span>
+                    <span className="satchel-chip-meta">
+                      {chem.speedMultiplier}× speed
+                      {chem.appliesToAll ? ' · All plots' : ''}
+                    </span>
+                  </div>
+                  <span className="satchel-count">×{count}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Prominent Harvest Now Bar right above the game board */}
+      {matureCount > 0 && (
+        <div className="harvest-now-bar">
+          <button
+            id="btn-harvest-all"
+            type="button"
+            className="btn btn-harvest btn-harvest-hero"
+            onClick={onHarvestAll}
+          >
+            <Sparkles size={22} />
+            <span className="harvest-hero-label">
+              Harvest Now ({matureCount})
+            </span>
+            <span className="harvest-hero-payout">
+              +{formatCurrency(maturePayout)}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* 32-Bit Retro Top-Down Farm Board */}
+      <div className="farm-stage-frame">
+        <div className="farm-viewport-scroll">
+          <svg
+            className="topdown-svg"
+            viewBox={`${minX} ${minY} ${vbWidth} ${vbHeight}`}
+            style={{
+              width: `${Math.round(Math.min(vbWidth * 1.12, 760))}px`,
+              maxWidth: '100%',
+            }}
+            shapeRendering="crispEdges"
+            onMouseLeave={() => setHoverCell(null)}
+            role="img"
+            aria-label={`${farm.gridWidth} by ${farm.gridHeight} top-down farm plot`}
+          >
+            <defs>
+              {/* Pixelated top-down tilled soil furrow patterns */}
+              <pattern
+                id="topSoilFurrow"
+                width="16"
+                height="16"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="16" height="16" fill="#7d4e32" />
+                <rect x="0" y="3" width="16" height="2" fill="#683d24" />
+                <rect x="0" y="11" width="16" height="2" fill="#683d24" />
+                <rect x="3" y="6" width="3" height="2" fill="#926040" />
+                <rect x="11" y="13" width="2" height="2" fill="#59331d" />
+              </pattern>
+
+              <pattern
+                id="topSoilFurrowAlt"
+                width="16"
+                height="16"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="16" height="16" fill="#74462c" />
+                <rect x="0" y="4" width="16" height="2" fill="#5e361f" />
+                <rect x="0" y="12" width="16" height="2" fill="#5e361f" />
+                <rect x="8" y="7" width="3" height="2" fill="#895738" />
+                <rect x="2" y="1" width="2" height="2" fill="#54301b" />
+              </pattern>
+
+              {/* Pixelated sunlit meadow grass pattern */}
+              <pattern
+                id="topGrassTex"
+                width="20"
+                height="20"
+                patternUnits="userSpaceOnUse"
+              >
+                <rect width="20" height="20" fill="#78ba43" />
+                <rect x="3" y="4" width="4" height="2" fill="#8fd354" />
+                <rect x="13" y="12" width="4" height="2" fill="#63a334" />
+                <rect x="14" y="3" width="2" height="2" fill="#9de360" />
+                <rect x="5" y="15" width="2" height="2" fill="#59962d" />
+              </pattern>
+            </defs>
+
+            {/* Full Top-Down Meadow Grass Background */}
+            <rect
+              x={minX}
+              y={minY}
+              width={vbWidth}
+              height={vbHeight}
+              rx="6"
+              fill="url(#topGrassTex)"
+              stroke="#2d4720"
+              strokeWidth="3"
+            />
+
+            {/* Stepping Stone Path Leading Out the Bottom Gate */}
+            <g aria-hidden="true">
+              <rect
+                x={boardW / 2 - 22}
+                y={boardH + 10}
+                width="44"
+                height="12"
+                fill="#c7b89c"
+                stroke="#4a3d2f"
+                strokeWidth="2"
+              />
+              <rect
+                x={boardW / 2 - 18}
+                y={boardH + 26}
+                width="36"
+                height="11"
+                fill="#b8a88b"
+                stroke="#4a3d2f"
+                strokeWidth="2"
+              />
+            </g>
+
+            {/* Rustic 32-Bit Wooden Perimeter Fence */}
+            <g className="topdown-fence" aria-hidden="true">
+              {/* Top rail */}
+              <rect
+                x={-22}
+                y={-26}
+                width={boardW + 44}
+                height="8"
+                fill="#a97447"
+                stroke="#2a1a10"
+                strokeWidth="2"
+              />
+              <rect x={-20} y={-25} width={boardW + 40} height="2" fill="#d4a36e" />
+
+              {/* Left rail */}
+              <rect
+                x={-26}
+                y={-22}
+                width="8"
+                height={boardH + 44}
+                fill="#966339"
+                stroke="#2a1a10"
+                strokeWidth="2"
+              />
+              <rect x={-25} y={-20} width="2" height={boardH + 40} fill="#bd8958" />
+
+              {/* Right rail */}
+              <rect
+                x={boardW + 18}
+                y={-22}
+                width="8"
+                height={boardH + 44}
+                fill="#966339"
+                stroke="#2a1a10"
+                strokeWidth="2"
+              />
+              <rect x={boardW + 19} y={-20} width="2" height={boardH + 40} fill="#bd8958" />
+
+              {/* Bottom left & right rails (open gate in center) */}
+              <rect
+                x={-22}
+                y={boardH + 18}
+                width={Math.max(16, boardW / 2 - 14)}
+                height="8"
+                fill="#9e693d"
+                stroke="#2a1a10"
+                strokeWidth="2"
+              />
+              <rect
+                x={boardW / 2 + 36}
+                y={boardH + 18}
+                width={Math.max(16, boardW / 2 - 14)}
+                height="8"
+                fill="#9e693d"
+                stroke="#2a1a10"
+                strokeWidth="2"
+              />
+
+              {/* Fence Posts along Top & Bottom */}
+              {Array.from({ length: gw + 1 }).map((_, i) => {
+                const px = i * TILE_SIZE;
+                const nearGate = Math.abs(px - boardW / 2) < 34;
+                return (
+                  <g key={`post-tb-${i}`}>
+                    <rect
+                      x={px - 6}
+                      y={-30}
+                      width="12"
+                      height="14"
+                      fill="#7d4f2b"
+                      stroke="#2a1a10"
+                      strokeWidth="2"
+                    />
+                    <rect x={px - 4} y={-28} width="8" height="4" fill="#d9ab76" />
+                    {!nearGate && (
+                      <>
+                        <rect
+                          x={px - 6}
+                          y={boardH + 15}
+                          width="12"
+                          height="14"
+                          fill="#7d4f2b"
+                          stroke="#2a1a10"
+                          strokeWidth="2"
+                        />
+                        <rect x={px - 4} y={boardH + 17} width="8" height="4" fill="#cfa06b" />
+                      </>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Gate Posts flanking center opening */}
+              <rect
+                x={boardW / 2 - 42}
+                y={boardH + 14}
+                width="12"
+                height="16"
+                fill="#7d4f2b"
+                stroke="#2a1a10"
+                strokeWidth="2"
+              />
+              <rect x={boardW / 2 - 40} y={boardH + 16} width="8" height="4" fill="#e2b782" />
+              <rect
+                x={boardW / 2 + 30}
+                y={boardH + 14}
+                width="12"
+                height="16"
+                fill="#7d4f2b"
+                stroke="#2a1a10"
+                strokeWidth="2"
+              />
+              <rect x={boardW / 2 + 32} y={boardH + 16} width="8" height="4" fill="#e2b782" />
+
+              {/* Side Fence Posts */}
+              {Array.from({ length: gh - 1 }).map((_, j) => {
+                const py = (j + 1) * TILE_SIZE;
+                return (
+                  <g key={`post-lr-${j}`}>
+                    <rect
+                      x={-29}
+                      y={py - 6}
+                      width="14"
+                      height="12"
+                      fill="#7d4f2b"
+                      stroke="#2a1a10"
+                      strokeWidth="2"
+                    />
+                    <rect x={-27} y={py - 4} width="4" height="8" fill="#cfa06b" />
+                    <rect
+                      x={boardW + 15}
+                      y={py - 6}
+                      width="14"
+                      height="12"
+                      fill="#7d4f2b"
+                      stroke="#2a1a10"
+                      strokeWidth="2"
+                    />
+                    <rect x={boardW + 17} y={py - 4} width="4" height="8" fill="#cfa06b" />
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* Decorative Meadow Wildflowers & Pebbles */}
+            {grassDecor.map((d, i) =>
+              d.kind === 'flower' ? (
+                <g key={`decor-${i}`} pointerEvents="none">
+                  <rect x={d.x - 1} y={d.y + 1} width="2" height="4" fill="#3a7528" />
+                  <rect x={d.x - 3} y={d.y - 2} width="6" height="4" fill={d.color} />
+                  <rect x={d.x - 1} y={d.y - 1} width="2" height="2" fill="#e69b22" />
+                </g>
+              ) : (
+                <g key={`decor-${i}`} pointerEvents="none">
+                  <rect x={d.x - 4} y={d.y - 1} width="8" height="5" fill="#706b61" />
+                  <rect x={d.x - 3} y={d.y - 1} width="4" height="2" fill="#9c9689" />
+                </g>
+              )
+            )}
+
+            {/* Recessed Tilled Farmland Timber Border */}
+            <rect
+              x={-8}
+              y={-8}
+              width={boardW + 16}
+              height={boardH + 16}
+              rx="4"
+              fill="#4a2a17"
+              stroke="#2a180d"
+              strokeWidth="3"
+            />
+            <rect
+              x={-5}
+              y={-5}
+              width={boardW + 10}
+              height={boardH + 10}
+              rx="2"
+              fill="none"
+              stroke="#8c5a34"
+              strokeWidth="2"
+            />
+
+            {/* Individual Top-Down Soil Grid Squares */}
+            {Array.from({ length: gw * gh }).map((_, idx) => {
+              const x = idx % gw;
+              const y = Math.floor(idx / gw);
+              const key = `${x},${y}`;
+              const isPreview = previewInfo?.cells.has(key);
+              const fillUrl =
+                (x + y) % 2 === 0 ? 'url(#topSoilFurrow)' : 'url(#topSoilFurrowAlt)';
+              const tx = x * TILE_SIZE;
+              const ty = y * TILE_SIZE;
+
+              return (
+                <g
+                  key={key}
+                  className="topdown-soil-tile-group"
+                  onMouseEnter={() => setHoverCell({ x, y })}
+                  onClick={() => handleEmptyTileClick(x, y)}
+                >
+                  <rect
+                    className="soil-tile-rect"
+                    x={tx + 2}
+                    y={ty + 2}
+                    width={TILE_SIZE - 4}
+                    height={TILE_SIZE - 4}
+                    rx="3"
+                    fill={fillUrl}
+                    stroke={
+                      isPreview
+                        ? previewInfo?.valid
+                          ? '#7dff87'
+                          : '#ff6b6b'
+                        : '#4a2c19'
+                    }
+                    strokeWidth={isPreview ? 3 : 2}
+                  />
+                  {/* Subtle top-left sunlit soil bevel */}
+                  <rect
+                    x={tx + 4}
+                    y={ty + 4}
+                    width={TILE_SIZE - 8}
+                    height="2"
+                    fill="rgba(255, 226, 185, 0.14)"
+                    pointerEvents="none"
+                  />
+                  {isPreview && (
+                    <rect
+                      x={tx + 4}
+                      y={ty + 4}
+                      width={TILE_SIZE - 8}
+                      height={TILE_SIZE - 8}
+                      rx="2"
+                      fill={
+                        previewInfo?.valid
+                          ? 'rgba(116, 245, 128, 0.36)'
+                          : 'rgba(245, 86, 86, 0.44)'
+                      }
+                      pointerEvents="none"
+                    />
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Ghost Footprint & Sprite Preview While Placing */}
+            {activeTool === 'plant' && hoverCell && previewInfo && selectedSeed && (
+              <g pointerEvents="none">
+                {(() => {
+                  const px = hoverCell.x * TILE_SIZE + 3;
+                  const py = hoverCell.y * TILE_SIZE + 3;
+                  const pw = placementDims.width * TILE_SIZE - 6;
+                  const ph = placementDims.height * TILE_SIZE - 6;
+                  const ghostSize = Math.min(pw, ph) * 0.78;
+                  return (
+                    <>
+                      <rect
+                        x={px}
+                        y={py}
+                        width={pw}
+                        height={ph}
+                        rx="4"
+                        fill="none"
+                        stroke={previewInfo.valid ? '#b8ffbc' : '#ff9494'}
+                        strokeWidth="3"
+                        strokeDasharray="6 4"
+                      />
+                      {previewInfo.valid && (
+                        <image
+                          href={getPlantSpriteUrl(selectedSeed.id, 'mature')}
+                          x={px + (pw - ghostSize) / 2}
+                          y={py + (ph - ghostSize) / 2}
+                          width={ghostSize}
+                          height={ghostSize}
+                          opacity="0.72"
+                          style={{ imageRendering: 'pixelated' }}
+                        />
+                      )}
+                    </>
+                  );
+                })()}
+              </g>
+            )}
+
+            {/* Multi-Tile Top-Down Planted Crops */}
+            {sortedCrops.map((crop) => {
+              const seed = getEffectiveSeedById(crop.seedId, settings);
+              const state = cropStates.get(crop.id);
+              if (!seed || !state) return null;
+
+              const pct = Math.round(state.progress * 100);
+              const isInspected = inspectedCropId === crop.id;
+              const spriteUrl = getPlantSpriteUrl(crop.seedId, state.stage);
+
+              const boxX = crop.x * TILE_SIZE + 3;
+              const boxY = crop.y * TILE_SIZE + 3;
+              const boxW = crop.width * TILE_SIZE - 6;
+              const boxH = crop.height * TILE_SIZE - 6;
+              const cx = boxX + boxW / 2;
+              const cy = boxY + boxH / 2;
+
+              const is2x2 = crop.width === 2 && crop.height === 2;
+              const isWide = crop.width === 2 && crop.height === 1;
+              const isTall = crop.width === 1 && crop.height === 2;
+              const spriteW = is2x2 ? 138 : isWide ? 104 : isTall ? 84 : 70;
+              const spriteH = is2x2 ? 138 : isWide ? 80 : isTall ? 108 : 70;
+              const spriteY = state.isMature ? cy - spriteH / 2 + 5 : cy - spriteH / 2 - 4;
+
+              return (
+                <g
+                  key={crop.id}
+                  className={`topdown-crop-entity ${state.isMature ? 'is-mature' : ''}`}
+                  onMouseEnter={() => setHoverCell(null)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCropClick(crop);
+                  }}
+                >
+                  {/* Unified Raised Top-Down Garden Bed */}
+                  <rect
+                    x={boxX}
+                    y={boxY}
+                    width={boxW}
+                    height={boxH}
+                    rx="5"
+                    fill={
+                      state.isMature
+                        ? 'rgba(247, 206, 70, 0.30)'
+                        : crop.speedMultiplier > 1
+                        ? 'rgba(92, 224, 178, 0.24)'
+                        : 'rgba(138, 86, 52, 0.42)'
+                    }
+                    stroke={
+                      isInspected
+                        ? '#ffffff'
+                        : state.isMature
+                        ? '#ffd447'
+                        : crop.speedMultiplier > 1
+                        ? '#6ee7b7'
+                        : '#b37d4f'
+                    }
+                    strokeWidth={isInspected ? 3.5 : state.isMature ? 3 : 2.2}
+                  />
+
+                  {/* Crisp 32-Bit Pixel Art Plant Sprite */}
+                  <image
+                    href={spriteUrl}
+                    x={cx - spriteW / 2}
+                    y={spriteY}
+                    width={spriteW}
+                    height={spriteH}
+                    className={`topdown-plant-sprite ${state.isMature ? 'mature-bounce' : ''}`}
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+
+                  {/* Chemical Speed Badge (top-right corner) */}
+                  {crop.speedMultiplier > 1 && !state.isMature && (
+                    <g
+                      transform={`translate(${boxX + boxW - 18}, ${boxY + 11})`}
+                      pointerEvents="none"
+                    >
+                      <rect
+                        x="-15"
+                        y="-8"
+                        width="30"
+                        height="15"
+                        rx="2"
+                        fill="#184d3a"
+                        stroke="#7ef2c2"
+                        strokeWidth="1.5"
+                      />
+                      <text
+                        x="0"
+                        y="2.5"
+                        textAnchor="middle"
+                        fill="#c4ffe4"
+                        fontSize="9.5"
+                        fontWeight="700"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {crop.speedMultiplier.toFixed(1)}×
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Mature Pixel Coin Tag (top-center) */}
+                  {state.isMature && (
+                    <g transform={`translate(${cx}, ${boxY + 13})`} pointerEvents="none">
+                      <rect
+                        x="-33"
+                        y="-10"
+                        width="66"
+                        height="19"
+                        rx="3"
+                        fill="#f7be2d"
+                        stroke="#382307"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x="0"
+                        y="3.5"
+                        textAnchor="middle"
+                        fill="#2d1b04"
+                        fontSize="11"
+                        fontWeight="700"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        +{formatCurrency(seed.harvestValue)}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Pixel Progress Bar & Countdown Timer for Growing Crops (bottom-center) */}
+                  {!state.isMature && (
+                    <g
+                      transform={`translate(${cx}, ${
+                        boxY + boxH - (farm.preferences.showTimers ? 22 : 10)
+                      })`}
+                      pointerEvents="none"
+                    >
+                      <rect
+                        x="-28"
+                        y="-4"
+                        width="56"
+                        height="7"
+                        fill="#24150d"
+                        stroke="#e8d6b8"
+                        strokeWidth="1.2"
+                      />
+                      <rect
+                        x="-26.5"
+                        y="-2.5"
+                        width={Math.max(2, (53 * pct) / 100)}
+                        height="4"
+                        fill={crop.speedMultiplier > 1 ? '#5ef2b8' : '#94e356'}
+                      />
+                      {farm.preferences.showTimers && (
+                        <>
+                          <rect
+                            x="-24"
+                            y="5"
+                            width="48"
+                            height="14"
+                            rx="2"
+                            fill="rgba(34, 21, 13, 0.88)"
+                          />
+                          <text
+                            x="0"
+                            y="15"
+                            textAnchor="middle"
+                            fill="#fff5dc"
+                            fontSize="9.5"
+                            fontWeight="700"
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            {formatDuration(state.remainingMs)}
+                          </text>
+                        </>
+                      )}
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Floating Coin Bursts */}
+            {floatingCoins.map((coin) => {
+              const cx = (coin.x + 0.5) * TILE_SIZE;
+              const cy = (coin.y + 0.5) * TILE_SIZE;
+              return (
+                <g
+                  key={coin.id}
+                  transform={`translate(${cx}, ${cy})`}
+                  className="topdown-floating-coin"
+                  pointerEvents="none"
+                >
+                  <text
+                    x="0"
+                    y="0"
+                    textAnchor="middle"
+                    fill="#ffe56b"
+                    stroke="#2e1b06"
+                    strokeWidth="4"
+                    paintOrder="stroke"
+                    fontSize="18"
+                    fontWeight="700"
+                    fontFamily="Fredoka, Plus Jakarta Sans, sans-serif"
+                  >
+                    +{formatCurrency(coin.amount)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+
+      {/* Placement status hint */}
+      <div className="farm-hint-line">
+        {activeTool === 'plant' && selectedSeed ? (
+          selectedSeedOwned > 0 ? (
+            <span>
+              Tap any soil square to plant <strong>{selectedSeed.name}</strong> (
+              {placementDims.width}×{placementDims.height}). Earns{' '}
+              <strong>{formatCurrency(selectedSeed.harvestValue)}</strong> once mature.
+            </span>
+          ) : (
+            <span>
+              You have 0 <strong>{selectedSeed.name}</strong> seeds left — visit the Garden
+              Shop to restock.
+            </span>
+          )
+        ) : activeTool === 'chemical' && selectedChemical ? (
+          <span>
+            {selectedChemical.appliesToAll
+              ? `Use "${selectedChemical.name}" to accelerate every growing crop on your farm at once.`
+              : `Tap any growing crop to apply ${selectedChemical.name} (${selectedChemical.speedMultiplier}× speed).`}
+          </span>
+        ) : (
+          <span>
+            Tap any bouncing golden-tagged mature crop to harvest coins, or tap a growing crop
+            to inspect or apply tonics.
+          </span>
+        )}
+      </div>
+
+      {/* Immature Crop Inspector */}
+      {inspectedCrop && (() => {
+        const seed = getEffectiveSeedById(inspectedCrop.seedId, settings);
+        const state = cropStates.get(inspectedCrop.id);
+        if (!seed || !state) return null;
+        return (
+          <div className="crop-inspector-card" role="region" aria-label="Crop Inspector">
+            <div className="inspector-header">
+              <div className="inspector-title-group">
+                <PlantArtwork seedId={seed.id} stage={state.stage} size={48} />
+                <div>
+                  <h3>{seed.name}</h3>
+                  <p>
+                    Footprint {inspectedCrop.width}×{inspectedCrop.height} ·{' '}
+                    {Math.round(state.progress * 100)}% grown ·{' '}
+                    {formatDuration(state.remainingMs)} left
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setInspectedCropId(null)}
+                aria-label="Close inspector"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="inspector-stats">
+              <div>
+                <span className="label">Maturity Payout</span>
+                <strong>{formatCurrency(seed.harvestValue)}</strong>
+              </div>
+              <div>
+                <span className="label">Current Speed</span>
+                <strong>
+                  {(inspectedCrop.speedMultiplier * settings.globalGrowthRate).toFixed(2)}×
+                </strong>
+              </div>
+              <div>
+                <span className="label">Early Removal</span>
+                <strong className="text-danger">$0 (immature)</strong>
+              </div>
+            </div>
+
+            <div className="inspector-actions">
+              {ownedChemicals.length > 0 ? (
+                <div className="inspector-tonics">
+                  <span className="label">Apply a Tonic:</span>
+                  <div className="inspector-tonic-buttons">
+                    {ownedChemicals.map((chem) => (
+                      <button
+                        key={chem.id}
+                        type="button"
+                        className="btn btn-soft btn-sm"
+                        onClick={() => onApplyChemical(chem.id, inspectedCrop.id)}
+                      >
+                        <FlaskConical size={14} />
+                        {chem.name} (×{farm.chemicalInventory[chem.id]})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  onClick={() => onOpenShop('chemicals')}
+                >
+                  <FlaskConical size={14} />
+                  Buy Growth Tonics in Shop
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-danger-outline btn-sm"
+                onClick={() => {
+                  onUproot(inspectedCrop.id);
+                  setInspectedCropId(null);
+                }}
+              >
+                <Trash2 size={14} />
+                Uproot Early ($0)
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+    </section>
+  );
+};

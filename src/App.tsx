@@ -1,0 +1,1660 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  query,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  AlertTriangle,
+  Compass,
+  Download,
+  ExternalLink,
+  LogIn,
+  Settings as SettingsIcon,
+  Shield,
+  ShoppingBag,
+  Sparkles,
+  Sprout,
+} from 'lucide-react';
+import {
+  auth,
+  BOOTSTRAP_ADMIN_EMAIL,
+  buildFirestoreErrorInfo,
+  db,
+  getSafeFirebaseConfigSummary,
+  getStandaloneBrowserUrl,
+  handleFirestoreError,
+  OperationType,
+  signInWithGooglePopup,
+  signOutAccount,
+} from './firebase';
+import {
+  applyAdventureAction,
+  canPlaceCrop,
+  CHEMICAL_CATALOG,
+  createDefaultFarm,
+  createDefaultGlobalSettings,
+  ensureTodayAdventure,
+  EXPANSION_TIERS,
+  formatCurrency,
+  getCropGrowthState,
+  getDailyAdventureForDate,
+  getEffectiveChemical,
+  getEffectiveExpansionCost,
+  getEffectiveSeedById,
+  getTodayDateKey,
+  isChemicalUnlocked,
+  isSeedUnlocked,
+  sanitizeFarmForFirestore,
+} from './game/catalog';
+import { playSound } from './game/sound';
+import {
+  ActiveTab,
+  FarmTool,
+  GameActionEvent,
+  GlobalGameSettings,
+  PlantedCrop,
+  PlayerFarm,
+  UserAccount,
+} from './game/types';
+import {
+  buildDebugReport,
+  clearDebugLogs,
+  debugLog,
+  triggerDebugFileDownload,
+} from './debug/debugLogger';
+import { FarmGrid } from './components/FarmGrid';
+import { GardenShop } from './components/GardenShop';
+import { DailyAdventurePanel } from './components/DailyAdventurePanel';
+import { SettingsPage } from './components/SettingsPage';
+
+const APP_VERSION = `2.2.0-retro+${__BUILD_HASH__}`;
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+interface ToastMessage {
+  id: string;
+  text: string;
+  tone?: 'default' | 'success' | 'warning';
+}
+
+export function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [farmLoaded, setFarmLoaded] = useState(false);
+  const [userAccount, setUserAccount] = useState<UserAccount | null>(null);
+  const [allUsers, setAllUsers] = useState<UserAccount[]>([]);
+  const [settings, setSettings] = useState<GlobalGameSettings>(() =>
+    createDefaultGlobalSettings()
+  );
+  const [farm, setFarm] = useState<PlayerFarm>(() => createDefaultFarm('preview'));
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('farm');
+  const [shopSubTab, setShopSubTab] = useState<'seeds' | 'chemicals' | 'land'>('seeds');
+  const [activeTool, setActiveTool] = useState<FarmTool>('plant');
+  const [selectedSeedId, setSelectedSeedId] = useState<string>('radish');
+  const [selectedChemicalId, setSelectedChemicalId] = useState<string>('rootboost');
+  const [rotated, setRotated] = useState(false);
+
+  const [now, setNow] = useState(() => Date.now());
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [floatingCoins, setFloatingCoins] = useState<
+    { id: string; x: number; y: number; amount: number }[]
+  >([]);
+  const [authBanner, setAuthBanner] = useState<{
+    message: string;
+    showExternalLink?: boolean;
+  } | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastWriteSuccessAt, setLastWriteSuccessAt] = useState<number | null>(null);
+
+  // PWA Install Prompt
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalledPwa, setIsInstalledPwa] = useState(false);
+
+  // Refs for race-free farm updates & serialized Firestore writes
+  const farmRef = useRef(farm);
+  farmRef.current = farm;
+  const inFlightWritesRef = useRef(0);
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const farmInitPromiseRef = useRef<Promise<void>>(Promise.resolve());
+
+  const isAdmin = useMemo(() => {
+    if (!user) return false;
+    if (user.email === BOOTSTRAP_ADMIN_EMAIL && user.emailVerified) return true;
+    return userAccount?.role === 'admin';
+  }, [user, userAccount]);
+
+  const pushToast = useCallback(
+    (text: string, tone: 'default' | 'success' | 'warning' = 'default') => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3600);
+    },
+    []
+  );
+
+  // Auto-select an owned seed if the currently selected seed runs out
+  useEffect(() => {
+    const ownedCount = farm.seedInventory[selectedSeedId] || 0;
+    if (ownedCount > 0) return;
+    const nextOwned = Object.entries(farm.seedInventory).find(([, count]) => count > 0);
+    if (nextOwned && nextOwned[0] !== selectedSeedId) {
+      setSelectedSeedId(nextOwned[0]);
+    }
+  }, [farm.seedInventory, selectedSeedId]);
+
+  // Live growth timer tick
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // PWA installability listener
+  useEffect(() => {
+    const standalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as unknown as { standalone?: boolean }).standalone);
+    setIsInstalledPwa(standalone);
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setIsInstalledPwa(true);
+      setInstallPrompt(null);
+      pushToast('Sunmeadow Farm installed on your device!', 'success');
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, [pushToast]);
+
+  // Keyboard shortcut 'R' for rotating 1x2 crops
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key.toLowerCase() === 'r' &&
+        activeTab === 'farm' &&
+        activeTool === 'plant' &&
+        document.activeElement?.tagName !== 'INPUT'
+      ) {
+        setRotated((r) => !r);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTab, activeTool]);
+
+  // Auth & Scoped Firestore Listeners
+  useEffect(() => {
+    let unsubFarm: (() => void) | null = null;
+    let unsubSettings: (() => void) | null = null;
+    let unsubUser: (() => void) | null = null;
+    let cancelled = false;
+
+    const unsubAuth = onAuthStateChanged(auth, (currentUser) => {
+      unsubFarm?.();
+      unsubSettings?.();
+      unsubUser?.();
+      unsubFarm = null;
+      unsubSettings = null;
+      unsubUser = null;
+
+      setUser(currentUser);
+      setAuthReady(true);
+      setSyncError(null);
+
+      debugLog('info', 'auth', 'onAuthStateChanged fired', {
+        signedIn: Boolean(currentUser),
+        uid: currentUser?.uid || null,
+        emailVerified: currentUser?.emailVerified ?? null,
+      });
+
+      if (!currentUser) {
+        setFarmLoaded(false);
+        setUserAccount(null);
+        setAllUsers([]);
+        const preview = createDefaultFarm('preview');
+        farmRef.current = preview;
+        setFarm(preview);
+        setSettings(createDefaultGlobalSettings());
+        farmInitPromiseRef.current = Promise.resolve();
+        return;
+      }
+
+      setAuthBanner(null);
+
+      // Run initialization inside tracked promise so early taps wait cleanly for farm load
+      const initWork = (async () => {
+        // 1. Ensure user profile doc exists (isolated so any profile hiccup never blocks farm loading)
+        const userDocRef = doc(db, 'users', currentUser.uid);
+        try {
+          const snap = await getDoc(userDocRef);
+          if (!snap.exists()) {
+            const isOwner =
+              currentUser.email === BOOTSTRAP_ADMIN_EMAIL && currentUser.emailVerified;
+            const newAccount: UserAccount = {
+              uid: currentUser.uid,
+              email: currentUser.emailVerified && currentUser.email ? currentUser.email : '',
+              displayName: (currentUser.displayName || 'Farmer').slice(0, 100),
+              role: isOwner ? 'admin' : 'player',
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+            };
+            debugLog('info', 'firestore', 'Creating users profile doc', {
+              uid: currentUser.uid,
+              role: newAccount.role,
+              hasEmail: Boolean(newAccount.email),
+            });
+            await setDoc(userDocRef, newAccount);
+          }
+        } catch (err) {
+          const info = buildFirestoreErrorInfo(
+            err,
+            OperationType.WRITE,
+            `users/${currentUser.uid}`
+          );
+          debugLog('error', 'firestore', 'Failed to initialize users profile doc', info);
+          console.error('Firestore Error: ', JSON.stringify(info));
+        }
+
+        if (cancelled) return;
+
+        // 2. Ensure player's personal farm doc exists & load into state BEFORE accepting clicks
+        const farmDocRef = doc(db, 'farms', currentUser.uid);
+        try {
+          const fSnap = await getDoc(farmDocRef);
+          if (!fSnap.exists()) {
+            const initialFarm = sanitizeFarmForFirestore(
+              createDefaultFarm(currentUser.uid, currentUser.displayName),
+              currentUser.uid
+            );
+            debugLog('info', 'firestore', 'Creating initial farms doc', {
+              uid: currentUser.uid,
+              grid: `${initialFarm.gridWidth}x${initialFarm.gridHeight}`,
+            });
+            await setDoc(farmDocRef, initialFarm);
+            farmRef.current = initialFarm;
+            setFarm(initialFarm);
+          } else {
+            const raw = fSnap.data() as PlayerFarm;
+            const normalized: PlayerFarm = {
+              ...raw,
+              unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
+              unlockedChemicals: Array.isArray(raw.unlockedChemicals)
+                ? raw.unlockedChemicals
+                : [],
+              dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
+            };
+            debugLog('info', 'firestore', 'Loaded existing farms doc', {
+              uid: currentUser.uid,
+              plantedCropsCount: normalized.plantedCrops?.length || 0,
+              money: normalized.money,
+              grid: `${normalized.gridWidth}x${normalized.gridHeight}`,
+            });
+            farmRef.current = normalized;
+            setFarm(normalized);
+          }
+          setFarmLoaded(true);
+        } catch (err) {
+          const info = buildFirestoreErrorInfo(
+            err,
+            OperationType.WRITE,
+            `farms/${currentUser.uid}`
+          );
+          debugLog('error', 'firestore', 'Failed to load/create farms doc', info);
+          console.error('Firestore Error: ', JSON.stringify(info));
+          setSyncError(
+            `Could not load your saved farm (${info.code || info.error}). Open Settings to download a debug file.`
+          );
+        }
+
+        if (cancelled) return;
+
+        // 3. Subscribe to user profile
+        unsubUser = onSnapshot(
+          userDocRef,
+          (snap) => {
+            if (snap.exists()) {
+              setUserAccount(snap.data() as UserAccount);
+            }
+          },
+          (err) => {
+            const info = buildFirestoreErrorInfo(
+              err,
+              OperationType.GET,
+              `users/${currentUser.uid}`
+            );
+            debugLog('error', 'firestore', 'users onSnapshot error', info);
+            console.error('Firestore Error: ', JSON.stringify(info));
+          }
+        );
+
+        // 4. Subscribe to player's personal farm
+        unsubFarm = onSnapshot(
+          farmDocRef,
+          (snap) => {
+            if (!snap.exists()) return;
+            const raw = snap.data() as PlayerFarm;
+            const meta = {
+              fromCache: snap.metadata.fromCache,
+              hasPendingWrites: snap.metadata.hasPendingWrites,
+              inFlightWrites: inFlightWritesRef.current,
+              plantedCount: raw.plantedCrops?.length || 0,
+              updatedAt: raw.updatedAt,
+            };
+            debugLog('debug', 'firestore', 'farms onSnapshot received', meta);
+
+            // Prevent stale pre-write server snapshots from wiping out an in-flight local plant/action
+            if (inFlightWritesRef.current > 0 && !snap.metadata.hasPendingWrites) {
+              debugLog(
+                'debug',
+                'sync',
+                'Skipped stale server snapshot while local write is in flight',
+                meta
+              );
+              return;
+            }
+
+            const normalized: PlayerFarm = {
+              ...raw,
+              unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
+              unlockedChemicals: Array.isArray(raw.unlockedChemicals)
+                ? raw.unlockedChemicals
+                : [],
+              dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
+            };
+            farmRef.current = normalized;
+            setFarm(normalized);
+            setFarmLoaded(true);
+          },
+          (err) => {
+            const info = buildFirestoreErrorInfo(
+              err,
+              OperationType.GET,
+              `farms/${currentUser.uid}`
+            );
+            debugLog('error', 'firestore', 'farms onSnapshot error', info);
+            console.error('Firestore Error: ', JSON.stringify(info));
+            setSyncError(`Farm live sync error (${info.code || info.error}).`);
+          }
+        );
+
+        // 5. Subscribe to global admin settings
+        const settingsRef = doc(db, 'gameSettings', 'global');
+        unsubSettings = onSnapshot(
+          settingsRef,
+          (snap) => {
+            if (snap.exists()) {
+              setSettings({
+                ...createDefaultGlobalSettings(),
+                ...(snap.data() as Partial<GlobalGameSettings>),
+              });
+            } else {
+              setSettings(createDefaultGlobalSettings());
+            }
+          },
+          (err) => {
+            const info = buildFirestoreErrorInfo(
+              err,
+              OperationType.GET,
+              'gameSettings/global'
+            );
+            debugLog('error', 'firestore', 'gameSettings onSnapshot error', info);
+            console.error('Firestore Error: ', JSON.stringify(info));
+          }
+        );
+      })();
+
+      farmInitPromiseRef.current = initWork;
+    });
+
+    return () => {
+      cancelled = true;
+      unsubAuth();
+      unsubFarm?.();
+      unsubSettings?.();
+      unsubUser?.();
+    };
+  }, []);
+
+  // Admin-only roster subscription
+  useEffect(() => {
+    if (!user || !isAdmin) {
+      setAllUsers([]);
+      return;
+    }
+    const q = query(collection(db, 'users'), limit(50));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: UserAccount[] = snap.docs.map((d) => d.data() as UserAccount);
+        list.sort((a, b) => a.email.localeCompare(b.email));
+        setAllUsers(list);
+      },
+      (err) => {
+        const info = buildFirestoreErrorInfo(err, OperationType.LIST, 'users');
+        debugLog('error', 'firestore', 'Admin users list onSnapshot error', info);
+        console.error('Firestore Error: ', JSON.stringify(info));
+      }
+    );
+    return () => unsub();
+  }, [user, isAdmin]);
+
+  const handleSignIn = useCallback(async (): Promise<User | null> => {
+    debugLog('info', 'auth', 'Starting Google Sign-In popup');
+    const res = await signInWithGooglePopup();
+    if (!res.ok) {
+      debugLog('warn', 'auth', 'Google Sign-In did not complete', res);
+      setAuthBanner({
+        message: res.message || 'Sign-in could not complete.',
+        showExternalLink: res.needsExternalBrowser,
+      });
+      return null;
+    }
+    debugLog('info', 'auth', 'Google Sign-In succeeded', {
+      uid: auth.currentUser?.uid,
+      emailVerified: auth.currentUser?.emailVerified,
+    });
+    setAuthBanner(null);
+    return auth.currentUser;
+  }, []);
+
+  // Ensure authenticated, serialize writes, prevent stale snapshot clobbering, and report any errors clearly
+  const ensureSignedInAndPersist = useCallback(
+    async (
+      reason: string,
+      mutator: (current: PlayerFarm) => {
+        nextFarm: PlayerFarm;
+        action?: GameActionEvent;
+        sound?: 'plant' | 'harvest' | 'buy' | 'chemical' | 'reward' | 'expand';
+        toast?: { text: string; tone?: 'default' | 'success' | 'warning' };
+      } | null
+    ) => {
+      let activeUser = auth.currentUser;
+      if (!activeUser) {
+        debugLog('info', 'gameplay', `Action "${reason}" triggered sign-in flow`);
+        activeUser = await handleSignIn();
+        if (!activeUser) return;
+      }
+
+      // Wait for initial farm load from Firestore so we never mutate preview state over a real farm
+      await farmInitPromiseRef.current;
+
+      // Double-check if farmRef still holds preview placeholder (e.g., immediate post-popup race)
+      if (farmRef.current.ownerId !== activeUser.uid) {
+        try {
+          const fSnap = await getDoc(doc(db, 'farms', activeUser.uid));
+          if (fSnap.exists()) {
+            const loaded = fSnap.data() as PlayerFarm;
+            farmRef.current = {
+              ...loaded,
+              unlockedSeeds: Array.isArray(loaded.unlockedSeeds) ? loaded.unlockedSeeds : [],
+              unlockedChemicals: Array.isArray(loaded.unlockedChemicals)
+                ? loaded.unlockedChemicals
+                : [],
+              dailyAdventure: ensureTodayAdventure(loaded.dailyAdventure),
+            };
+            setFarm(farmRef.current);
+          } else {
+            const created = sanitizeFarmForFirestore(
+              createDefaultFarm(activeUser.uid, activeUser.displayName),
+              activeUser.uid
+            );
+            await setDoc(doc(db, 'farms', activeUser.uid), created);
+            farmRef.current = created;
+            setFarm(created);
+          }
+          setFarmLoaded(true);
+        } catch (err) {
+          const info = buildFirestoreErrorInfo(
+            err,
+            OperationType.GET,
+            `farms/${activeUser.uid}`
+          );
+          debugLog('error', 'firestore', `Pre-mutation farm load failed for "${reason}"`, info);
+          setSyncError(`Failed to sync farm before "${reason}": ${info.code || info.error}`);
+          pushToast('Could not connect to your saved farm. Check Settings > Debug File.', 'warning');
+          return;
+        }
+      }
+
+      // Serialize mutations and Firestore writes so rapid clicks never clobber each other
+      const runSerialized = async () => {
+        const uid = activeUser!.uid;
+        const previousFarm = farmRef.current;
+        const current: PlayerFarm = {
+          ...previousFarm,
+          ownerId: uid,
+          dailyAdventure: ensureTodayAdventure(previousFarm.dailyAdventure),
+        };
+
+        const outcome = mutator(current);
+        if (!outcome) {
+          debugLog('debug', 'gameplay', `Action "${reason}" returned no-op`);
+          return;
+        }
+
+        let candidateFarm: PlayerFarm = {
+          ...outcome.nextFarm,
+          ownerId: uid,
+          updatedAt: Date.now(),
+        };
+
+        if (outcome.action) {
+          const advResult = applyAdventureAction(candidateFarm.dailyAdventure, outcome.action);
+          candidateFarm = { ...candidateFarm, dailyAdventure: advResult.nextProgress };
+          if (advResult.allStepsCompletedNow) {
+            pushToast(
+              'Daily Adventure complete! Open Adventures to claim your daily reward.',
+              'success'
+            );
+          } else if (advResult.stepCompletedTitle) {
+            pushToast(`Daily Task Checked Off: ${advResult.stepCompletedTitle}`, 'success');
+          }
+        }
+
+        const finalFarm = sanitizeFarmForFirestore(candidateFarm, uid);
+
+        // Update ref synchronously BEFORE React re-renders so rapid taps see the new state
+        inFlightWritesRef.current += 1;
+        farmRef.current = finalFarm;
+        setFarm(finalFarm);
+        setSyncError(null);
+
+        if (outcome.sound) {
+          playSound(outcome.sound, finalFarm.preferences.soundEnabled);
+        }
+        if (outcome.toast) {
+          pushToast(outcome.toast.text, outcome.toast.tone);
+        }
+
+        debugLog('info', 'firestore', `Saving farm after "${reason}"`, {
+          uid,
+          plantedCropsCount: finalFarm.plantedCrops.length,
+          lastCrop: finalFarm.plantedCrops[finalFarm.plantedCrops.length - 1] || null,
+          money: finalFarm.money,
+          seedInventory: finalFarm.seedInventory,
+          updatedAt: finalFarm.updatedAt,
+        });
+
+        try {
+          await setDoc(doc(db, 'farms', uid), finalFarm);
+          setLastWriteSuccessAt(Date.now());
+          debugLog('info', 'firestore', `Saved farm successfully for "${reason}"`, {
+            plantedCropsCount: finalFarm.plantedCrops.length,
+            updatedAt: finalFarm.updatedAt,
+          });
+        } catch (err) {
+          const info = buildFirestoreErrorInfo(err, OperationType.WRITE, `farms/${uid}`);
+          debugLog('error', 'firestore', `FAILED saving farm for "${reason}"`, {
+            errorInfo: info,
+            attemptedPayload: finalFarm,
+          });
+          console.error('Firestore Error: ', JSON.stringify(info));
+          setSyncError(
+            `Save failed during "${reason}" (${info.code || info.error}). Open Settings to download a debug file.`
+          );
+          pushToast(
+            `Could not save "${reason}" (${info.code || 'sync error'}). Download Debug File in Settings.`,
+            'warning'
+          );
+
+          // Reconcile state cleanly from server after failed write
+          try {
+            const serverSnap = await getDoc(doc(db, 'farms', uid));
+            if (serverSnap.exists()) {
+              const raw = serverSnap.data() as PlayerFarm;
+              const restored: PlayerFarm = {
+                ...raw,
+                unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
+                unlockedChemicals: Array.isArray(raw.unlockedChemicals)
+                  ? raw.unlockedChemicals
+                  : [],
+                dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
+              };
+              farmRef.current = restored;
+              setFarm(restored);
+            } else {
+              farmRef.current = previousFarm;
+              setFarm(previousFarm);
+            }
+          } catch {
+            farmRef.current = previousFarm;
+            setFarm(previousFarm);
+          }
+        } finally {
+          inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+        }
+      };
+
+      writeQueueRef.current = writeQueueRef.current.then(runSerialized, runSerialized);
+      await writeQueueRef.current;
+    },
+    [handleSignIn, pushToast]
+  );
+
+  const handlePlant = useCallback(
+    (x: number, y: number, width: 1 | 2, height: 1 | 2, seedId: string) => {
+      const seed = getEffectiveSeedById(seedId, settings);
+      if (!seed) {
+        debugLog('warn', 'gameplay', 'handlePlant skipped: unknown seedId', { seedId });
+        return;
+      }
+      debugLog('info', 'gameplay', 'handlePlant requested', { x, y, width, height, seedId });
+      void ensureSignedInAndPersist(`plant:${seedId}@(${x},${y})`, (current) => {
+        const owned = current.seedInventory[seedId] || 0;
+        if (owned <= 0) {
+          debugLog('warn', 'gameplay', 'handlePlant blocked: 0 seeds owned', {
+            seedId,
+            seedInventory: current.seedInventory,
+          });
+          return {
+            nextFarm: current,
+            toast: { text: `No ${seed.name} seeds left — buy more in the Shop.`, tone: 'warning' },
+          };
+        }
+        if (current.plantedCrops.length >= 64) {
+          debugLog('warn', 'gameplay', 'handlePlant blocked: max 64 crops reached');
+          return null;
+        }
+        if (
+          !canPlaceCrop(
+            current.gridWidth,
+            current.gridHeight,
+            current.plantedCrops,
+            x,
+            y,
+            width,
+            height
+          )
+        ) {
+          debugLog('warn', 'gameplay', 'handlePlant blocked: tile occupied or out of bounds', {
+            x,
+            y,
+            width,
+            height,
+            gridWidth: current.gridWidth,
+            gridHeight: current.gridHeight,
+          });
+          return null;
+        }
+        const newCrop: PlantedCrop = {
+          id: `crop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          seedId,
+          x,
+          y,
+          width,
+          height,
+          plantedAt: Date.now(),
+          speedMultiplier: 1,
+          bonusProgress: 0,
+          chemicalsApplied: [],
+        };
+        return {
+          nextFarm: {
+            ...current,
+            seedInventory: {
+              ...current.seedInventory,
+              [seedId]: owned - 1,
+            },
+            plantedCrops: [...current.plantedCrops, newCrop],
+          },
+          action: { type: 'plant', seedId, footprint: seed.footprint },
+          sound: 'plant',
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const spawnFloatingCoin = useCallback((x: number, y: number, amount: number) => {
+    const id = `coin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setFloatingCoins((prev) => [...prev, { id, x, y, amount }]);
+    setTimeout(() => {
+      setFloatingCoins((prev) => prev.filter((c) => c.id !== id));
+    }, 1100);
+  }, []);
+
+  const handleHarvest = useCallback(
+    (cropId: string) => {
+      const ts = Date.now();
+      void ensureSignedInAndPersist(`harvest:${cropId}`, (current) => {
+        const crop = current.plantedCrops.find((c) => c.id === cropId);
+        if (!crop) return null;
+        const seed = getEffectiveSeedById(crop.seedId, settings);
+        if (!seed) return null;
+        const state = getCropGrowthState(crop, settings, ts);
+        if (!state.isMature) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `${seed.name} is not mature yet — wait for full maturity to earn coins!`,
+              tone: 'warning',
+            },
+          };
+        }
+        spawnFloatingCoin(crop.x, crop.y, seed.harvestValue);
+        return {
+          nextFarm: {
+            ...current,
+            money: current.money + seed.harvestValue,
+            totalEarned: current.totalEarned + seed.harvestValue,
+            totalHarvests: current.totalHarvests + 1,
+            plantedCrops: current.plantedCrops.filter((c) => c.id !== cropId),
+          },
+          action: {
+            type: 'harvest',
+            seedId: seed.id,
+            footprint: seed.footprint,
+            earned: seed.harvestValue,
+          },
+          sound: 'harvest',
+          toast: {
+            text: `Harvested ${seed.name} for +${formatCurrency(seed.harvestValue)}!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist, spawnFloatingCoin]
+  );
+
+  const handleHarvestAll = useCallback(() => {
+    const ts = Date.now();
+    void ensureSignedInAndPersist('harvest_all', (current) => {
+      let earnedTotal = 0;
+      let harvestedCount = 0;
+      const remaining: PlantedCrop[] = [];
+      let advProgress = current.dailyAdventure;
+
+      for (const crop of current.plantedCrops) {
+        const seed = getEffectiveSeedById(crop.seedId, settings);
+        const state = getCropGrowthState(crop, settings, ts);
+        if (seed && state.isMature) {
+          earnedTotal += seed.harvestValue;
+          harvestedCount++;
+          spawnFloatingCoin(crop.x, crop.y, seed.harvestValue);
+          const stepRes = applyAdventureAction(advProgress, {
+            type: 'harvest',
+            seedId: seed.id,
+            footprint: seed.footprint,
+            earned: seed.harvestValue,
+          });
+          advProgress = stepRes.nextProgress;
+        } else {
+          remaining.push(crop);
+        }
+      }
+
+      if (harvestedCount === 0) return null;
+
+      return {
+        nextFarm: {
+          ...current,
+          money: current.money + earnedTotal,
+          totalEarned: current.totalEarned + earnedTotal,
+          totalHarvests: current.totalHarvests + harvestedCount,
+          plantedCrops: remaining,
+          dailyAdventure: advProgress,
+        },
+        sound: 'harvest',
+        toast: {
+          text: `Harvested ${harvestedCount} mature ${
+            harvestedCount === 1 ? 'crop' : 'crops'
+          } for +${formatCurrency(earnedTotal)}!`,
+          tone: 'success',
+        },
+      };
+    });
+  }, [settings, ensureSignedInAndPersist, spawnFloatingCoin]);
+
+  const handleUproot = useCallback(
+    (cropId: string) => {
+      void ensureSignedInAndPersist(`uproot:${cropId}`, (current) => {
+        const exists = current.plantedCrops.some((c) => c.id === cropId);
+        if (!exists) return null;
+        return {
+          nextFarm: {
+            ...current,
+            plantedCrops: current.plantedCrops.filter((c) => c.id !== cropId),
+          },
+          toast: { text: 'Cleared immature plant ($0 earned).', tone: 'warning' },
+        };
+      });
+    },
+    [ensureSignedInAndPersist]
+  );
+
+  const handleApplyChemical = useCallback(
+    (chemicalId: string, cropId?: string) => {
+      const chemDef = CHEMICAL_CATALOG.find((c) => c.id === chemicalId);
+      if (!chemDef) return;
+      const chem = getEffectiveChemical(chemDef, settings);
+      const ts = Date.now();
+
+      void ensureSignedInAndPersist(`apply_chemical:${chemicalId}`, (current) => {
+        const owned = current.chemicalInventory[chemicalId] || 0;
+        if (owned <= 0) {
+          return {
+            nextFarm: current,
+            toast: { text: `No ${chem.name} left — buy more in the Shop.`, tone: 'warning' },
+          };
+        }
+
+        let affected = 0;
+        const nextCrops = current.plantedCrops.map((crop) => {
+          const isTarget = chem.appliesToAll || crop.id === cropId;
+          if (!isTarget) return crop;
+
+          const state = getCropGrowthState(crop, settings, ts);
+          if (state.isMature) return crop;
+
+          affected++;
+          const newSpeed = Math.min(8, Math.max(crop.speedMultiplier, chem.speedMultiplier));
+          const boostedProgress = Math.min(0.999, state.progress + chem.instantBoostPct / 100);
+          return {
+            ...crop,
+            plantedAt: ts,
+            speedMultiplier: newSpeed,
+            bonusProgress: boostedProgress,
+            chemicalsApplied: Array.from(new Set([...crop.chemicalsApplied, chem.id])),
+          };
+        });
+
+        if (affected === 0) {
+          return {
+            nextFarm: current,
+            toast: { text: 'No growing crops needed that tonic right now.', tone: 'warning' },
+          };
+        }
+
+        return {
+          nextFarm: {
+            ...current,
+            chemicalInventory: {
+              ...current.chemicalInventory,
+              [chemicalId]: owned - 1,
+            },
+            plantedCrops: nextCrops,
+          },
+          action: { type: 'apply_chemical', chemicalId, cropsAffected: affected },
+          sound: 'chemical',
+          toast: {
+            text: `Applied ${chem.name} to ${affected} ${
+              affected === 1 ? 'crop' : 'crops'
+            } (${chem.speedMultiplier}× speed)!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleBuySeed = useCallback(
+    (seedId: string, quantity: number) => {
+      const seed = getEffectiveSeedById(seedId, settings);
+      if (!seed || !seed.enabled) return;
+      const totalCost = seed.seedCost * quantity;
+
+      void ensureSignedInAndPersist(`buy_seed:${seedId}x${quantity}`, (current) => {
+        if (!isSeedUnlocked(current, seed)) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `Unlock ${seed.name} first for ${formatCurrency(seed.unlockCost)}.`,
+              tone: 'warning',
+            },
+          };
+        }
+        if (current.money < totalCost) {
+          return {
+            nextFarm: current,
+            toast: { text: 'Not enough coins for those seeds yet.', tone: 'warning' },
+          };
+        }
+        setSelectedSeedId(seedId);
+        return {
+          nextFarm: {
+            ...current,
+            money: current.money - totalCost,
+            seedInventory: {
+              ...current.seedInventory,
+              [seedId]: (current.seedInventory[seedId] || 0) + quantity,
+            },
+          },
+          action: { type: 'buy_seed', seedId, footprint: seed.footprint, quantity },
+          sound: 'buy',
+          toast: {
+            text: `Bought ${quantity}× ${seed.name} for ${formatCurrency(totalCost)}.`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleUnlockSeed = useCallback(
+    (seedId: string) => {
+      const seed = getEffectiveSeedById(seedId, settings);
+      if (!seed || !seed.enabled || seed.unlockCost <= 0) return;
+
+      void ensureSignedInAndPersist(`unlock_seed:${seedId}`, (current) => {
+        if (isSeedUnlocked(current, seed)) return null;
+        if (current.money < seed.unlockCost) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `Need ${formatCurrency(seed.unlockCost - current.money)} more to unlock ${seed.name}.`,
+              tone: 'warning',
+            },
+          };
+        }
+        return {
+          nextFarm: {
+            ...current,
+            money: current.money - seed.unlockCost,
+            unlockedSeeds: Array.from(new Set([...(current.unlockedSeeds || []), seed.id])),
+          },
+          sound: 'expand',
+          toast: {
+            text: `Unlocked ${seed.name}! You can now buy ${seed.name} seeds.`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleBuyChemical = useCallback(
+    (chemicalId: string, quantity: number) => {
+      const chemDef = CHEMICAL_CATALOG.find((c) => c.id === chemicalId);
+      if (!chemDef) return;
+      const chem = getEffectiveChemical(chemDef, settings);
+      const totalCost = chem.price * quantity;
+
+      void ensureSignedInAndPersist(`buy_chemical:${chemicalId}x${quantity}`, (current) => {
+        if (!isChemicalUnlocked(current, chem)) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `Unlock ${chem.name} first for ${formatCurrency(chem.unlockCost)}.`,
+              tone: 'warning',
+            },
+          };
+        }
+        if (current.money < totalCost) {
+          return {
+            nextFarm: current,
+            toast: { text: 'Save more coins to purchase this tonic.', tone: 'warning' },
+          };
+        }
+        setSelectedChemicalId(chemicalId);
+        return {
+          nextFarm: {
+            ...current,
+            money: current.money - totalCost,
+            chemicalInventory: {
+              ...current.chemicalInventory,
+              [chemicalId]: (current.chemicalInventory[chemicalId] || 0) + quantity,
+            },
+          },
+          action: { type: 'buy_chemical', chemicalId, quantity },
+          sound: 'buy',
+          toast: {
+            text: `Bought ${quantity}× ${chem.name} for ${formatCurrency(totalCost)}.`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleUnlockChemical = useCallback(
+    (chemicalId: string) => {
+      const chemDef = CHEMICAL_CATALOG.find((c) => c.id === chemicalId);
+      if (!chemDef) return;
+      const chem = getEffectiveChemical(chemDef, settings);
+      if (chem.unlockCost <= 0) return;
+
+      void ensureSignedInAndPersist(`unlock_chemical:${chemicalId}`, (current) => {
+        if (isChemicalUnlocked(current, chem)) return null;
+        if (current.money < chem.unlockCost) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `Need ${formatCurrency(chem.unlockCost - current.money)} more to unlock ${chem.name}.`,
+              tone: 'warning',
+            },
+          };
+        }
+        return {
+          nextFarm: {
+            ...current,
+            money: current.money - chem.unlockCost,
+            unlockedChemicals: Array.from(
+              new Set([...(current.unlockedChemicals || []), chem.id])
+            ),
+          },
+          sound: 'expand',
+          toast: {
+            text: `Unlocked ${chem.name}! Available now on the Alchemy Shelf.`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleExpandLand = useCallback(() => {
+    void ensureSignedInAndPersist('expand_land', (current) => {
+      const nextTier = EXPANSION_TIERS[current.expansionLevel + 1];
+      if (!nextTier) return null;
+      const cost = getEffectiveExpansionCost(nextTier, settings);
+      if (current.money < cost) {
+        return {
+          nextFarm: current,
+          toast: {
+            text: `Need ${formatCurrency(cost - current.money)} more to buy ${nextTier.label}.`,
+            tone: 'warning',
+          },
+        };
+      }
+      return {
+        nextFarm: {
+          ...current,
+          money: current.money - cost,
+          expansionLevel: nextTier.level,
+          gridWidth: nextTier.width,
+          gridHeight: nextTier.height,
+        },
+        sound: 'expand',
+        toast: {
+          text: `Expanded your farm to ${nextTier.width}×${nextTier.height} (${nextTier.label})!`,
+          tone: 'success',
+        },
+      };
+    });
+  }, [settings, ensureSignedInAndPersist]);
+
+  const handleClaimDailyReward = useCallback(() => {
+    const todayKey = getTodayDateKey();
+    const adventure = getDailyAdventureForDate(todayKey);
+    const rewardMoney = Math.max(
+      10,
+      Math.round(adventure.rewardMoney * settings.dailyRewardMultiplier)
+    );
+
+    void ensureSignedInAndPersist('claim_daily_reward', (current) => {
+      const adv = ensureTodayAdventure(current.dailyAdventure, todayKey);
+      if (adv.rewardClaimed || !adv.completedSteps.every(Boolean)) return null;
+
+      const nextSeeds = { ...current.seedInventory };
+      for (const [sid, qty] of Object.entries(adventure.rewardSeeds)) {
+        nextSeeds[sid] = (nextSeeds[sid] || 0) + qty;
+      }
+      const nextChems = { ...current.chemicalInventory };
+      for (const [cid, qty] of Object.entries(adventure.rewardChemicals)) {
+        nextChems[cid] = (nextChems[cid] || 0) + qty;
+      }
+
+      return {
+        nextFarm: {
+          ...current,
+          money: current.money + rewardMoney,
+          totalEarned: current.totalEarned + rewardMoney,
+          seedInventory: nextSeeds,
+          chemicalInventory: nextChems,
+          adventureStreak: (current.adventureStreak || 0) + 1,
+          dailyAdventure: {
+            ...adv,
+            rewardClaimed: true,
+          },
+        },
+        sound: 'reward',
+        toast: {
+          text: `Daily Adventure Complete! Earned ${formatCurrency(rewardMoney)} + bonus supplies!`,
+          tone: 'success',
+        },
+      };
+    });
+  }, [settings, ensureSignedInAndPersist]);
+
+  const handleSaveFarmPreferences = useCallback(
+    async (farmName: string, soundEnabled: boolean, showTimers: boolean) => {
+      await ensureSignedInAndPersist('save_preferences', (current) => ({
+        nextFarm: {
+          ...current,
+          farmName,
+          preferences: { soundEnabled, showTimers },
+        },
+        toast: { text: 'Farm settings saved!', tone: 'success' },
+      }));
+    },
+    [ensureSignedInAndPersist]
+  );
+
+  const handleResetMyFarm = useCallback(async () => {
+    await ensureSignedInAndPersist('reset_farm', (current) => ({
+      nextFarm: createDefaultFarm(current.ownerId, user?.displayName),
+      toast: { text: 'Your farm has been reset to a fresh 4×4 plot.', tone: 'default' },
+    }));
+  }, [ensureSignedInAndPersist, user?.displayName]);
+
+  const handleSaveGlobalSettings = useCallback(
+    async (next: GlobalGameSettings) => {
+      if (!auth.currentUser || !isAdmin) return;
+      try {
+        debugLog('info', 'firestore', 'Saving global gameSettings', {
+          globalGrowthRate: next.globalGrowthRate,
+          updatedBy: next.updatedBy,
+        });
+        await setDoc(doc(db, 'gameSettings', 'global'), next);
+        pushToast('Global settings updated live for all players!', 'success');
+      } catch (err) {
+        const info = buildFirestoreErrorInfo(err, OperationType.WRITE, 'gameSettings/global');
+        debugLog('error', 'firestore', 'Failed to save global gameSettings', info);
+        setSyncError(`Failed to save global settings (${info.code || info.error}).`);
+        handleFirestoreError(err, OperationType.WRITE, 'gameSettings/global');
+      }
+    },
+    [isAdmin, pushToast]
+  );
+
+  const handleToggleUserAdminRole = useCallback(
+    async (target: UserAccount) => {
+      if (!auth.currentUser || !isAdmin) return;
+      if (target.email === BOOTSTRAP_ADMIN_EMAIL || target.uid === auth.currentUser.uid) {
+        return;
+      }
+      const nextRole = target.role === 'admin' ? 'player' : 'admin';
+      try {
+        await updateDoc(doc(db, 'users', target.uid), {
+          role: nextRole,
+          updatedAt: Date.now(),
+        });
+        pushToast(
+          `${target.displayName || target.email} is now ${
+            nextRole === 'admin' ? 'an Administrator' : 'a Player'
+          }.`,
+          'success'
+        );
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${target.uid}`);
+      }
+    },
+    [isAdmin, pushToast]
+  );
+
+  const handleInstallPwa = useCallback(async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  }, [installPrompt]);
+
+  const createCurrentDebugJson = useCallback(async () => {
+    const cropGrowthPreview = farmRef.current.plantedCrops.map((crop) => ({
+      ...crop,
+      computedGrowth: getCropGrowthState(crop, settings, Date.now()),
+    }));
+
+    return buildDebugReport({
+      appVersion: APP_VERSION,
+      firebaseConfigSummary: getSafeFirebaseConfigSummary(),
+      authState: {
+        authReady,
+        isSignedIn: Boolean(user),
+        uid: user?.uid || null,
+        emailVerified: user?.emailVerified ?? null,
+        isAdmin,
+        userAccountRole: userAccount?.role || null,
+        providerIds: user?.providerData?.map((p) => p.providerId) || [],
+      },
+      syncState: {
+        farmLoaded,
+        inFlightWrites: inFlightWritesRef.current,
+        lastWriteSuccessAt: lastWriteSuccessAt
+          ? new Date(lastWriteSuccessAt).toISOString()
+          : null,
+        lastSyncError: syncError,
+        authBannerMessage: authBanner?.message || null,
+      },
+      uiState: {
+        activeTab,
+        shopSubTab,
+        activeTool,
+        selectedSeedId,
+        selectedChemicalId,
+        rotated,
+      },
+      farmState: {
+        ...farmRef.current,
+        plantedCropsWithGrowth: cropGrowthPreview,
+      },
+      globalSettings: settings,
+    });
+  }, [
+    authReady,
+    user,
+    isAdmin,
+    userAccount?.role,
+    farmLoaded,
+    lastWriteSuccessAt,
+    syncError,
+    authBanner?.message,
+    activeTab,
+    shopSubTab,
+    activeTool,
+    selectedSeedId,
+    selectedChemicalId,
+    rotated,
+    settings,
+  ]);
+
+  const handleDownloadDebugFile = useCallback(async () => {
+    const json = await createCurrentDebugJson();
+    const filename = triggerDebugFileDownload(json);
+    pushToast(`Downloaded debug report: ${filename}`, 'success');
+  }, [createCurrentDebugJson, pushToast]);
+
+  const handleCopyDebugReport = useCallback(async () => {
+    const json = await createCurrentDebugJson();
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(json);
+      pushToast('Copied full debug report to clipboard!', 'success');
+    } else {
+      triggerDebugFileDownload(json);
+      pushToast('Clipboard unavailable — downloaded debug file instead.', 'default');
+    }
+  }, [createCurrentDebugJson, pushToast]);
+
+  const handleClearDebugLogs = useCallback(() => {
+    clearDebugLogs();
+    setSyncError(null);
+    pushToast('Debug logs cleared.', 'default');
+  }, [pushToast]);
+
+  // Compact daily adventure banner metrics
+  const todayKey = getTodayDateKey();
+  const todayAdventure = getDailyAdventureForDate(todayKey);
+  const todayProgress = ensureTodayAdventure(farm.dailyAdventure, todayKey);
+  const activeStepIdx = todayProgress.completedSteps.findIndex((d) => !d);
+  const allStepsDone = activeStepIdx === -1;
+  const adventureReadyToClaim = allStepsDone && !todayProgress.rewardClaimed;
+
+  return (
+    <div className="app-shell">
+      <header className="top-bar">
+        <div className="brand-lockup" onClick={() => setActiveTab('farm')}>
+          <img src="/icon-192.png" alt="Sunmeadow Farm" className="brand-icon" />
+          <div>
+            <span className="brand-name">Sunmeadow Farm</span>
+            {isAdmin && (
+              <span className="brand-role-chip">
+                <Shield size={11} /> Admin
+              </span>
+            )}
+          </div>
+        </div>
+
+        <nav className="desktop-nav" aria-label="Main navigation">
+          <button
+            id="nav-farm"
+            type="button"
+            className={`nav-link ${activeTab === 'farm' ? 'active' : ''}`}
+            onClick={() => setActiveTab('farm')}
+          >
+            <Sprout size={17} /> Farm
+          </button>
+          <button
+            id="nav-shop"
+            type="button"
+            className={`nav-link ${activeTab === 'shop' ? 'active' : ''}`}
+            onClick={() => setActiveTab('shop')}
+          >
+            <ShoppingBag size={17} /> Garden Shop
+          </button>
+          <button
+            id="nav-adventure"
+            type="button"
+            className={`nav-link ${activeTab === 'adventure' ? 'active' : ''}`}
+            onClick={() => setActiveTab('adventure')}
+          >
+            <Compass size={17} /> Daily Adventure
+            {adventureReadyToClaim && <span className="nav-dot" aria-label="Reward ready" />}
+          </button>
+          <button
+            id="nav-settings"
+            type="button"
+            className={`nav-link ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+          >
+            <SettingsIcon size={17} /> Settings
+          </button>
+        </nav>
+
+        <div className="top-bar-right">
+          <div className="coin-pill" title="Available coins">
+            <span className="coin-glyph" aria-hidden="true">
+              $
+            </span>
+            <span className="coin-amount">{Math.round(farm.money).toLocaleString('en-US')}</span>
+          </div>
+
+          {installPrompt && !isInstalledPwa && (
+            <button
+              type="button"
+              className="btn btn-soft btn-sm hide-mobile"
+              onClick={handleInstallPwa}
+              title="Install Sunmeadow Farm App"
+            >
+              <Download size={15} /> Install
+            </button>
+          )}
+
+          {authReady &&
+            (user ? (
+              <button
+                type="button"
+                className="account-chip"
+                onClick={() => setActiveTab('settings')}
+                title={user.email || 'Account'}
+              >
+                <span className="avatar-mini">
+                  {(user.displayName || user.email || 'F').charAt(0).toUpperCase()}
+                </span>
+                <span className="hide-mobile">
+                  {(user.displayName || 'Farmer').split(' ')[0]}
+                </span>
+              </button>
+            ) : (
+              <button
+                id="btn-header-sign-in"
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleSignIn}
+              >
+                <LogIn size={15} /> Sign in
+              </button>
+            ))}
+        </div>
+      </header>
+
+      {authBanner && (
+        <div className="auth-alert-banner" role="alert">
+          <span>{authBanner.message}</span>
+          {authBanner.showExternalLink && (
+            <a
+              href={getStandaloneBrowserUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary btn-sm"
+            >
+              Open in Browser to Sign In <ExternalLink size={14} />
+            </a>
+          )}
+        </div>
+      )}
+
+      {syncError && (
+        <div className="sync-alert-banner" role="alert">
+          <span className="sync-alert-text">
+            <AlertTriangle size={16} /> {syncError}
+          </span>
+          <div className="sync-alert-actions">
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={handleDownloadDebugFile}
+            >
+              <Download size={14} /> Download Debug File
+            </button>
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={() => setSyncError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!user && authReady && (
+        <div className="preview-sign-in-strip">
+          <span>
+            Explore your starter plot freely — sign in with Google whenever you’re ready to
+            save your own personal farm.
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleSignIn}
+          >
+            Sign in with Google
+          </button>
+        </div>
+      )}
+
+      <main className="main-content">
+        {/* Compact Daily Adventure Tracker Banner on Farm Tab */}
+        {activeTab === 'farm' && (
+          <div
+            className={`daily-ribbon ${adventureReadyToClaim ? 'is-ready' : ''}`}
+            onClick={() => setActiveTab('adventure')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('adventure')}
+          >
+            <div className="daily-ribbon-left">
+              <span className="daily-ribbon-badge">
+                <Compass size={14} /> Today’s Adventure
+              </span>
+              <strong>{todayAdventure.title}</strong>
+              <span className="daily-ribbon-step">
+                {todayProgress.rewardClaimed
+                  ? 'Completed & reward claimed today!'
+                  : adventureReadyToClaim
+                  ? 'All steps checked off — tap to claim your daily reward!'
+                  : `Step ${activeStepIdx + 1}/${todayAdventure.steps.length}: ${
+                      todayAdventure.steps[activeStepIdx].instruction
+                    } (${todayProgress.stepCounts[activeStepIdx]}/${
+                      todayAdventure.steps[activeStepIdx].target
+                    })`}
+              </span>
+            </div>
+            <span className="daily-ribbon-cta">
+              {adventureReadyToClaim ? (
+                <>
+                  <Sparkles size={15} /> Claim Reward
+                </>
+              ) : (
+                `${todayProgress.completedSteps.filter(Boolean).length}/${
+                  todayAdventure.steps.length
+                } Done →`
+              )}
+            </span>
+          </div>
+        )}
+
+        {activeTab === 'farm' && (
+          <FarmGrid
+            farm={farm}
+            settings={settings}
+            now={now}
+            activeTool={activeTool}
+            onSelectTool={setActiveTool}
+            selectedSeedId={selectedSeedId}
+            onSelectSeedId={(id) => {
+              setSelectedSeedId(id);
+              setActiveTool('plant');
+            }}
+            selectedChemicalId={selectedChemicalId}
+            onSelectChemicalId={(id) => {
+              setSelectedChemicalId(id);
+              setActiveTool('chemical');
+            }}
+            rotated={rotated}
+            onToggleRotate={() => setRotated((r) => !r)}
+            onPlant={handlePlant}
+            onHarvest={handleHarvest}
+            onHarvestAll={handleHarvestAll}
+            onUproot={handleUproot}
+            onApplyChemical={handleApplyChemical}
+            onOpenShop={(sub) => {
+              if (sub) setShopSubTab(sub);
+              setActiveTab('shop');
+            }}
+            floatingCoins={floatingCoins}
+          />
+        )}
+
+        {activeTab === 'shop' && (
+          <GardenShop
+            farm={farm}
+            settings={settings}
+            initialSubTab={shopSubTab}
+            onBuySeed={handleBuySeed}
+            onUnlockSeed={handleUnlockSeed}
+            onBuyChemical={handleBuyChemical}
+            onUnlockChemical={handleUnlockChemical}
+            onExpandLand={handleExpandLand}
+            onJumpToPlant={(seedId) => {
+              setSelectedSeedId(seedId);
+              setActiveTool('plant');
+              setActiveTab('farm');
+            }}
+            onJumpToChemical={(chemId) => {
+              setSelectedChemicalId(chemId);
+              setActiveTool('chemical');
+              setActiveTab('farm');
+            }}
+          />
+        )}
+
+        {activeTab === 'adventure' && (
+          <DailyAdventurePanel
+            farm={farm}
+            settings={settings}
+            onClaimReward={handleClaimDailyReward}
+            onNavigateForStep={(actionType) => {
+              if (actionType === 'buy_seed' || actionType === 'buy_seed_size') {
+                setShopSubTab('seeds');
+                setActiveTab('shop');
+              } else if (actionType === 'buy_chemical') {
+                setShopSubTab('chemicals');
+                setActiveTab('shop');
+              } else if (actionType === 'apply_chemical') {
+                setActiveTool('chemical');
+                setActiveTab('farm');
+              } else {
+                setActiveTool('plant');
+                setActiveTab('farm');
+              }
+            }}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsPage
+            user={user}
+            userAccount={userAccount}
+            isAdmin={isAdmin}
+            farm={farm}
+            settings={settings}
+            allUsers={allUsers}
+            canInstallPwa={Boolean(installPrompt)}
+            isInstalledPwa={isInstalledPwa}
+            onInstallPwa={handleInstallPwa}
+            onSignIn={handleSignIn}
+            onSignOut={async () => {
+              await signOutAccount();
+              pushToast('Signed out.', 'default');
+            }}
+            onSaveFarmPreferences={handleSaveFarmPreferences}
+            onResetMyFarm={handleResetMyFarm}
+            onSaveGlobalSettings={handleSaveGlobalSettings}
+            onToggleUserAdminRole={handleToggleUserAdminRole}
+            onDownloadDebugFile={handleDownloadDebugFile}
+            onCopyDebugReport={handleCopyDebugReport}
+            onClearDebugLogs={handleClearDebugLogs}
+            lastSyncError={syncError}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'farm' ? 'active' : ''}`}
+          onClick={() => setActiveTab('farm')}
+        >
+          <Sprout size={20} />
+          <span>Farm</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'shop' ? 'active' : ''}`}
+          onClick={() => setActiveTab('shop')}
+        >
+          <ShoppingBag size={20} />
+          <span>Shop</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'adventure' ? 'active' : ''}`}
+          onClick={() => setActiveTab('adventure')}
+        >
+          <Compass size={20} />
+          <span>Daily</span>
+          {adventureReadyToClaim && <span className="nav-dot" />}
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('settings')}
+        >
+          <SettingsIcon size={20} />
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      {/* Toasts */}
+      <div className="toast-stack" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast toast-${t.tone || 'default'}`}>
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default App;

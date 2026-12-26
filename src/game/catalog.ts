@@ -1,0 +1,1563 @@
+import {
+  ChemicalDefinition,
+  DailyAdventureDefinition,
+  DailyAdventureProgress,
+  EffectiveChemical,
+  EffectiveSeed,
+  ExpansionTier,
+  GameActionEvent,
+  GlobalGameSettings,
+  PlantedCrop,
+  PlayerFarm,
+  SeedDefinition,
+} from './types';
+
+export const SEED_CATALOG: SeedDefinition[] = [
+  // 1x1 Seeds
+  {
+    id: 'radish',
+    name: 'Radish',
+    tagline: 'Crisp red roots ready in a flash.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 10,
+    harvestValue: 24,
+    growSeconds: 20,
+    accentColor: '#C84B52',
+    category: 'root',
+  },
+  {
+    id: 'carrot',
+    name: 'Carrot',
+    tagline: 'Sweet crunchy roots that thrive in neat beds.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 25,
+    harvestValue: 64,
+    growSeconds: 45,
+    accentColor: '#D97228',
+    category: 'root',
+  },
+  {
+    id: 'strawberry',
+    name: 'Strawberry',
+    tagline: 'Juicy red berries prized at morning markets.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 60,
+    harvestValue: 160,
+    growSeconds: 90,
+    accentColor: '#D13B4F',
+    category: 'berry',
+  },
+  {
+    id: 'tomato',
+    name: 'Tomato',
+    tagline: 'Plump vine-ripened red tomatoes bursting with flavor.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 95,
+    harvestValue: 265,
+    growSeconds: 110,
+    unlockCost: 250,
+    accentColor: '#D63830',
+    category: 'berry',
+  },
+  {
+    id: 'lavender',
+    name: 'Lavender',
+    tagline: 'Fragrant purple blooms fetching great coin.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 140,
+    harvestValue: 375,
+    growSeconds: 180,
+    accentColor: '#6D68A8',
+    category: 'berry',
+  },
+  {
+    id: 'saffron',
+    name: 'Saffron',
+    tagline: 'Rare spice flower with extraordinary single-tile yield.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 350,
+    harvestValue: 960,
+    growSeconds: 300,
+    accentColor: '#D69422',
+    category: 'root',
+  },
+  {
+    id: 'blueberry',
+    name: 'Blueberry',
+    tagline: 'Sweet indigo berry bushes prized by town bakers.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 580,
+    harvestValue: 1680,
+    growSeconds: 340,
+    unlockCost: 1200,
+    accentColor: '#3B5BB8',
+    category: 'berry',
+  },
+  {
+    id: 'potato',
+    name: 'Potato',
+    tagline: 'Hearty golden tubers grown across a relaxed 15-minute harvest.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 720,
+    harvestValue: 2250,
+    growSeconds: 900,
+    unlockCost: 1800,
+    accentColor: '#C49A5E',
+    category: 'root',
+  },
+  {
+    id: 'onion',
+    name: 'Onion',
+    tagline: 'Crisp layered bulbs prized by village soup kitchens.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 980,
+    harvestValue: 3100,
+    growSeconds: 1200,
+    unlockCost: 2600,
+    accentColor: '#C98E4B',
+    category: 'root',
+  },
+  {
+    id: 'garlic',
+    name: 'Garlic',
+    tagline: 'Aromatic white cloves that reward half-hour patience.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 1500,
+    harvestValue: 4900,
+    growSeconds: 1800,
+    unlockCost: 4200,
+    accentColor: '#D6CEBE',
+    category: 'root',
+  },
+  {
+    id: 'chili',
+    name: 'Chili Pepper',
+    tagline: 'Fiery red peppers fetching spicy prices at market.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 2400,
+    harvestValue: 7900,
+    growSeconds: 2700,
+    unlockCost: 6800,
+    accentColor: '#D63024',
+    category: 'berry',
+  },
+  {
+    id: 'broccoli',
+    name: 'Broccoli',
+    tagline: 'Dense emerald florets flourishing over a full hour.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 3600,
+    harvestValue: 12200,
+    growSeconds: 3600,
+    unlockCost: 10500,
+    accentColor: '#2F8740',
+    category: 'root',
+  },
+  {
+    id: 'eggplant',
+    name: 'Eggplant',
+    tagline: 'Glossy violet fruit thriving in warm two-hour beds.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 6200,
+    harvestValue: 21800,
+    growSeconds: 7200,
+    unlockCost: 18000,
+    accentColor: '#663487',
+    category: 'berry',
+  },
+  {
+    id: 'ginger',
+    name: 'Ginger',
+    tagline: 'Fragrant golden roots steeped for four rich hours.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 11500,
+    harvestValue: 42000,
+    growSeconds: 14400,
+    unlockCost: 34000,
+    accentColor: '#C99B4E',
+    category: 'root',
+  },
+  {
+    id: 'mint',
+    name: 'Mint',
+    tagline: 'Cool aromatic sprigs coveted by herbalists.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 18000,
+    harvestValue: 68000,
+    growSeconds: 21600,
+    unlockCost: 55000,
+    accentColor: '#3EB87B',
+    category: 'berry',
+  },
+  {
+    id: 'tulip',
+    name: 'Tulip',
+    tagline: 'Prize festival blooms worth a fortune every half day.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 36000,
+    harvestValue: 142000,
+    growSeconds: 43200,
+    unlockCost: 110000,
+    accentColor: '#E34E82',
+    category: 'berry',
+  },
+  {
+    id: 'rose',
+    name: 'Rose',
+    tagline: 'Velvet royal roses commanding prestige overnight payouts.',
+    width: 1,
+    height: 1,
+    footprint: '1x1',
+    seedCost: 60000,
+    harvestValue: 245000,
+    growSeconds: 64800,
+    unlockCost: 185000,
+    accentColor: '#C41E3A',
+    category: 'berry',
+  },
+
+  // 1x2 Seeds (rotatable to 2x1)
+  {
+    id: 'greenbean',
+    name: 'Green Beans',
+    tagline: 'Climbing twin-bed vines with dependable returns.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 75,
+    harvestValue: 215,
+    growSeconds: 75,
+    accentColor: '#3E8A47',
+    category: 'vine',
+  },
+  {
+    id: 'corn',
+    name: 'Corn',
+    tagline: 'Tall golden stalks stretching across a twin row.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 180,
+    harvestValue: 510,
+    growSeconds: 150,
+    accentColor: '#DFA025',
+    category: 'vine',
+  },
+  {
+    id: 'sunflower',
+    name: 'Sunflower',
+    tagline: 'Towering twin-bed sunflowers turning toward the sun.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 310,
+    harvestValue: 920,
+    growSeconds: 200,
+    unlockCost: 650,
+    accentColor: '#E5A81A',
+    category: 'vine',
+  },
+  {
+    id: 'grapevine',
+    name: 'Grapes',
+    tagline: 'Sun-warmed vineyard arbor for patient growers.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 450,
+    harvestValue: 1320,
+    growSeconds: 320,
+    accentColor: '#6E4C85',
+    category: 'vine',
+  },
+  {
+    id: 'vanilla',
+    name: 'Vanilla',
+    tagline: 'Prized climbing pods worth a small fortune at maturity.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 950,
+    harvestValue: 2880,
+    growSeconds: 480,
+    accentColor: '#7C5A3C',
+    category: 'vine',
+  },
+  {
+    id: 'pineapple',
+    name: 'Pineapple',
+    tagline: 'Spiky golden tropical fruit that sells for top coin.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 1650,
+    harvestValue: 5200,
+    growSeconds: 540,
+    unlockCost: 3500,
+    accentColor: '#D9961A',
+    category: 'vine',
+  },
+  {
+    id: 'cucumber',
+    name: 'Cucumber',
+    tagline: 'Cool crisp twin-row vines ripening in twenty minutes.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 1250,
+    harvestValue: 4000,
+    growSeconds: 1200,
+    unlockCost: 3200,
+    accentColor: '#3A9448',
+    category: 'vine',
+  },
+  {
+    id: 'zucchini',
+    name: 'Zucchini',
+    tagline: 'Plump dark-green summer squash spanning two beds.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 1900,
+    harvestValue: 6200,
+    growSeconds: 1800,
+    unlockCost: 5000,
+    accentColor: '#296E3B',
+    category: 'vine',
+  },
+  {
+    id: 'peas',
+    name: 'Sweet Peas',
+    tagline: 'Trellised emerald pods bursting with sweet garden peas.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 3000,
+    harvestValue: 10000,
+    growSeconds: 2700,
+    unlockCost: 8200,
+    accentColor: '#56B54C',
+    category: 'vine',
+  },
+  {
+    id: 'asparagus',
+    name: 'Asparagus',
+    tagline: 'Tender spring spears rewarded after an hour and a half.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 5800,
+    harvestValue: 20000,
+    growSeconds: 5400,
+    unlockCost: 16000,
+    accentColor: '#4E8F43',
+    category: 'vine',
+  },
+  {
+    id: 'celery',
+    name: 'Celery',
+    tagline: 'Crisp leafy stalks stacked across fertile twin rows.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 9200,
+    harvestValue: 32500,
+    growSeconds: 9000,
+    unlockCost: 26000,
+    accentColor: '#72B84A',
+    category: 'vine',
+  },
+  {
+    id: 'rhubarb',
+    name: 'Rhubarb',
+    tagline: 'Tart ruby stalks coveted for grand country pies.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 15500,
+    harvestValue: 56000,
+    growSeconds: 14400,
+    unlockCost: 44000,
+    accentColor: '#B8334E',
+    category: 'vine',
+  },
+  {
+    id: 'blackberry',
+    name: 'Blackberry',
+    tagline: 'Thorny bramble trellises loaded with dark glossy berries.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 25000,
+    harvestValue: 94000,
+    growSeconds: 21600,
+    unlockCost: 72000,
+    accentColor: '#3A2A5E',
+    category: 'vine',
+  },
+  {
+    id: 'raspberry',
+    name: 'Raspberry',
+    tagline: 'Sunlit crimson canes maturing across an eight-hour shift.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 35000,
+    harvestValue: 135000,
+    growSeconds: 28800,
+    unlockCost: 105000,
+    accentColor: '#D62D60',
+    category: 'vine',
+  },
+  {
+    id: 'kiwi',
+    name: 'Kiwi',
+    tagline: 'Exotic fuzzy emerald vine fruit yielding hefty overnight coin.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 65000,
+    harvestValue: 260000,
+    growSeconds: 50400,
+    unlockCost: 195000,
+    accentColor: '#7A9E34',
+    category: 'vine',
+  },
+  {
+    id: 'dragonfruit',
+    name: 'Dragon Fruit',
+    tagline: 'Radiant magenta cactus vines producing legendary tropical fruit.',
+    width: 2,
+    height: 1,
+    footprint: '1x2',
+    seedCost: 105000,
+    harvestValue: 435000,
+    growSeconds: 72000,
+    unlockCost: 320000,
+    accentColor: '#E02878',
+    category: 'vine',
+  },
+
+  // 2x2 Seeds
+  {
+    id: 'pumpkin',
+    name: 'Pumpkin',
+    tagline: 'Sprawling 2×2 patch of prize autumn pumpkins.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 300,
+    harvestValue: 890,
+    growSeconds: 210,
+    accentColor: '#DE6E26',
+    category: 'orchard',
+  },
+  {
+    id: 'watermelon',
+    name: 'Watermelon',
+    tagline: 'Lush 2×2 melon patch bursting with summer profit.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 750,
+    harvestValue: 2300,
+    growSeconds: 360,
+    accentColor: '#2E8555',
+    category: 'orchard',
+  },
+  {
+    id: 'appletree',
+    name: 'Apple Tree',
+    tagline: 'Crisp crimson orchard tree heavy with autumn apples.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 1250,
+    harvestValue: 3900,
+    growSeconds: 450,
+    unlockCost: 2200,
+    accentColor: '#C93632',
+    category: 'orchard',
+  },
+  {
+    id: 'citrustree',
+    name: 'Orange Tree',
+    tagline: 'Compact orchard tree heavy with sweet golden oranges.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 1800,
+    harvestValue: 5600,
+    growSeconds: 600,
+    accentColor: '#E8951E',
+    category: 'orchard',
+  },
+  {
+    id: 'cherrytree',
+    name: 'Cherry Tree',
+    tagline: 'Blossoming estate tree yielding rare ruby cherries.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 3600,
+    harvestValue: 12000,
+    growSeconds: 720,
+    unlockCost: 8500,
+    accentColor: '#C42B5A',
+    category: 'orchard',
+  },
+  {
+    id: 'cantaloupe',
+    name: 'Cantaloupe',
+    tagline: 'Sweet netted summer melons sprawling over a 2×2 patch.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 2200,
+    harvestValue: 7400,
+    growSeconds: 1500,
+    unlockCost: 5500,
+    accentColor: '#D99B4E',
+    category: 'orchard',
+  },
+  {
+    id: 'honeydew',
+    name: 'Honeydew',
+    tagline: 'Cool pale-jade melons maturing in forty calm minutes.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 3800,
+    harvestValue: 13000,
+    growSeconds: 2400,
+    unlockCost: 9500,
+    accentColor: '#8ED16B',
+    category: 'orchard',
+  },
+  {
+    id: 'peachtree',
+    name: 'Peach Tree',
+    tagline: 'Blush-gold orchard canopy ripening every hour.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 5800,
+    harvestValue: 20500,
+    growSeconds: 3600,
+    unlockCost: 15000,
+    accentColor: '#F08C5E',
+    category: 'orchard',
+  },
+  {
+    id: 'peartree',
+    name: 'Pear Tree',
+    tagline: 'Graceful orchard tree heavy with sweet golden pears.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 10500,
+    harvestValue: 38000,
+    growSeconds: 7200,
+    unlockCost: 28000,
+    accentColor: '#A8BD3C',
+    category: 'orchard',
+  },
+  {
+    id: 'lemontree',
+    name: 'Lemon Tree',
+    tagline: 'Zesty bright-yellow grove rewarding three-hour care.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 16500,
+    harvestValue: 62000,
+    growSeconds: 10800,
+    unlockCost: 45000,
+    accentColor: '#E8C920',
+    category: 'orchard',
+  },
+  {
+    id: 'avocadotree',
+    name: 'Avocado Tree',
+    tagline: 'Lush dark-green estate tree bearing creamy prized fruit.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 30000,
+    harvestValue: 115000,
+    growSeconds: 18000,
+    unlockCost: 82000,
+    accentColor: '#487A35',
+    category: 'orchard',
+  },
+  {
+    id: 'mangotree',
+    name: 'Mango Tree',
+    tagline: 'Sun-drenched tropical tree bursting with sunset mangoes.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 50000,
+    harvestValue: 198000,
+    growSeconds: 28800,
+    unlockCost: 140000,
+    accentColor: '#ED8924',
+    category: 'orchard',
+  },
+  {
+    id: 'coconuttree',
+    name: 'Coconut Palm',
+    tagline: 'Swaying coastal palm delivering rich twelve-hour harvests.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 82000,
+    harvestValue: 335000,
+    growSeconds: 43200,
+    unlockCost: 230000,
+    accentColor: '#875C34',
+    category: 'orchard',
+  },
+  {
+    id: 'coffeetree',
+    name: 'Coffee Tree',
+    tagline: 'Highland estate shrub producing prized roasted beans.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 135000,
+    harvestValue: 565000,
+    growSeconds: 64800,
+    unlockCost: 380000,
+    accentColor: '#7D3A24',
+    category: 'orchard',
+  },
+  {
+    id: 'cacaotree',
+    name: 'Cacao Tree',
+    tagline: 'Legendary 24-hour orchard centerpiece dripping with golden cacao pods.',
+    width: 2,
+    height: 2,
+    footprint: '2x2',
+    seedCost: 210000,
+    harvestValue: 920000,
+    growSeconds: 86400,
+    unlockCost: 600000,
+    accentColor: '#9C541E',
+    category: 'orchard',
+  },
+];
+
+export const CHEMICAL_CATALOG: ChemicalDefinition[] = [
+  {
+    id: 'rootboost',
+    name: 'RootBoost Tonic',
+    description: 'Boosts one planted crop to 1.6× growth speed until maturity.',
+    price: 35,
+    speedMultiplier: 1.6,
+    instantBoostPct: 0,
+    appliesToAll: false,
+    accentColor: '#3A8E62',
+  },
+  {
+    id: 'heliogrow',
+    name: 'Helio-Grow Serum',
+    description: 'Concentrated sun-nutrient formula accelerating one crop to 2.5× speed.',
+    price: 120,
+    speedMultiplier: 2.5,
+    instantBoostPct: 10,
+    appliesToAll: false,
+    accentColor: '#D68923',
+  },
+  {
+    id: 'chronobloom',
+    name: 'Chrono-Bloom Catalyst',
+    description: 'Accelerates one crop to 4.0× speed and leaps maturity forward by +35%.',
+    price: 320,
+    speedMultiplier: 4.0,
+    instantBoostPct: 35,
+    appliesToAll: false,
+    accentColor: '#2E7D8B',
+  },
+  {
+    id: 'cloudmist',
+    name: 'Meadow Cloud Mist',
+    description: 'Envelops your entire farm, boosting ALL growing crops by 2.0× speed.',
+    price: 420,
+    speedMultiplier: 2.0,
+    instantBoostPct: 12,
+    appliesToAll: true,
+    accentColor: '#4876A8',
+  },
+  {
+    id: 'sunburst',
+    name: 'Sunburst Elixir',
+    description: 'Bathes the entire farm in golden light: 3.2× speed and +22% instant growth for ALL crops.',
+    price: 680,
+    speedMultiplier: 3.2,
+    instantBoostPct: 22,
+    appliesToAll: true,
+    unlockCost: 900,
+    accentColor: '#E59B1A',
+  },
+  {
+    id: 'starlight',
+    name: 'Starlight Dew',
+    description: 'Concentrated nocturnal elixir surging one crop to 6.0× speed and +60% instant maturity.',
+    price: 780,
+    speedMultiplier: 6.0,
+    instantBoostPct: 60,
+    appliesToAll: false,
+    unlockCost: 2800,
+    accentColor: '#7B52CC',
+  },
+  {
+    id: 'harvestrain',
+    name: 'Golden Harvest Rain',
+    description: 'Summons a shimmering cloudburst over every bed: 5.0× speed and +45% instant growth for ALL crops.',
+    price: 1600,
+    speedMultiplier: 5.0,
+    instantBoostPct: 45,
+    appliesToAll: true,
+    unlockCost: 6500,
+    accentColor: '#D47B19',
+  },
+];
+
+export const EXPANSION_TIERS: ExpansionTier[] = [
+  {
+    level: 0,
+    label: 'Starter Plot',
+    width: 4,
+    height: 4,
+    baseCost: 0,
+    description: '16 fertile soil squares — room for your first beds and a 2×2 patch.',
+  },
+  {
+    level: 1,
+    label: 'East Hedgerow',
+    width: 5,
+    height: 4,
+    baseCost: 500,
+    description: 'Clears the east brambles to unlock 20 farm squares.',
+  },
+  {
+    level: 2,
+    label: 'South Meadow',
+    width: 5,
+    height: 5,
+    baseCost: 1400,
+    description: 'Expands into a balanced 5×5 homestead (25 squares).',
+  },
+  {
+    level: 3,
+    label: 'Sunlit Terrace',
+    width: 6,
+    height: 5,
+    baseCost: 3200,
+    description: 'Opens an extra column for sprawling 1×2 trellises (30 squares).',
+  },
+  {
+    level: 4,
+    label: 'Orchard Square',
+    width: 6,
+    height: 6,
+    baseCost: 6800,
+    description: 'A generous 6×6 estate with room for nine 2×2 groves (36 squares).',
+  },
+  {
+    level: 5,
+    label: 'Riverbend Strip',
+    width: 7,
+    height: 6,
+    baseCost: 13500,
+    description: 'Rich alluvial soil stretching across 42 squares.',
+  },
+  {
+    level: 6,
+    label: 'Golden Acre',
+    width: 7,
+    height: 7,
+    baseCost: 26000,
+    description: '49 fertile plots fit for a master cultivator.',
+  },
+  {
+    level: 7,
+    label: 'Grand Sunmeadow Estate',
+    width: 8,
+    height: 8,
+    baseCost: 50000,
+    description: 'The full 8×8 sanctuary — 64 sunlit plots of botanical abundance.',
+  },
+];
+
+export const DAILY_ADVENTURES: DailyAdventureDefinition[] = [
+  {
+    id: 'morning-market-rush',
+    title: 'Morning Market Rush',
+    subtitle: 'Follow the grower’s dawn ritual in exact order to fill the village baskets.',
+    rewardMoney: 420,
+    rewardSeeds: { strawberry: 2, greenbean: 1 },
+    rewardChemicals: { heliogrow: 1 },
+    steps: [
+      {
+        id: 'step-1',
+        title: 'Stock the Satchel',
+        instruction: 'Buy any seed from the Garden Shop.',
+        actionType: 'buy_seed',
+        target: 1,
+      },
+      {
+        id: 'step-2',
+        title: 'Sow Fresh Furrows',
+        instruction: 'Plant 2 crops on your farm grid.',
+        actionType: 'plant_any',
+        target: 2,
+      },
+      {
+        id: 'step-3',
+        title: 'Feed the Roots',
+        instruction: 'Apply any growth chemical to a planted crop.',
+        actionType: 'apply_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-4',
+        title: 'Bring In the Harvest',
+        instruction: 'Harvest 1 fully mature crop.',
+        actionType: 'harvest_mature',
+        target: 1,
+      },
+    ],
+  },
+  {
+    id: 'trellis-and-vine',
+    title: 'Trellis & Vine Craft',
+    subtitle: 'Master twin-square crops in sequence to win the Guild Arborist prize.',
+    rewardMoney: 550,
+    rewardSeeds: { corn: 2, radish: 3 },
+    rewardChemicals: { rootboost: 2 },
+    steps: [
+      {
+        id: 'step-1',
+        title: 'Acquire a Twin-Row Seed',
+        instruction: 'Buy a 1×2 seed (such as Green Beans or Corn) in the Shop.',
+        actionType: 'buy_seed_size',
+        requiredFootprint: '1x2',
+        target: 1,
+      },
+      {
+        id: 'step-2',
+        title: 'Raise the Trellis',
+        instruction: 'Plant a 1×2 crop on your farm grid.',
+        actionType: 'plant_size',
+        requiredFootprint: '1x2',
+        target: 1,
+      },
+      {
+        id: 'step-3',
+        title: 'Brew & Boost',
+        instruction: 'Buy any growth chemical from the Garden Shop.',
+        actionType: 'buy_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-4',
+        title: 'Reap the Bounty',
+        instruction: 'Harvest 2 mature crops from your farm.',
+        actionType: 'harvest_mature',
+        target: 2,
+      },
+    ],
+  },
+  {
+    id: 'botanical-alchemist',
+    title: 'Botanical Alchemist',
+    subtitle: 'Experiment with soil tonics in strict sequence to accelerate today’s bloom.',
+    rewardMoney: 480,
+    rewardSeeds: { carrot: 3, lavender: 1 },
+    rewardChemicals: { chronobloom: 1 },
+    steps: [
+      {
+        id: 'step-1',
+        title: 'Plant a Compact Bed',
+        instruction: 'Plant a 1×1 seed on your farm grid.',
+        actionType: 'plant_size',
+        requiredFootprint: '1x1',
+        target: 1,
+      },
+      {
+        id: 'step-2',
+        title: 'Visit the Apothecary Shelf',
+        instruction: 'Buy any growth chemical from the Garden Shop.',
+        actionType: 'buy_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-3',
+        title: 'Apply the Formula',
+        instruction: 'Apply a growth chemical to a growing plant.',
+        actionType: 'apply_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-4',
+        title: 'Collect Market Coin',
+        instruction: 'Earn at least $40 from harvesting mature plants.',
+        actionType: 'earn_coins',
+        target: 40,
+      },
+    ],
+  },
+  {
+    id: 'sunlit-patch-festival',
+    title: 'Sunlit Patch Festival',
+    subtitle: 'Prepare the meadow step-by-step for tonight’s lantern market.',
+    rewardMoney: 620,
+    rewardSeeds: { pumpkin: 1, radish: 3 },
+    rewardChemicals: { heliogrow: 2 },
+    steps: [
+      {
+        id: 'step-1',
+        title: 'Gather Quick Seeds',
+        instruction: 'Buy 2 seeds from the Garden Shop.',
+        actionType: 'buy_seed',
+        target: 2,
+      },
+      {
+        id: 'step-2',
+        title: 'Fill the Furrows',
+        instruction: 'Plant 2 crops on your grid.',
+        actionType: 'plant_any',
+        target: 2,
+      },
+      {
+        id: 'step-3',
+        title: 'First Mature Picking',
+        instruction: 'Harvest 1 mature crop.',
+        actionType: 'harvest_mature',
+        target: 1,
+      },
+      {
+        id: 'step-4',
+        title: 'Nourish the Next Wave',
+        instruction: 'Apply a growth chemical to any growing plant.',
+        actionType: 'apply_chemical',
+        target: 1,
+      },
+    ],
+  },
+  {
+    id: 'golden-soil-challenge',
+    title: 'Golden Soil Challenge',
+    subtitle: 'Cultivate, accelerate, and harvest in disciplined order for extra coins.',
+    rewardMoney: 520,
+    rewardSeeds: { strawberry: 2, carrot: 2 },
+    rewardChemicals: { rootboost: 2 },
+    steps: [
+      {
+        id: 'step-1',
+        title: 'Prepare a Tonic',
+        instruction: 'Buy 1 growth chemical from the Shop.',
+        actionType: 'buy_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-2',
+        title: 'Sow New Roots',
+        instruction: 'Plant a 1×1 seed on your farm.',
+        actionType: 'plant_size',
+        requiredFootprint: '1x1',
+        target: 1,
+      },
+      {
+        id: 'step-3',
+        title: 'Accelerate Maturity',
+        instruction: 'Apply a growth chemical to a planted crop.',
+        actionType: 'apply_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-4',
+        title: 'Sell Mature Produce',
+        instruction: 'Harvest 2 mature crops.',
+        actionType: 'harvest_mature',
+        target: 2,
+      },
+    ],
+  },
+  {
+    id: 'pollinators-dawn',
+    title: 'Pollinator’s Dawn',
+    subtitle: 'Plant blossoms and bring in fresh produce in order to attract meadow bees.',
+    rewardMoney: 580,
+    rewardSeeds: { lavender: 2, greenbean: 2 },
+    rewardChemicals: { cloudmist: 1 },
+    steps: [
+      {
+        id: 'step-1',
+        title: 'Seed Selection',
+        instruction: 'Buy a 1×1 seed in the Garden Shop.',
+        actionType: 'buy_seed_size',
+        requiredFootprint: '1x1',
+        target: 1,
+      },
+      {
+        id: 'step-2',
+        title: 'Plant the Meadow',
+        instruction: 'Plant 2 crops on your farm grid.',
+        actionType: 'plant_any',
+        target: 2,
+      },
+      {
+        id: 'step-3',
+        title: 'Sweeten the Harvest',
+        instruction: 'Harvest 1 mature crop.',
+        actionType: 'harvest_mature',
+        target: 1,
+      },
+      {
+        id: 'step-4',
+        title: 'Restock & Earn',
+        instruction: 'Earn $50 from harvesting mature crops.',
+        actionType: 'earn_coins',
+        target: 50,
+      },
+    ],
+  },
+  {
+    id: 'grand-harvest-parade',
+    title: 'Grand Harvest Parade',
+    subtitle: 'Complete the four-part growers’ sequence to earn the festival purse.',
+    rewardMoney: 680,
+    rewardSeeds: { pumpkin: 1, corn: 1, radish: 2 },
+    rewardChemicals: { chronobloom: 1 },
+    steps: [
+      {
+        id: 'step-1',
+        title: 'Shop for Seeds',
+        instruction: 'Buy any seed from the Garden Shop.',
+        actionType: 'buy_seed',
+        target: 1,
+      },
+      {
+        id: 'step-2',
+        title: 'Shop for Tonics',
+        instruction: 'Buy any growth chemical from the Garden Shop.',
+        actionType: 'buy_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-3',
+        title: 'Plant & Boost',
+        instruction: 'Apply a growth chemical to a planted crop.',
+        actionType: 'apply_chemical',
+        target: 1,
+      },
+      {
+        id: 'step-4',
+        title: 'Celebrate Maturity',
+        instruction: 'Harvest 2 mature crops.',
+        actionType: 'harvest_mature',
+        target: 2,
+      },
+    ],
+  },
+];
+
+export function getTodayDateKey(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getDailyAdventureForDate(dateKey: string): DailyAdventureDefinition {
+  // Deterministic hash from YYYY-MM-DD so every day has a distinct event
+  let hash = 0;
+  for (let i = 0; i < dateKey.length; i++) {
+    hash = (hash * 31 + dateKey.charCodeAt(i)) % 1000003;
+  }
+  return DAILY_ADVENTURES[Math.abs(hash) % DAILY_ADVENTURES.length];
+}
+
+export function createFreshAdventureProgress(dateKey: string): DailyAdventureProgress {
+  const adventure = getDailyAdventureForDate(dateKey);
+  return {
+    dateKey,
+    adventureId: adventure.id,
+    stepCounts: adventure.steps.map(() => 0),
+    completedSteps: adventure.steps.map(() => false),
+    rewardClaimed: false,
+  };
+}
+
+export function ensureTodayAdventure(
+  progress: DailyAdventureProgress | undefined,
+  dateKey = getTodayDateKey()
+): DailyAdventureProgress {
+  const todayDef = getDailyAdventureForDate(dateKey);
+  if (
+    progress &&
+    progress.dateKey === dateKey &&
+    progress.adventureId === todayDef.id &&
+    Array.isArray(progress.stepCounts) &&
+    Array.isArray(progress.completedSteps) &&
+    progress.stepCounts.length === todayDef.steps.length
+  ) {
+    return progress;
+  }
+  return createFreshAdventureProgress(dateKey);
+}
+
+export function createDefaultGlobalSettings(): GlobalGameSettings {
+  return {
+    globalGrowthRate: 1,
+    globalSeedPriceMultiplier: 1,
+    globalHarvestPayoutMultiplier: 1,
+    landCostMultiplier: 1,
+    dailyRewardMultiplier: 1,
+    plantOverrides: {},
+    chemicalOverrides: {},
+    updatedAt: Date.now(),
+    updatedBy: 'System Defaults',
+  };
+}
+
+export function createDefaultFarm(ownerId: string, displayName?: string | null): PlayerFarm {
+  const firstName = displayName?.trim().split(/\s+/)[0];
+  const farmName = firstName ? `${firstName}'s Sunmeadow` : 'Sunmeadow Homestead';
+  const dateKey = getTodayDateKey();
+  return {
+    ownerId,
+    farmName: farmName.slice(0, 60),
+    money: 120,
+    totalEarned: 0,
+    totalHarvests: 0,
+    expansionLevel: 0,
+    gridWidth: EXPANSION_TIERS[0].width,
+    gridHeight: EXPANSION_TIERS[0].height,
+    seedInventory: {
+      radish: 3,
+      carrot: 1,
+      greenbean: 1,
+    },
+    chemicalInventory: {
+      rootboost: 1,
+    },
+    unlockedSeeds: [],
+    unlockedChemicals: [],
+    plantedCrops: [],
+    dailyAdventure: createFreshAdventureProgress(dateKey),
+    adventureStreak: 0,
+    preferences: {
+      soundEnabled: true,
+      showTimers: true,
+    },
+    updatedAt: Date.now(),
+  };
+}
+
+export function isSeedUnlocked(
+  farm: Pick<PlayerFarm, 'unlockedSeeds' | 'seedInventory'>,
+  seed: Pick<SeedDefinition, 'id' | 'unlockCost'>
+): boolean {
+  if (!seed.unlockCost || seed.unlockCost <= 0) return true;
+  if (Array.isArray(farm.unlockedSeeds) && farm.unlockedSeeds.includes(seed.id)) return true;
+  if ((farm.seedInventory?.[seed.id] || 0) > 0) return true;
+  return false;
+}
+
+export function isChemicalUnlocked(
+  farm: Pick<PlayerFarm, 'unlockedChemicals' | 'chemicalInventory'>,
+  chem: Pick<ChemicalDefinition, 'id' | 'unlockCost'>
+): boolean {
+  if (!chem.unlockCost || chem.unlockCost <= 0) return true;
+  if (Array.isArray(farm.unlockedChemicals) && farm.unlockedChemicals.includes(chem.id)) return true;
+  if ((farm.chemicalInventory?.[chem.id] || 0) > 0) return true;
+  return false;
+}
+
+export function getEffectiveSeed(
+  seed: SeedDefinition,
+  settings: GlobalGameSettings
+): EffectiveSeed {
+  const override = settings.plantOverrides?.[seed.id];
+  const baseSeedCost =
+    typeof override?.seedCost === 'number' && override.seedCost > 0
+      ? override.seedCost
+      : seed.seedCost;
+  const baseHarvestValue =
+    typeof override?.harvestValue === 'number' && override.harvestValue > 0
+      ? override.harvestValue
+      : seed.harvestValue;
+  const baseGrowSeconds =
+    typeof override?.growSeconds === 'number' && override.growSeconds >= 3
+      ? override.growSeconds
+      : seed.growSeconds;
+
+  const seedCost = Math.max(1, Math.round(baseSeedCost * settings.globalSeedPriceMultiplier));
+  const harvestValue = Math.max(
+    1,
+    Math.round(baseHarvestValue * settings.globalHarvestPayoutMultiplier)
+  );
+  const growSeconds = Math.max(
+    3,
+    Math.round(baseGrowSeconds / Math.max(0.1, settings.globalGrowthRate))
+  );
+
+  return {
+    ...seed,
+    seedCost,
+    harvestValue,
+    growSeconds,
+    unlockCost: Math.max(0, Math.round(seed.unlockCost || 0)),
+    enabled: override?.enabled !== false,
+    baseSeedCost,
+    baseHarvestValue,
+    baseGrowSeconds,
+  };
+}
+
+export function getEffectiveSeeds(settings: GlobalGameSettings): EffectiveSeed[] {
+  return SEED_CATALOG.map((seed) => getEffectiveSeed(seed, settings));
+}
+
+export function getEffectiveSeedById(
+  seedId: string,
+  settings: GlobalGameSettings
+): EffectiveSeed | undefined {
+  const found = SEED_CATALOG.find((s) => s.id === seedId);
+  return found ? getEffectiveSeed(found, settings) : undefined;
+}
+
+export function getEffectiveChemical(
+  chem: ChemicalDefinition,
+  settings: GlobalGameSettings
+): EffectiveChemical {
+  const override = settings.chemicalOverrides?.[chem.id];
+  const price =
+    typeof override?.price === 'number' && override.price > 0
+      ? Math.round(override.price)
+      : chem.price;
+  const speedMultiplier =
+    typeof override?.speedMultiplier === 'number' && override.speedMultiplier >= 1.1
+      ? Number(override.speedMultiplier.toFixed(2))
+      : chem.speedMultiplier;
+
+  return {
+    ...chem,
+    price,
+    speedMultiplier,
+    unlockCost: Math.max(0, Math.round(chem.unlockCost || 0)),
+    basePrice: chem.price,
+    baseSpeedMultiplier: chem.speedMultiplier,
+  };
+}
+
+export function getEffectiveChemicals(settings: GlobalGameSettings): EffectiveChemical[] {
+  return CHEMICAL_CATALOG.map((c) => getEffectiveChemical(c, settings));
+}
+
+export function getEffectiveExpansionCost(
+  tier: ExpansionTier,
+  settings: GlobalGameSettings
+): number {
+  return Math.max(0, Math.round(tier.baseCost * settings.landCostMultiplier));
+}
+
+export function getCropGrowthState(
+  crop: PlantedCrop,
+  settings: GlobalGameSettings,
+  now: number
+): {
+  progress: number;
+  isMature: boolean;
+  remainingMs: number;
+  stage: 'seed' | 'sprout' | 'growing' | 'mature';
+  effectiveTotalMs: number;
+} {
+  const seed = getEffectiveSeedById(crop.seedId, settings);
+  const effectiveGrowSeconds = seed ? seed.growSeconds : 60;
+  const effectiveTotalMs = Math.max(
+    1000,
+    (effectiveGrowSeconds * 1000) / Math.max(1, crop.speedMultiplier || 1)
+  );
+  const elapsedMs = Math.max(0, now - crop.plantedAt);
+  const rawProgress = Math.min(1, (crop.bonusProgress || 0) + elapsedMs / effectiveTotalMs);
+  const isMature = rawProgress >= 1;
+  const remainingMs = isMature ? 0 : Math.max(0, Math.ceil((1 - rawProgress) * effectiveTotalMs));
+
+  let stage: 'seed' | 'sprout' | 'growing' | 'mature' = 'seed';
+  if (isMature) {
+    stage = 'mature';
+  } else if (rawProgress >= 0.55) {
+    stage = 'growing';
+  } else if (rawProgress >= 0.2) {
+    stage = 'sprout';
+  }
+
+  return {
+    progress: rawProgress,
+    isMature,
+    remainingMs,
+    stage,
+    effectiveTotalMs,
+  };
+}
+
+export function canPlaceCrop(
+  gridWidth: number,
+  gridHeight: number,
+  plantedCrops: PlantedCrop[],
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): boolean {
+  if (x < 0 || y < 0 || x + width > gridWidth || y + height > gridHeight) {
+    return false;
+  }
+  for (const crop of plantedCrops) {
+    const overlapX = x < crop.x + crop.width && x + width > crop.x;
+    const overlapY = y < crop.y + crop.height && y + height > crop.y;
+    if (overlapX && overlapY) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function applyAdventureAction(
+  currentProgress: DailyAdventureProgress,
+  action: GameActionEvent
+): {
+  nextProgress: DailyAdventureProgress;
+  stepCompletedTitle: string | null;
+  allStepsCompletedNow: boolean;
+} {
+  const todayKey = getTodayDateKey();
+  const base = ensureTodayAdventure(currentProgress, todayKey);
+  const adventure = getDailyAdventureForDate(todayKey);
+
+  if (base.rewardClaimed) {
+    return { nextProgress: base, stepCompletedTitle: null, allStepsCompletedNow: false };
+  }
+
+  // STRICT IN-ORDER CHECK: only the first incomplete step can advance
+  const activeIdx = base.completedSteps.findIndex((done) => !done);
+  if (activeIdx === -1) {
+    return { nextProgress: base, stepCompletedTitle: null, allStepsCompletedNow: false };
+  }
+
+  const step = adventure.steps[activeIdx];
+  let increment = 0;
+
+  switch (step.actionType) {
+    case 'buy_seed':
+      if (action.type === 'buy_seed') increment = action.quantity;
+      break;
+    case 'buy_seed_size':
+      if (action.type === 'buy_seed' && action.footprint === step.requiredFootprint) {
+        increment = action.quantity;
+      }
+      break;
+    case 'buy_chemical':
+      if (action.type === 'buy_chemical') increment = action.quantity;
+      break;
+    case 'plant_any':
+      if (action.type === 'plant') increment = 1;
+      break;
+    case 'plant_size':
+      if (action.type === 'plant' && action.footprint === step.requiredFootprint) {
+        increment = 1;
+      }
+      break;
+    case 'apply_chemical':
+      if (action.type === 'apply_chemical' && action.cropsAffected > 0) increment = 1;
+      break;
+    case 'harvest_mature':
+      if (action.type === 'harvest') increment = 1;
+      break;
+    case 'earn_coins':
+      if (action.type === 'harvest') increment = action.earned;
+      break;
+  }
+
+  if (increment <= 0) {
+    return { nextProgress: base, stepCompletedTitle: null, allStepsCompletedNow: false };
+  }
+
+  const nextCounts = [...base.stepCounts];
+  const nextCompleted = [...base.completedSteps];
+  nextCounts[activeIdx] = Math.min(step.target, (nextCounts[activeIdx] || 0) + increment);
+
+  let stepCompletedTitle: string | null = null;
+  if (nextCounts[activeIdx] >= step.target) {
+    nextCompleted[activeIdx] = true;
+    stepCompletedTitle = step.title;
+  }
+
+  const allStepsCompletedNow =
+    stepCompletedTitle !== null && nextCompleted.every((done) => done);
+
+  return {
+    nextProgress: {
+      ...base,
+      stepCounts: nextCounts,
+      completedSteps: nextCompleted,
+    },
+    stepCompletedTitle,
+    allStepsCompletedNow,
+  };
+}
+
+export function formatCurrency(amount: number): string {
+  return `$${Math.round(amount).toLocaleString('en-US')}`;
+}
+
+export function formatDuration(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  if (totalSec < 60) return `${totalSec}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins < 60) return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return remMins > 0 ? `${hrs}h ${remMins}m` : `${hrs}h`;
+}
+
+export const VALID_SEED_IDS = new Set(SEED_CATALOG.map((s) => s.id));
+export const VALID_CHEMICAL_IDS = new Set(CHEMICAL_CATALOG.map((c) => c.id));
+
+export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): PlayerFarm {
+  const safeSeedInventory: Record<string, number> = {};
+  for (const [key, val] of Object.entries(farm.seedInventory || {})) {
+    if (VALID_SEED_IDS.has(key)) {
+      const n = Math.max(0, Math.min(100000, Math.trunc(Number(val) || 0)));
+      safeSeedInventory[key] = n;
+    }
+  }
+
+  const safeChemInventory: Record<string, number> = {};
+  for (const [key, val] of Object.entries(farm.chemicalInventory || {})) {
+    if (VALID_CHEMICAL_IDS.has(key)) {
+      const n = Math.max(0, Math.min(100000, Math.trunc(Number(val) || 0)));
+      safeChemInventory[key] = n;
+    }
+  }
+
+  const gridWidth = Math.max(4, Math.min(8, Math.trunc(Number(farm.gridWidth) || 4)));
+  const gridHeight = Math.max(4, Math.min(8, Math.trunc(Number(farm.gridHeight) || 4)));
+  const expansionLevel = Math.max(
+    0,
+    Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(farm.expansionLevel) || 0))
+  );
+
+  const safeUnlockedSeeds = Array.from(
+    new Set(
+      (Array.isArray(farm.unlockedSeeds) ? farm.unlockedSeeds : []).filter((id) =>
+        VALID_SEED_IDS.has(id)
+      )
+    )
+  ).slice(0, VALID_SEED_IDS.size);
+
+  const safeUnlockedChemicals = Array.from(
+    new Set(
+      (Array.isArray(farm.unlockedChemicals) ? farm.unlockedChemicals : []).filter((id) =>
+        VALID_CHEMICAL_IDS.has(id)
+      )
+    )
+  ).slice(0, VALID_CHEMICAL_IDS.size);
+
+  const safePlantedCrops: PlantedCrop[] = (Array.isArray(farm.plantedCrops)
+    ? farm.plantedCrops
+    : []
+  )
+    .filter((c) => c && typeof c === 'object' && VALID_SEED_IDS.has(c.seedId))
+    .slice(0, 64)
+    .map((c) => ({
+      id: String(c.id || `crop_${Date.now()}`).slice(0, 64),
+      seedId: c.seedId,
+      x: Math.max(0, Math.min(7, Math.trunc(Number(c.x) || 0))),
+      y: Math.max(0, Math.min(7, Math.trunc(Number(c.y) || 0))),
+      width: c.width === 2 ? 2 : 1,
+      height: c.height === 2 ? 2 : 1,
+      plantedAt: Math.max(1, Math.trunc(Number(c.plantedAt) || Date.now())),
+      speedMultiplier: Math.max(1, Math.min(10, Number(c.speedMultiplier) || 1)),
+      bonusProgress: Math.max(0, Math.min(1, Number(c.bonusProgress) || 0)),
+      chemicalsApplied: (Array.isArray(c.chemicalsApplied) ? c.chemicalsApplied : [])
+        .filter((cid) => VALID_CHEMICAL_IDS.has(cid))
+        .slice(0, 7),
+    }));
+
+  const adv = ensureTodayAdventure(farm.dailyAdventure);
+  const safeAdventure: DailyAdventureProgress = {
+    dateKey: adv.dateKey,
+    adventureId: String(adv.adventureId || 'morning-market-rush').slice(0, 60),
+    stepCounts: [0, 1, 2, 3].map((i) =>
+      Math.max(0, Math.min(100000, Math.trunc(Number(adv.stepCounts?.[i]) || 0)))
+    ),
+    completedSteps: [0, 1, 2, 3].map((i) => Boolean(adv.completedSteps?.[i])),
+    rewardClaimed: Boolean(adv.rewardClaimed),
+  };
+
+  return {
+    ownerId: String(ownerId).slice(0, 128),
+    farmName: (String(farm.farmName || 'Sunmeadow Homestead').trim() || 'Sunmeadow Homestead').slice(
+      0,
+      60
+    ),
+    money: Math.max(0, Math.min(1000000000, Math.round(Number(farm.money) || 0))),
+    totalEarned: Math.max(0, Math.min(10000000000, Math.round(Number(farm.totalEarned) || 0))),
+    totalHarvests: Math.max(0, Math.min(10000000, Math.trunc(Number(farm.totalHarvests) || 0))),
+    expansionLevel,
+    gridWidth,
+    gridHeight,
+    seedInventory: safeSeedInventory,
+    chemicalInventory: safeChemInventory,
+    unlockedSeeds: safeUnlockedSeeds,
+    unlockedChemicals: safeUnlockedChemicals,
+    plantedCrops: safePlantedCrops,
+    dailyAdventure: safeAdventure,
+    adventureStreak: Math.max(0, Math.min(100000, Math.trunc(Number(farm.adventureStreak) || 0))),
+    preferences: {
+      soundEnabled: Boolean(farm.preferences?.soundEnabled ?? true),
+      showTimers: Boolean(farm.preferences?.showTimers ?? true),
+    },
+    updatedAt: Math.max(1, Math.trunc(Date.now())),
+  };
+}
+

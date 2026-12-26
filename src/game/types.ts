@@ -1,0 +1,169 @@
+export type SeedFootprint = '1x1' | '1x2' | '2x2';
+
+export interface SeedDefinition {
+  id: string;
+  name: string;
+  tagline: string;
+  width: 1 | 2;
+  height: 1 | 2;
+  footprint: SeedFootprint;
+  seedCost: number;
+  harvestValue: number;
+  growSeconds: number;
+  unlockCost?: number;
+  accentColor: string;
+  category: 'root' | 'berry' | 'vine' | 'orchard';
+}
+
+export interface EffectiveSeed extends SeedDefinition {
+  enabled: boolean;
+  unlockCost: number;
+  baseSeedCost: number;
+  baseHarvestValue: number;
+  baseGrowSeconds: number;
+}
+
+export interface ChemicalDefinition {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  speedMultiplier: number;
+  instantBoostPct: number;
+  appliesToAll: boolean;
+  unlockCost?: number;
+  accentColor: string;
+}
+
+export interface EffectiveChemical extends ChemicalDefinition {
+  unlockCost: number;
+  basePrice: number;
+  baseSpeedMultiplier: number;
+}
+
+export interface PlantedCrop {
+  id: string;
+  seedId: string;
+  x: number;
+  y: number;
+  width: 1 | 2;
+  height: 1 | 2;
+  plantedAt: number;
+  speedMultiplier: number;
+  bonusProgress: number; // 0 to 0.99 from instant catalysts
+  chemicalsApplied: string[];
+}
+
+export interface ExpansionTier {
+  level: number;
+  label: string;
+  width: number;
+  height: number;
+  baseCost: number;
+  description: string;
+}
+
+export type AdventureActionType =
+  | 'buy_seed'
+  | 'buy_seed_size'
+  | 'buy_chemical'
+  | 'plant_any'
+  | 'plant_size'
+  | 'apply_chemical'
+  | 'harvest_mature'
+  | 'earn_coins';
+
+export interface DailyAdventureStep {
+  id: string;
+  title: string;
+  instruction: string;
+  actionType: AdventureActionType;
+  target: number;
+  requiredFootprint?: SeedFootprint;
+}
+
+export interface DailyAdventureDefinition {
+  id: string;
+  title: string;
+  subtitle: string;
+  rewardMoney: number;
+  rewardSeeds: Record<string, number>;
+  rewardChemicals: Record<string, number>;
+  steps: DailyAdventureStep[];
+}
+
+export interface DailyAdventureProgress {
+  dateKey: string;
+  adventureId: string;
+  stepCounts: number[];
+  completedSteps: boolean[];
+  rewardClaimed: boolean;
+}
+
+export interface FarmPreferences {
+  soundEnabled: boolean;
+  showTimers: boolean;
+}
+
+export interface PlayerFarm {
+  ownerId: string;
+  farmName: string;
+  money: number;
+  totalEarned: number;
+  totalHarvests: number;
+  expansionLevel: number;
+  gridWidth: number;
+  gridHeight: number;
+  seedInventory: Record<string, number>;
+  chemicalInventory: Record<string, number>;
+  unlockedSeeds: string[];
+  unlockedChemicals: string[];
+  plantedCrops: PlantedCrop[];
+  dailyAdventure: DailyAdventureProgress;
+  adventureStreak: number;
+  preferences: FarmPreferences;
+  updatedAt: number;
+}
+
+export interface PlantOverride {
+  seedCost?: number;
+  harvestValue?: number;
+  growSeconds?: number;
+  enabled?: boolean;
+}
+
+export interface ChemicalOverride {
+  price?: number;
+  speedMultiplier?: number;
+}
+
+export interface GlobalGameSettings {
+  globalGrowthRate: number;
+  globalSeedPriceMultiplier: number;
+  globalHarvestPayoutMultiplier: number;
+  landCostMultiplier: number;
+  dailyRewardMultiplier: number;
+  plantOverrides: Record<string, PlantOverride>;
+  chemicalOverrides: Record<string, ChemicalOverride>;
+  updatedAt: number;
+  updatedBy: string;
+}
+
+export interface UserAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: 'player' | 'admin';
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type GameActionEvent =
+  | { type: 'buy_seed'; seedId: string; footprint: SeedFootprint; quantity: number }
+  | { type: 'buy_chemical'; chemicalId: string; quantity: number }
+  | { type: 'plant'; seedId: string; footprint: SeedFootprint }
+  | { type: 'apply_chemical'; chemicalId: string; cropsAffected: number }
+  | { type: 'harvest'; seedId: string; footprint: SeedFootprint; earned: number };
+
+export type ActiveTab = 'farm' | 'shop' | 'adventure' | 'settings';
+export type FarmTool = 'plant' | 'chemical';

@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Registered Sunmeadow Farm player profile and authorization role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "User Google email address",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in profile and admin roster",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "Authorization role: player or admin",
+          "pattern": "^(player|admin)$"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Account creation timestamp in epoch milliseconds"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last update timestamp in epoch milliseconds"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "PlayerFarm": {
+      "title": "Player Farm",
+      "description": "Individual player farm grid, planted crops, money, seed and chemical inventory, land expansion level, and daily adventure progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the farm owner",
+          "maxLength": 128
+        },
+        "farmName": {
+          "type": "string",
+          "description": "Player-chosen farm name",
+          "maxLength": 60
+        },
+        "money": {
+          "type": "number",
+          "description": "Current currency balance"
+        },
+        "totalEarned": {
+          "type": "number",
+          "description": "Lifetime earnings from harvests and daily rewards"
+        },
+        "totalHarvests": {
+          "type": "number",
+          "description": "Lifetime mature crops harvested"
+        },
+        "expansionLevel": {
+          "type": "number",
+          "description": "Current land expansion tier index (0 to 7)"
+        },
+        "gridWidth": {
+          "type": "number",
+          "description": "Current grid column count (4 to 8)"
+        },
+        "gridHeight": {
+          "type": "number",
+          "description": "Current grid row count (4 to 8)"
+        },
+        "seedInventory": {
+          "type": "object",
+          "description": "Map of seedId to owned quantity"
+        },
+        "chemicalInventory": {
+          "type": "object",
+          "description": "Map of chemicalId to owned quantity"
+        },
+        "plantedCrops": {
+          "type": "array",
+          "description": "List of crops currently planted on the farm grid (max 64)"
+        },
+        "dailyAdventure": {
+          "type": "object",
+          "description": "Current daily ordered adventure progress for dateKey YYYY-MM-DD"
+        },
+        "adventureStreak": {
+          "type": "number",
+          "description": "Count of completed daily adventures"
+        },
+        "preferences": {
+          "type": "object",
+          "description": "Personal UI preferences (soundEnabled, showTimers)"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last save timestamp in epoch milliseconds"
+        }
+      },
+      "required": [
+        "ownerId",
+        "farmName",
+        "money",
+        "totalEarned",
+        "totalHarvests",
+        "expansionLevel",
+        "gridWidth",
+        "gridHeight",
+        "seedInventory",
+        "chemicalInventory",
+        "plantedCrops",
+        "dailyAdventure",
+        "adventureStreak",
+        "preferences",
+        "updatedAt"
+      ]
+    },
+    "GlobalGameSettings": {
+      "title": "Global Game Settings",
+      "description": "Administrator-controlled economy and growth parameters synced live across all players.",
+      "type": "object",
+      "properties": {
+        "globalGrowthRate": {
+          "type": "number",
+          "description": "Global growth speed multiplier for all plants (0.1 to 20)"
+        },
+        "globalSeedPriceMultiplier": {
+          "type": "number",
+          "description": "Global multiplier applied to seed shop prices (0.1 to 10)"
+        },
+        "globalHarvestPayoutMultiplier": {
+          "type": "number",
+          "description": "Global multiplier applied to mature harvest earnings (0.1 to 10)"
+        },
+        "landCostMultiplier": {
+          "type": "number",
+          "description": "Global multiplier applied to land expansion prices (0.1 to 10)"
+        },
+        "dailyRewardMultiplier": {
+          "type": "number",
+          "description": "Global multiplier applied to daily adventure cash rewards (0.1 to 10)"
+        },
+        "plantOverrides": {
+          "type": "object",
+          "description": "Per-plant overrides for seedCost, harvestValue, growSeconds, and enabled flag"
+        },
+        "chemicalOverrides": {
+          "type": "object",
+          "description": "Per-chemical overrides for price and speedMultiplier"
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last modification timestamp in epoch milliseconds"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Display name (no email PII) of the admin who last saved settings",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "globalGrowthRate",
+        "globalSeedPriceMultiplier",
+        "globalHarvestPayoutMultiplier",
+        "landCostMultiplier",
+        "dailyRewardMultiplier",
+        "plantOverrides",
+        "chemicalOverrides",
+        "updatedAt",
+        "updatedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserAccount",
+      "description": "Player profiles and admin role assignments"
+    },
+    "/farms/{farmId}": {
+      "schema": "PlayerFarm",
+      "description": "Individual player farms keyed by user UID"
+    },
+    "/gameSettings/{settingsId}": {
+      "schema": "GlobalGameSettings",
+      "description": "Global admin-controlled plant pricing and growth rate settings (document ID: global)"
+    }
+  }
+}

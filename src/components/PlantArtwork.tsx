@@ -1,0 +1,51 @@
+import React, { useMemo } from 'react';
+import { getChemicalSpriteUrl, getPlantSpriteUrl } from '../game/pixelSprites';
+
+interface PlantArtworkProps {
+  seedId: string;
+  stage?: 'seed' | 'sprout' | 'growing' | 'mature';
+  size?: number;
+  className?: string;
+}
+
+export const PlantArtwork: React.FC<PlantArtworkProps> = ({
+  seedId,
+  stage = 'mature',
+  size = 56,
+  className = '',
+}) => {
+  const src = useMemo(() => getPlantSpriteUrl(seedId, stage), [seedId, stage]);
+
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      aria-hidden="true"
+      className={`pixel-sprite ${className}`}
+      style={{ width: size, height: size }}
+    />
+  );
+};
+
+export const ChemicalArtwork: React.FC<{ chemicalId: string; size?: number }> = ({
+  chemicalId,
+  size = 42,
+}) => {
+  const src = useMemo(() => getChemicalSpriteUrl(chemicalId), [chemicalId]);
+
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      aria-hidden="true"
+      className="pixel-sprite"
+      style={{ width: size, height: size }}
+    />
+  );
+};

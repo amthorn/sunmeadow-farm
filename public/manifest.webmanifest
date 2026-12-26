@@ -1,0 +1,26 @@
+{
+  "name": "Sunmeadow Farm",
+  "short_name": "Sunmeadow",
+  "description": "Cultivate multi-tile crops on an expandable farm grid, brew botanical growth tonics, and complete ordered daily adventures.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F3E9",
+  "theme_color": "#2F5233",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
