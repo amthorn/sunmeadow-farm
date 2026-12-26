@@ -88,6 +88,7 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 button,
@@ -106,6 +107,7 @@ input {
   display: flex;
   flex-direction: column;
   padding-bottom: 84px;
+  overflow-x: clip;
 }
 
 /* =========================================================
@@ -342,7 +344,17 @@ input {
   margin-bottom: 22px;
 }
 
+.debug-status-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .debug-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: var(--font-mono);
   font-size: 0.76rem;
   font-weight: 700;
@@ -353,9 +365,32 @@ input {
   color: var(--forest-700);
 }
 
+.debug-status-pill.is-live {
+  background: #e6f6ec;
+  color: #166534;
+}
+
 .debug-status-pill.has-errors {
   background: var(--danger-100);
   color: var(--danger-600);
+}
+
+.debug-cloud-meta {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.debug-cloud-meta code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 1px 6px;
+  background: var(--cream-200);
+  border-radius: var(--radius-xs);
+  color: var(--text-dark);
 }
 
 .debug-error-preview {
@@ -661,6 +696,8 @@ input {
 .tool-segmented,
 .subtab-bar {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background: var(--bg-wood-tray);
   border: 2.5px solid var(--border-pixel);
   border-radius: var(--radius-md);
@@ -683,6 +720,10 @@ input {
   padding: 6px 13px;
   border-radius: var(--radius-xs);
   cursor: pointer;
+}
+
+.subtab-btn svg {
+  flex-shrink: 0;
 }
 
 .tool-btn:hover,
@@ -1064,7 +1105,7 @@ input {
 
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 15px;
 }
 
@@ -2257,6 +2298,23 @@ input {
     grid-template-columns: 1fr;
   }
 
+  .subtab-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .subtab-btn {
+    justify-content: center;
+    padding: 7px 6px;
+    font-size: 0.78rem;
+    gap: 4px;
+    text-align: center;
+    min-width: 0;
+    line-height: 1.15;
+  }
+
   .mobile-bottom-nav {
     position: fixed;
     bottom: 0;
@@ -2356,7 +2414,8 @@ input {
   display: flex;
   align-items: center;
   gap: 14px;
-  flex: 1 1 320px;
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .barn-locked-icon {
@@ -2683,7 +2742,8 @@ input {
 }
 
 .shop-unlock-banner-copy {
-  flex: 1 1 320px;
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .shop-unlock-banner h2 {
@@ -2889,4 +2949,8 @@ input {
   color: var(--forest-700);
 }
 
-
+@media (max-width: 360px) {
+  .subtab-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
