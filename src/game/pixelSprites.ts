@@ -1342,3 +1342,552 @@ export function getChemicalSpriteUrl(chemicalId: string): string {
   if (url) spriteCache.set(key, url);
   return url;
 }
+
+export function getBarnSpriteUrl(barnId: string): string {
+  const key = `barn:${barnId}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  const p = createPainter(48, 48);
+
+  switch (barnId) {
+    case 'small_coop': {
+      drawGroundShadow(p, 24, 41, 17, 4.5);
+      // Warm golden hay bale beside coop
+      p.rect(34, 34, 8, 6, '#c79328');
+      p.rect(35, 34, 6, 3, '#f0c64d');
+      p.line(35, 37, 41, 37, '#8f6214');
+      // Timber stilts & base
+      p.rect(11, 35, 3, 6, '#5c381c');
+      p.rect(30, 35, 3, 6, '#5c381c');
+      p.rect(9, 23, 26, 14, '#b8763e');
+      p.rect(10, 24, 24, 12, '#d49456');
+      // Horizontal plank lines
+      for (let y = 26; y <= 34; y += 3) {
+        p.line(10, y, 33, y, '#9c602e');
+      }
+      // Cozy arched coop door + wooden ramp
+      p.rect(18, 28, 7, 8, '#402412');
+      p.rect(19, 29, 5, 6, '#26140a');
+      p.line(18, 36, 13, 41, '#c48649');
+      p.line(19, 36, 14, 41, '#e3aa6b');
+      p.line(20, 36, 15, 41, '#a86d37');
+      // Window with warm glow
+      p.rect(27, 27, 4, 4, '#ffe58a');
+      p.rect(27, 27, 4, 1, '#fff8cc');
+      // Slanted rustic shingled roof (red-terracotta trim)
+      for (let i = 0; i < 11; i++) {
+        const rx = 7 + i;
+        const rw = 30 - i * 2;
+        if (rw > 0) {
+          p.rect(rx, 23 - i, rw, 2, i % 2 === 0 ? '#a84228' : '#c95638');
+        }
+      }
+      p.rect(20, 12, 4, 2, '#e37754');
+      p.outline('#24150c');
+      break;
+    }
+
+    case 'timber_barn': {
+      drawGroundShadow(p, 24, 42, 19, 4.8);
+      // Stone foundation
+      p.rect(7, 38, 34, 4, '#6e6a63');
+      p.rect(8, 38, 32, 2, '#969188');
+      // Classic red timber barn body
+      p.rect(8, 20, 32, 18, '#a62d24');
+      p.rect(9, 21, 30, 16, '#c73a2e');
+      for (let x = 12; x <= 36; x += 4) {
+        p.line(x, 21, x, 37, '#8f241c');
+      }
+      // Crisp white corner trim
+      p.rect(8, 20, 2, 18, '#f5ecd7');
+      p.rect(38, 20, 2, 18, '#e3d5b8');
+      // Double barn doors with white X bracing
+      p.rect(17, 26, 14, 12, '#7d1e17');
+      p.rect(18, 27, 12, 11, '#992820');
+      p.rect(17, 26, 14, 1, '#fff6e0');
+      p.rect(23, 26, 2, 12, '#fff6e0');
+      p.line(18, 27, 23, 37, '#f5ecd7');
+      p.line(23, 27, 18, 37, '#f5ecd7');
+      p.line(25, 27, 30, 37, '#f5ecd7');
+      p.line(30, 27, 25, 37, '#f5ecd7');
+      // Hayloft window
+      p.rect(21, 15, 6, 5, '#3b2416');
+      p.rect(22, 16, 4, 3, '#e8b648');
+      p.rect(21, 14, 6, 1, '#fff6e0');
+      // Steep gable roof
+      for (let i = 0; i < 12; i++) {
+        p.rect(5 + i, 20 - i, 38 - i * 2, 2, i % 2 === 0 ? '#5c3c28' : '#734d34');
+      }
+      p.rect(21, 8, 6, 2, '#966948');
+      p.outline('#24140d');
+      break;
+    }
+
+    case 'pasture_barn': {
+      drawGroundShadow(p, 24, 42, 21, 5);
+      // Stone base + side pasture fence
+      p.rect(5, 38, 38, 4, '#6b675f');
+      p.rect(6, 38, 36, 2, '#969186');
+      // Main wide crimson dairy barn
+      p.rect(6, 20, 36, 18, '#8f221b');
+      p.rect(7, 21, 34, 16, '#b52f26');
+      for (let x = 10; x <= 38; x += 4) {
+        p.line(x, 21, x, 37, '#7d1c16');
+      }
+      // White vertical trim & side windows
+      p.rect(6, 20, 2, 18, '#fff7e6');
+      p.rect(40, 20, 2, 18, '#e8dac0');
+      p.rect(10, 26, 4, 5, '#3b2314');
+      p.rect(11, 27, 2, 3, '#ffe48c');
+      p.rect(34, 26, 4, 5, '#3b2314');
+      p.rect(35, 27, 2, 3, '#ffe48c');
+      // Grand sliding center double doors
+      p.rect(16, 25, 16, 13, '#6e1914');
+      p.rect(17, 26, 14, 12, '#8c221b');
+      p.rect(15, 24, 18, 2, '#fff7e6');
+      p.rect(23, 26, 2, 12, '#fff7e6');
+      p.line(17, 26, 23, 37, '#f7edd5');
+      p.line(23, 26, 17, 37, '#f7edd5');
+      p.line(25, 26, 31, 37, '#f7edd5');
+      p.line(31, 26, 25, 37, '#f7edd5');
+      // Gambrel (classic Dutch dairy) roof
+      p.rect(4, 18, 40, 3, '#47362b');
+      p.rect(6, 15, 36, 3, '#5c4738');
+      p.rect(10, 12, 28, 3, '#47362b');
+      p.rect(15, 10, 18, 2, '#6e5543');
+      // White gable hayloft face + cupola
+      p.rect(16, 14, 16, 7, '#b52f26');
+      p.rect(20, 15, 8, 5, '#331d12');
+      p.rect(21, 16, 6, 3, '#f2c14e');
+      p.rect(21, 5, 6, 5, '#fff7e6');
+      p.rect(22, 6, 4, 3, '#5c4738');
+      p.rect(20, 4, 8, 2, '#7d1c16');
+      p.px(24, 2, '#ffd447');
+      p.px(24, 3, '#ffd447');
+      p.outline('#21130c');
+      break;
+    }
+
+    case 'grand_barn':
+    default: {
+      drawGroundShadow(p, 24, 42, 22, 5.2);
+      // Cut-stone royal foundation
+      p.rect(3, 38, 42, 4, '#5c5852');
+      p.rect(4, 38, 40, 2, '#8f8a80');
+      // Twin side wings
+      p.rect(4, 24, 10, 14, '#6e1b2d');
+      p.rect(5, 25, 8, 12, '#8c243b');
+      p.rect(34, 24, 10, 14, '#6e1b2d');
+      p.rect(35, 25, 8, 12, '#8c243b');
+      // Side wing roofs
+      p.rect(3, 21, 11, 3, '#3c4959');
+      p.rect(5, 19, 9, 2, '#54667a');
+      p.rect(34, 21, 11, 3, '#3c4959');
+      p.rect(34, 19, 9, 2, '#54667a');
+      // Side wing arched windows
+      p.rect(7, 28, 4, 5, '#ffe885');
+      p.rect(37, 28, 4, 5, '#ffe885');
+      // Towering central heritage hall
+      p.rect(13, 18, 22, 20, '#7d1c32');
+      p.rect(14, 19, 20, 18, '#a32642');
+      // Gold & cream architectural columns
+      p.rect(13, 18, 2, 20, '#fff4d6');
+      p.rect(33, 18, 2, 20, '#ebdab2');
+      // Grand arched central doorway with gilded trim
+      p.rect(18, 25, 12, 13, '#521120');
+      p.rect(19, 26, 10, 12, '#69172a');
+      p.rect(17, 24, 14, 2, '#f5c23b');
+      p.rect(23, 26, 2, 12, '#fff4d6');
+      p.line(19, 27, 23, 37, '#f5c23b');
+      p.line(23, 27, 19, 37, '#f5c23b');
+      p.line(25, 27, 29, 37, '#f5c23b');
+      p.line(29, 27, 25, 37, '#f5c23b');
+      // Upper rose loft window
+      p.ellipse(24, 20, 3, 2.5, '#f5c23b');
+      p.ellipse(24, 20, 2, 1.5, '#fff4b8');
+      // Slate-blue grand gambrel roof
+      p.rect(11, 15, 26, 3, '#2f3a47');
+      p.rect(13, 12, 22, 3, '#445466');
+      p.rect(17, 10, 14, 2, '#5c7087');
+      // Golden clocktower cupola & weathervane
+      p.rect(20, 5, 8, 5, '#fff4d6');
+      p.rect(21, 6, 6, 3, '#3c4959');
+      p.rect(23, 7, 2, 2, '#ffd954');
+      p.rect(19, 4, 10, 2, '#d99e1e');
+      p.rect(22, 2, 4, 2, '#ffe066');
+      p.px(24, 1, '#fff6b8');
+      p.outline('#1f1116');
+      break;
+    }
+  }
+
+  const url = p.toDataURL();
+  if (url) spriteCache.set(key, url);
+  return url;
+}
+
+const LARGE_ANIMAL_IDS = new Set([
+  'cow',
+  'alpaca',
+  'donkey',
+  'horse',
+  'buffalo',
+  'highlandbull',
+]);
+
+export function getAnimalSpriteUrl(
+  animalId: string,
+  stage: 'baby' | 'growing' | 'mature'
+): string {
+  const key = `animal:${animalId}:${stage}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  const isLarge = LARGE_ANIMAL_IDS.has(animalId);
+  const w = isLarge ? 40 : 32;
+  const h = isLarge ? 40 : 32;
+  const p = createPainter(w, h);
+  const cx = Math.floor(w / 2);
+  const by = h - 5;
+
+  // Scale factors for baby vs growing vs mature
+  const scale = stage === 'baby' ? 0.68 : stage === 'growing' ? 0.85 : 1.0;
+  const sx = (dx: number) => cx + dx * scale;
+  const sy = (dy: number) => by - dy * scale;
+  const sr = (r: number) => Math.max(1.2, r * scale);
+
+  // Subtle cozy straw nest under baby animals
+  if (stage === 'baby') {
+    p.ellipse(cx, by + 1, isLarge ? 10 : 8, 2.8, '#b88628');
+    p.ellipse(cx, by, isLarge ? 8 : 6.5, 2, '#e8bc4a');
+  } else {
+    drawGroundShadow(p, cx, by + 1, (isLarge ? 13 : 9) * scale, 3.2 * scale);
+  }
+
+  switch (animalId) {
+    case 'chicken': {
+      if (stage === 'baby') {
+        // Fluffy golden chick
+        p.line(cx - 2, by - 1, cx - 2, by + 1, '#d97818');
+        p.line(cx + 2, by - 1, cx + 2, by + 1, '#d97818');
+        p.ellipse(cx, by - 5, 5, 4.5, '#e8ae20');
+        p.ellipse(cx, by - 6, 4.2, 3.6, '#ffd64d');
+        p.ellipse(cx - 1, by - 7, 2.2, 1.8, '#fff29e');
+        p.px(cx + 2, by - 7, '#1c1510');
+        p.rect(cx + 4, by - 6, 2, 1, '#e8681a');
+      } else {
+        // Legs
+        p.line(sx(-2.5), sy(0), sx(-2.5), sy(4), '#d97818');
+        p.line(sx(2.5), sy(0), sx(2.5), sy(4), '#d97818');
+        // Tail feathers
+        p.ellipse(sx(-7), sy(10), sr(3.5), sr(4.5), '#d4c3a3');
+        p.ellipse(sx(-8), sy(12), sr(2.5), sr(3.5), '#fff7e6');
+        // Plump body + wing
+        p.ellipse(sx(-0.5), sy(8), sr(7.2), sr(5.5), '#d9cbb2');
+        p.ellipse(sx(-0.5), sy(9), sr(6.4), sr(4.6), '#fff7e6');
+        p.ellipse(sx(-1), sy(8.5), sr(4.2), sr(2.8), '#e6d6bc');
+        // Head + red comb & wattle
+        p.ellipse(sx(5), sy(14), sr(4.0), sr(3.8), '#fff7e6');
+        p.rect(Math.round(sx(3)), Math.round(sy(19)), Math.max(2, Math.round(4 * scale)), Math.max(2, Math.round(3 * scale)), '#d62828');
+        p.px(sx(6.5), sy(14.5), '#1c1510');
+        p.rect(Math.round(sx(8.2)), Math.round(sy(14)), 3, 2, '#f09418');
+        if (stage === 'mature') {
+          p.rect(Math.round(sx(6.5)), Math.round(sy(11.5)), 2, 2, '#d62828');
+        }
+      }
+      p.outline('#261910');
+      break;
+    }
+
+    case 'duck': {
+      p.line(sx(-2.5), sy(0), sx(-2.5), sy(3), '#e06d14');
+      p.line(sx(2.5), sy(0), sx(2.5), sy(3), '#e06d14');
+      const bodyDark = stage === 'baby' ? '#d49d20' : '#7a5a3a';
+      const bodyLight = stage === 'baby' ? '#f7d14d' : '#a8845c';
+      const headColor = stage === 'baby' ? '#ffe066' : '#1f7a4d';
+      const headHi = stage === 'baby' ? '#fff3a8' : '#35b372';
+      p.ellipse(sx(-1), sy(7), sr(7.5), sr(4.8), bodyDark);
+      p.ellipse(sx(-0.5), sy(8), sr(6.4), sr(3.8), bodyLight);
+      if (stage !== 'baby') {
+        p.ellipse(sx(-2), sy(7.5), sr(4.2), sr(2.4), '#4d7aa8');
+        // White collar ring
+        p.rect(Math.round(sx(3)), Math.round(sy(11)), Math.max(2, Math.round(4 * scale)), 2, '#fff8eb');
+      }
+      p.ellipse(sx(5), sy(14), sr(4.2), sr(3.8), headColor);
+      p.ellipse(sx(4.5), sy(15), sr(2.4), sr(2.0), headHi);
+      p.px(sx(6.5), sy(14.5), '#181410');
+      p.rect(Math.round(sx(8)), Math.round(sy(13.5)), Math.max(3, Math.round(4 * scale)), 2, '#f2871b');
+      p.outline('#1c1b14');
+      break;
+    }
+
+    case 'rabbit': {
+      // Fluffy round angora bunny
+      p.ellipse(sx(-7), sy(6), sr(2.8), sr(2.8), '#fff8f2');
+      p.ellipse(sx(-1), sy(7), sr(7.0), sr(5.5), '#d4c8c0');
+      p.ellipse(sx(-1), sy(8), sr(6.2), sr(4.8), '#faf2eb');
+      p.ellipse(sx(5), sy(12), sr(4.4), sr(4.2), '#faf2eb');
+      // Long ears with pink inner lining
+      p.ellipse(sx(3), sy(19), sr(1.8), sr(5.2), '#f2e6dc');
+      p.ellipse(sx(3), sy(18.5), sr(0.9), sr(3.4), '#f2a2b5');
+      p.ellipse(sx(6.5), sy(18.5), sr(1.8), sr(4.8), '#faf2eb');
+      p.ellipse(sx(6.5), sy(18), sr(0.9), sr(3.1), '#f2a2b5');
+      // Feet, eye, pink nose
+      p.ellipse(sx(-4), sy(2.2), sr(3.0), sr(1.6), '#e3d6cc');
+      p.ellipse(sx(4), sy(2.2), sr(2.8), sr(1.6), '#f2e6dc');
+      p.px(sx(6.8), sy(13), '#241518');
+      p.px(sx(8.8), sy(11.5), '#e87690');
+      p.outline('#291c1e');
+      break;
+    }
+
+    case 'goat': {
+      // Legs & dark hooves
+      for (const lx of [-5, -2.5, 3, 5.5]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(6)), 2, Math.max(3, Math.round(6 * scale)), '#a89379');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1.5)), 2, 2, '#3d3026');
+      }
+      // Tail + lean alpine body
+      p.rect(Math.round(sx(-8.5)), Math.round(sy(12)), 2, 3, '#e8dcc8');
+      p.ellipse(sx(-0.5), sy(9.5), sr(7.5), sr(4.8), '#b59d82');
+      p.ellipse(sx(-0.5), sy(10.5), sr(6.5), sr(3.8), '#ede2cf');
+      p.ellipse(sx(-2), sy(10), sr(3.5), sr(2.5), '#8c7258');
+      // Neck & head
+      p.ellipse(sx(6), sy(14.5), sr(4.2), sr(3.6), '#ede2cf');
+      p.ellipse(sx(8.5), sy(13.5), sr(2.4), sr(2.0), '#d6c4aa');
+      // Beard & horns (horns grow as it matures)
+      if (stage !== 'baby') {
+        p.line(sx(5), sy(17.5), sx(2.5), sy(22), '#695645');
+        p.line(sx(7), sy(17.5), sx(5.5), sy(21.5), '#826b56');
+        p.rect(Math.round(sx(7.5)), Math.round(sy(11)), 2, Math.max(2, Math.round(3 * scale)), '#d6c4aa');
+      }
+      p.px(sx(7.2), sy(15), '#1c1510');
+      p.outline('#241a12');
+      break;
+    }
+
+    case 'sheep': {
+      // Dark legs
+      for (const lx of [-5, -2.5, 2.5, 5]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(5)), 2, Math.max(3, Math.round(5 * scale)), '#3b3532');
+      }
+      // Fluffy cloud wool clusters
+      p.ellipse(sx(-4), sy(10), sr(5.0), sr(4.6), '#d6cec2');
+      p.ellipse(sx(2), sy(10), sr(5.2), sr(4.8), '#ded6ca');
+      p.ellipse(sx(-1), sy(13), sr(5.5), sr(4.5), '#f7f2e8');
+      p.ellipse(sx(-4), sy(11.5), sr(4.0), sr(3.6), '#fffdf7');
+      p.ellipse(sx(2), sy(12), sr(4.2), sr(3.6), '#fffdf7');
+      // Dark face + cute floppy ears + wool crown
+      p.ellipse(sx(7.5), sy(11.5), sr(3.8), sr(3.4), '#3d3633');
+      p.ellipse(sx(5.5), sy(13), sr(2.2), sr(1.3), '#524945');
+      p.ellipse(sx(6.8), sy(14.5), sr(2.6), sr(1.8), '#fffdf7');
+      p.px(sx(8.8), sy(12), '#ffffff');
+      p.px(sx(9.2), sy(12), '#171311');
+      p.outline('#211c1a');
+      break;
+    }
+
+    case 'pig': {
+      // Curly tail
+      p.px(sx(-9), sy(10), '#d66b7d');
+      p.px(sx(-10), sy(11), '#f294a4');
+      // Sturdy trotters
+      for (const lx of [-5.5, -2.5, 2.5, 5.5]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(5)), 2, Math.max(3, Math.round(5 * scale)), '#e08294');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1.5)), 2, 2, '#4a3538');
+      }
+      // Plump rosy body + Berkshire dark saddle spot
+      p.ellipse(sx(-0.5), sy(9.5), sr(8.2), sr(5.8), '#d97588');
+      p.ellipse(sx(-0.5), sy(10.5), sr(7.2), sr(4.8), '#f7a6b4');
+      p.ellipse(sx(-2.5), sy(11), sr(3.5), sr(2.8), '#594247');
+      // Head, floppy ears, oval snout
+      p.ellipse(sx(6.8), sy(11.5), sr(4.4), sr(4.0), '#f7a6b4');
+      p.ellipse(sx(5.5), sy(15.5), sr(2.0), sr(1.8), '#d97588');
+      p.ellipse(sx(10.5), sy(10.5), sr(2.4), sr(2.0), '#ffbdc8');
+      p.px(sx(10), sy(10.5), '#7a3342');
+      p.px(sx(11.2), sy(10.5), '#7a3342');
+      p.px(sx(7.8), sy(12.5), '#1c1214');
+      p.outline('#2b181d');
+      break;
+    }
+
+    case 'cow': {
+      // Sturdy legs & hooves
+      for (const lx of [-8, -4.5, 3.5, 7]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(7)), 3, Math.max(4, Math.round(7 * scale)), '#e8e2d5');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1.5)), 3, 2, '#332d29');
+      }
+      // Tail + pink udder
+      p.line(sx(-11), sy(13), sx(-13), sy(8), '#d9d2c5');
+      p.px(sx(-13), sy(7), '#2e2b29');
+      if (stage === 'mature') {
+        p.ellipse(sx(-3), sy(6.2), sr(3.4), sr(2.2), '#f5a9b8');
+      }
+      // Large dairy cow torso (white with iconic Holstein black spots)
+      p.ellipse(sx(-1), sy(12.5), sr(10.5), sr(6.8), '#ded7c8');
+      p.ellipse(sx(-1), sy(13.5), sr(9.6), sr(5.8), '#fcfaf2');
+      p.ellipse(sx(-5), sy(14.5), sr(4.2), sr(3.2), '#2b2b30');
+      p.ellipse(sx(2), sy(11.5), sr(3.6), sr(2.6), '#2b2b30');
+      // Head + pink muzzle + horns + brass cowbell
+      p.ellipse(sx(9.5), sy(16.5), sr(5.2), sr(4.6), '#fcfaf2');
+      p.ellipse(sx(8.2), sy(18), sr(2.8), sr(2.4), '#2b2b30');
+      p.ellipse(sx(12.8), sy(14.8), sr(3.2), sr(2.6), '#f5b0bd');
+      p.px(sx(12.2), sy(14.8), '#8a4654');
+      p.px(sx(13.8), sy(14.8), '#8a4654');
+      p.px(sx(10.5), sy(17.5), '#171412');
+      if (stage !== 'baby') {
+        p.rect(Math.round(sx(7)), Math.round(sy(21.5)), 2, 3, '#d6c39c');
+        p.rect(Math.round(sx(10.5)), Math.round(sy(21.5)), 2, 3, '#d6c39c');
+      }
+      if (stage === 'mature') {
+        // Golden meadow cowbell
+        p.rect(Math.round(sx(7)), Math.round(sy(11.5)), 3, 3, '#f2bd2e');
+        p.px(sx(8), sy(12.5), '#fff2a6');
+      }
+      p.outline('#1f1a18');
+      break;
+    }
+
+    case 'alpaca': {
+      // Slender golden legs
+      for (const lx of [-6.5, -3.5, 2.5, 5.5]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(7)), 2, Math.max(4, Math.round(7 * scale)), '#b58438');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1.5)), 2, 2, '#4a3518');
+      }
+      // Plush golden fleece body
+      p.ellipse(sx(-1.5), sy(12), sr(9.0), sr(5.8), '#c79238');
+      p.ellipse(sx(-1.5), sy(13), sr(8.2), sr(5.0), '#f0c467');
+      p.ellipse(sx(-3.5), sy(14), sr(4.5), sr(3.2), '#ffe39e');
+      // Tall graceful fluffy neck
+      p.ellipse(sx(6.5), sy(18.5), sr(3.6), sr(6.8), '#e6b450');
+      p.ellipse(sx(6.2), sy(19), sr(2.6), sr(5.8), '#fad67d');
+      // Cute head + tall perky ears
+      p.ellipse(sx(8.5), sy(24.5), sr(4.2), sr(3.4), '#fad67d');
+      p.ellipse(sx(11.2), sy(23.8), sr(2.2), sr(1.8), '#fff2cc');
+      p.ellipse(sx(6.5), sy(29), sr(1.5), sr(3.2), '#d9a443');
+      p.ellipse(sx(9.2), sy(29), sr(1.5), sr(3.2), '#f0c467');
+      p.px(sx(9.8), sy(25), '#1c1510');
+      p.outline('#291c0f');
+      break;
+    }
+
+    case 'donkey': {
+      // Sturdy grey legs
+      for (const lx of [-7.5, -4, 3.5, 7]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(7.5)), 3, Math.max(4, Math.round(7.5 * scale)), '#636873');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1.5)), 3, 2, '#282a30');
+      }
+      // Tail + sturdy pack donkey torso
+      p.line(sx(-10.5), sy(13), sx(-13), sy(7), '#525761');
+      p.ellipse(sx(-1), sy(12.5), sr(9.8), sr(5.8), '#666b78');
+      p.ellipse(sx(-1), sy(13.5), sr(8.8), sr(4.8), '#8a91a1');
+      p.ellipse(sx(-1), sy(10), sr(6.2), sr(2.5), '#b8bec9');
+      // Neck, dark mane, head, pale muzzle, long ears
+      p.ellipse(sx(7), sy(17), sr(4.0), sr(5.2), '#7c8291');
+      p.line(sx(4.5), sy(17), sx(6.5), sy(22.5), '#2f323b');
+      p.ellipse(sx(10), sy(21), sr(4.6), sr(3.4), '#8a91a1');
+      p.ellipse(sx(13.2), sy(19.8), sr(2.4), sr(2.0), '#d9dde6');
+      p.ellipse(sx(7.2), sy(26.5), sr(1.6), sr(4.5), '#666b78');
+      p.ellipse(sx(9.8), sy(26.2), sr(1.6), sr(4.2), '#8a91a1');
+      p.px(sx(10.8), sy(21.5), '#17181c');
+      p.outline('#1c1e24');
+      break;
+    }
+
+    case 'horse': {
+      // Majestic tall chestnut Shire horse with feathered white hooves
+      for (const lx of [-8, -4.5, 4, 7.5]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(9)), 3, Math.max(5, Math.round(9 * scale)), '#733519');
+        p.rect(Math.round(sx(lx)), Math.round(sy(3)), 3, 3, '#f2eadc');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1)), 3, 2, '#2b1d16');
+      }
+      // Flowing dark tail
+      p.ellipse(sx(-12), sy(13), sr(3.0), sr(6.5), '#2e1810');
+      p.ellipse(sx(-11.5), sy(14), sr(2.0), sr(5.0), '#4a2619');
+      // Powerful muscular torso
+      p.ellipse(sx(-1), sy(14.5), sr(10.5), sr(6.2), '#7d391b');
+      p.ellipse(sx(-1), sy(15.5), sr(9.5), sr(5.2), '#a85028');
+      p.ellipse(sx(-2), sy(16.5), sr(6.0), sr(3.2), '#c96c3a');
+      // Arched neck & flowing mane
+      p.ellipse(sx(7.5), sy(20), sr(4.2), sr(6.5), '#9c4722');
+      p.ellipse(sx(5), sy(21), sr(2.6), sr(6.0), '#2e1810');
+      // Noble head + white blaze + ears
+      p.ellipse(sx(11), sy(24.5), sr(5.2), sr(3.6), '#a85028');
+      p.line(sx(12), sy(26), sx(14.8), sy(23), '#fff7eb');
+      p.ellipse(sx(8.5), sy(28.5), sr(1.5), sr(2.8), '#7d391b');
+      p.ellipse(sx(10.8), sy(28.5), sr(1.5), sr(2.8), '#a85028');
+      p.px(sx(11.2), sy(25.2), '#17110d');
+      p.outline('#21130c');
+      break;
+    }
+
+    case 'buffalo': {
+      // Heavy sturdy legs
+      for (const lx of [-8.5, -4.5, 4, 8]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(7.5)), 3, Math.max(4, Math.round(7.5 * scale)), '#2e3340');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1.5)), 3, 2, '#171921');
+      }
+      // Massive broad water buffalo body & shoulder hump
+      p.ellipse(sx(-1), sy(13.5), sr(11.5), sr(7.2), '#2b303d');
+      p.ellipse(sx(1), sy(15.5), sr(9.5), sr(6.2), '#41495c');
+      p.ellipse(sx(2), sy(17), sr(6.5), sr(4.0), '#59637a');
+      // Heavy lowered head + sweeping crescent horns
+      p.ellipse(sx(10.5), sy(15), sr(5.4), sr(4.8), '#353b4a');
+      p.ellipse(sx(13.2), sy(13.5), sr(2.8), sr(2.4), '#515a6e');
+      if (stage !== 'baby') {
+        p.line(sx(8), sy(19), sx(4), sy(24), '#c4b89d');
+        p.line(sx(4), sy(24), sx(7), sy(26.5), '#ede4cf');
+        p.line(sx(11.5), sy(19), sx(15), sy(23.5), '#c4b89d');
+        p.line(sx(15), sy(23.5), sx(12.5), sy(26), '#ede4cf');
+      }
+      p.px(sx(11.8), sy(16), '#f5e8c4');
+      p.px(sx(12.2), sy(16), '#121318');
+      p.outline('#161820');
+      break;
+    }
+
+    case 'highlandbull':
+    default: {
+      // Champion shaggy Highland Bull with sweeping ivory horns & golden sash
+      for (const lx of [-8.5, -4.5, 4, 8]) {
+        p.rect(Math.round(sx(lx)), Math.round(sy(7.5)), 3, Math.max(4, Math.round(7.5 * scale)), '#703014');
+        p.rect(Math.round(sx(lx)), Math.round(sy(1.5)), 3, 2, '#29150c');
+      }
+      // Shaggy russet-amber coat
+      p.ellipse(sx(-1), sy(13.5), sr(11.5), sr(7.4), '#7a3314');
+      p.ellipse(sx(-1), sy(15), sr(10.4), sr(6.2), '#b34f1e');
+      p.ellipse(sx(0), sy(16.5), sr(8.2), sr(4.6), '#d97230');
+      // Shaggy fringe tufts along belly
+      for (let fx = -8; fx <= 6; fx += 3) {
+        p.rect(Math.round(sx(fx)), Math.round(sy(8)), 2, 3, '#8f3d18');
+      }
+      // Champion golden ribbon on mature bull
+      if (stage === 'mature') {
+        p.rect(Math.round(sx(3)), Math.round(sy(18)), 3, 7, '#f5c23b');
+        p.rect(Math.round(sx(4)), Math.round(sy(18)), 1, 7, '#fff29e');
+      }
+      // Big shaggy head + sweeping ivory horns + nose ring
+      p.ellipse(sx(10), sy(16.5), sr(5.8), sr(5.2), '#9c4319');
+      p.ellipse(sx(10), sy(18.5), sr(5.2), sr(3.2), '#d97230');
+      p.ellipse(sx(12.8), sy(14), sr(2.8), sr(2.2), '#692b12');
+      if (stage !== 'baby') {
+        p.line(sx(7), sy(20.5), sx(2.5), sy(25.5), '#ebe2cc');
+        p.line(sx(2.5), sy(25.5), sx(4), sy(28.5), '#fffaf0');
+        p.line(sx(12.5), sy(20.5), sx(17), sy(25.5), '#ebe2cc');
+        p.line(sx(17), sy(25.5), sx(15.5), sy(28.5), '#fffaf0');
+      }
+      if (stage === 'mature') {
+        p.ellipse(sx(13.5), sy(12.2), 1.6, 1.6, '#ffd447');
+      }
+      p.px(sx(11.5), sy(16.5), '#1c110b');
+      p.outline('#24120a');
+      break;
+    }
+  }
+
+  const url = p.toDataURL();
+  if (url) spriteCache.set(key, url);
+  return url;
+}
+

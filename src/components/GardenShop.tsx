@@ -5,39 +5,65 @@ import {
   Clock,
   FlaskConical,
   Grid2x2,
+  Home,
   Lock,
   MapPin,
   Maximize2,
+  PawPrint,
   Sprout,
   Unlock,
 } from 'lucide-react';
 import {
+  ANIMAL_CATALOG,
+  areBarnsUnlocked,
+  BARN_CATALOG,
+  BARN_UNLOCK_FARM_COUNT,
+  canBarnHouseAnimal,
   EXPANSION_TIERS,
   FARM_ESTATES,
   formatCurrency,
   formatDuration,
+  getBarnById,
   getCropGrowthState,
+  getEffectiveAnimals,
+  getEffectiveBarnCost,
   getEffectiveChemicals,
   getEffectiveExpansionCost,
   getEffectiveFarmUnlockCost,
   getEffectiveSeeds,
+  getMinBarnForTier,
+  getOwnedBarnPlots,
+  hasAnyBarn,
   isChemicalUnlocked,
   isSeedUnlocked,
 } from '../game/catalog';
-import { GlobalGameSettings, PlayerFarm, SeedFootprint } from '../game/types';
-import { ChemicalArtwork, PlantArtwork } from './PlantArtwork';
+import {
+  BarnTier,
+  GlobalGameSettings,
+  PlayerFarm,
+  SeedFootprint,
+  ShopSubTab,
+} from '../game/types';
+import {
+  AnimalArtwork,
+  BarnArtwork,
+  ChemicalArtwork,
+  PlantArtwork,
+} from './PlantArtwork';
 
 interface GardenShopProps {
   farm: PlayerFarm;
   settings: GlobalGameSettings;
   now: number;
-  initialSubTab?: 'seeds' | 'chemicals' | 'land' | 'farms';
+  initialSubTab?: ShopSubTab;
   onBuySeed: (seedId: string, quantity: number) => void;
   onUnlockSeed: (seedId: string) => void;
   onBuyChemical: (chemicalId: string, quantity: number) => void;
   onUnlockChemical: (chemicalId: string) => void;
   onExpandLand: () => void;
   onBuyFarm: (estateId: string) => void;
+  onBuyBarn: (plotIndex: number, barnId: string) => void;
+  onBuyAnimal: (plotIndex: number, animalId: string, quantity: number) => void;
   onSwitchFarm: (plotIndex: number, jumpToFarmTab?: boolean) => void;
   onJumpToPlant: (seedId: string) => void;
   onJumpToChemical: (chemicalId: string) => void;
@@ -54,17 +80,58 @@ export const GardenShop: React.FC<GardenShopProps> = ({
   onUnlockChemical,
   onExpandLand,
   onBuyFarm,
+  onBuyBarn,
+  onBuyAnimal,
   onSwitchFarm,
   onJumpToPlant,
   onJumpToChemical,
 }) => {
-  const [subTab, setSubTab] = useState<'seeds' | 'chemicals' | 'land' | 'farms'>(initialSubTab);
+  const [subTab, setSubTab] = useState<ShopSubTab>(initialSubTab);
   const [footprintFilter, setFootprintFilter] = useState<'all' | SeedFootprint>('all');
   const [unlockFilter, setUnlockFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
+  const [animalTierFilter, setAnimalTierFilter] = useState<'all' | BarnTier>('all');
+  const [barnTargetPlotIdx, setBarnTargetPlotIdx] = useState<number>(farm.activeFarmIndex || 0);
+  const [animalTargetPlotIdx, setAnimalTargetPlotIdx] = useState<number>(
+    farm.activeFarmIndex || 0
+  );
 
   useEffect(() => {
     setSubTab(initialSubTab);
   }, [initialSubTab]);
+
+  const plots = farm.farmPlots || [];
+  const barnsUnlocked = areBarnsUnlocked(farm);
+  const ownedBarnPlots = useMemo(() => getOwnedBarnPlots(farm), [farm]);
+  const playerHasBarn = hasAnyBarn(farm);
+
+  // Keep barn target plot valid
+  useEffect(() => {
+    if (barnTargetPlotIdx < 0 || barnTargetPlotIdx >= plots.length) {
+      setBarnTargetPlotIdx(farm.activeFarmIndex || 0);
+    }
+  }, [barnTargetPlotIdx, plots.length, farm.activeFarmIndex]);
+
+  // Keep animal target plot pointing to an owned barn (preferring active farm if it has one)
+  useEffect(() => {
+    if (ownedBarnPlots.length === 0) return;
+    const stillValid = ownedBarnPlots.some((e) => e.plotIndex === animalTargetPlotIdx);
+    if (!stillValid) {
+      const activeHasBarn = ownedBarnPlots.find((e) => e.plotIndex === farm.activeFarmIndex);
+      setAnimalTargetPlotIdx(activeHasBarn ? activeHasBarn.plotIndex : ownedBarnPlots[0].plotIndex);
+    }
+  }, [ownedBarnPlots, animalTargetPlotIdx, farm.activeFarmIndex]);
+
+  // When switching into Animals or Barns tab from a specific farm, default to active farm
+  useEffect(() => {
+    if (subTab === 'barns') {
+      setBarnTargetPlotIdx(farm.activeFarmIndex || 0);
+    } else if (subTab === 'animals' && ownedBarnPlots.length > 0) {
+      const activeHasBarn = ownedBarnPlots.find((e) => e.plotIndex === farm.activeFarmIndex);
+      if (activeHasBarn) {
+        setAnimalTargetPlotIdx(activeHasBarn.plotIndex);
+      }
+    }
+  }, [subTab, farm.activeFarmIndex, ownedBarnPlots]);
 
   const seeds = useMemo(
     () => getEffectiveSeeds(settings).filter((s) => s.enabled),
@@ -93,6 +160,15 @@ export const GardenShop: React.FC<GardenShopProps> = ({
     [chemicals, farm]
   );
 
+  const effectiveAnimals = useMemo(() => getEffectiveAnimals(settings), [settings]);
+  const filteredAnimals = useMemo(
+    () =>
+      effectiveAnimals.filter((a) =>
+        animalTierFilter === 'all' ? true : a.minBarnTier === animalTierFilter
+      ),
+    [effectiveAnimals, animalTierFilter]
+  );
+
   const ownedPlotsById = useMemo(() => {
     const map = new Map<string, { plotIndex: number; plot: PlayerFarm['farmPlots'][number] }>();
     (farm.farmPlots || []).forEach((plot, idx) => {
@@ -117,8 +193,8 @@ export const GardenShop: React.FC<GardenShopProps> = ({
         <div>
           <h1 className="page-title">Garden Shop</h1>
           <p className="page-subtitle">
-            Stock seeds, unlock growth tonics, expand your current plot, or buy up to 10
-            distinct named farms.
+            Stock seeds, unlock growth tonics, expand land, buy estates, build barns, and raise
+            livestock.
           </p>
         </div>
 
@@ -165,7 +241,33 @@ export const GardenShop: React.FC<GardenShopProps> = ({
             onClick={() => setSubTab('farms')}
           >
             <MapPin size={16} />
-            Farms ({(farm.farmPlots || []).length || 1}/{FARM_ESTATES.length})
+            Farms ({plots.length || 1}/{FARM_ESTATES.length})
+          </button>
+          <button
+            id="shop-tab-barns"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'barns'}
+            className={`subtab-btn ${subTab === 'barns' ? 'active' : ''} ${
+              !barnsUnlocked ? 'is-tab-locked' : ''
+            }`}
+            onClick={() => setSubTab('barns')}
+          >
+            {barnsUnlocked ? <Home size={16} /> : <Lock size={14} />}
+            Barns{ownedBarnPlots.length > 0 ? ` (${ownedBarnPlots.length})` : ''}
+          </button>
+          <button
+            id="shop-tab-animals"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'animals'}
+            className={`subtab-btn ${subTab === 'animals' ? 'active' : ''} ${
+              !playerHasBarn ? 'is-tab-locked' : ''
+            }`}
+            onClick={() => setSubTab('animals')}
+          >
+            {playerHasBarn ? <PawPrint size={16} /> : <Lock size={14} />}
+            Animals
           </button>
         </div>
       </div>
@@ -702,6 +804,488 @@ export const GardenShop: React.FC<GardenShopProps> = ({
               );
             })}
           </div>
+        </>
+      )}
+
+      {subTab === 'barns' && (
+        <>
+          {!barnsUnlocked ? (
+            <div className="shop-unlock-banner" role="region" aria-label="Barns Locked">
+              <div className="shop-unlock-banner-copy">
+                <span className="eyebrow">
+                  <Lock size={13} /> Unlock Milestone
+                </span>
+                <h2>Barns Unlock at Your 3rd Farm</h2>
+                <p>
+                  You currently own <strong>{plots.length}</strong> of{' '}
+                  <strong>{BARN_UNLOCK_FARM_COUNT}</strong> required farms. Buy your third farm
+                  estate to unlock barns of different sizes and start raising livestock!
+                </p>
+                <div className="land-savings-wrap" style={{ maxWidth: 360, marginTop: 12 }}>
+                  <div className="land-savings-row">
+                    <span>Farms Owned</span>
+                    <strong>
+                      {plots.length} / {BARN_UNLOCK_FARM_COUNT}
+                    </strong>
+                  </div>
+                  <div className="progress-bar-track">
+                    <div
+                      className="progress-bar-fill"
+                      style={{
+                        width: `${Math.min(100, (plots.length / BARN_UNLOCK_FARM_COUNT) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+              <button
+                id="btn-shop-barns-go-farms"
+                type="button"
+                className="btn btn-harvest"
+                onClick={() => setSubTab('farms')}
+              >
+                <MapPin size={16} />
+                Browse Farms <ArrowRight size={15} />
+              </button>
+            </div>
+          ) : (
+            <div className="barn-target-strip" role="region" aria-label="Select Farm for Barn">
+              <span className="filter-label">
+                <Home size={15} /> Build / Upgrade on:
+              </span>
+              <div className="barn-target-pills">
+                {plots.map((plot, idx) => {
+                  const plotBarn = getBarnById(plot.barnId);
+                  const isSelected = idx === barnTargetPlotIdx;
+                  return (
+                    <button
+                      key={plot.id}
+                      id={`barn-target-farm-${plot.id}`}
+                      type="button"
+                      className={`filter-pill ${isSelected ? 'active' : ''}`}
+                      onClick={() => setBarnTargetPlotIdx(idx)}
+                    >
+                      {plot.name}
+                      {plotBarn ? ` · T${plotBarn.tier}` : ' · No Barn'}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="unlock-progress-pill">
+                Barns Built: {ownedBarnPlots.length}/{plots.length}
+              </span>
+            </div>
+          )}
+
+          {(() => {
+            const targetPlot = plots[barnTargetPlotIdx] || plots[0];
+            const currentBarn = getBarnById(targetPlot?.barnId);
+            const currentAnimalCount = targetPlot?.raisedAnimals?.length || 0;
+
+            return (
+              <div className="catalog-grid">
+                {BARN_CATALOG.map((barn) => {
+                  const cost = getEffectiveBarnCost(barn, settings);
+                  const canAfford = farm.money >= cost;
+                  const isCurrentOnPlot = barnsUnlocked && currentBarn?.id === barn.id;
+                  const isSmallerThanOwned =
+                    barnsUnlocked && Boolean(currentBarn && currentBarn.tier > barn.tier);
+                  const isUpgrade =
+                    barnsUnlocked && Boolean(currentBarn && barn.tier > currentBarn.tier);
+
+                  const tierAnimals = ANIMAL_CATALOG.filter((a) => a.minBarnTier === barn.tier);
+                  const lockedAboveAnimals = ANIMAL_CATALOG.filter(
+                    (a) => a.minBarnTier > barn.tier
+                  );
+
+                  return (
+                    <article
+                      key={barn.id}
+                      className={`catalog-card ${
+                        !barnsUnlocked
+                          ? 'is-locked'
+                          : isCurrentOnPlot
+                          ? 'is-active-farm'
+                          : ''
+                      }`}
+                    >
+                      <div className="catalog-card-top">
+                        <div className="catalog-art-box">
+                          <BarnArtwork barnId={barn.id} size={60} />
+                          {!barnsUnlocked && (
+                            <span className="catalog-art-lock" aria-hidden="true">
+                              <Lock size={13} />
+                            </span>
+                          )}
+                        </div>
+                        <div className="catalog-info">
+                          <div className="catalog-title-row">
+                            <h3>{barn.name}</h3>
+                            <span className={`footprint-tag barn-tier-badge-t${barn.tier}`}>
+                              Tier {barn.tier}
+                            </span>
+                          </div>
+                          <p className="catalog-tagline">{barn.tagline}</p>
+                          <div className="catalog-metrics">
+                            <span>
+                              Capacity: <strong>{barn.capacity} animals</strong>
+                            </span>
+                            <span>
+                              Price: <strong>{formatCurrency(cost)}</strong>
+                            </span>
+                          </div>
+                          <div className="barn-compat-notes">
+                            <span className="barn-compat-allow">
+                              Unlocks: {tierAnimals.map((a) => a.name).join(', ')}
+                            </span>
+                            {lockedAboveAnimals.length > 0 && (
+                              <span className="barn-compat-limit">
+                                Cannot house:{' '}
+                                {lockedAboveAnimals
+                                  .slice(0, 3)
+                                  .map((a) => a.name)
+                                  .join(', ')}
+                                {lockedAboveAnimals.length > 3 ? ' & more' : ''}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="catalog-card-footer">
+                        {!barnsUnlocked ? (
+                          <>
+                            <span className="locked-pill">
+                              <Lock size={12} /> Requires {BARN_UNLOCK_FARM_COUNT} Farms
+                            </span>
+                            <div className="catalog-actions">
+                              <button
+                                type="button"
+                                className="btn btn-soft btn-sm"
+                                disabled
+                              >
+                                <Lock size={13} /> {formatCurrency(cost)}
+                              </button>
+                            </div>
+                          </>
+                        ) : isCurrentOnPlot ? (
+                          <>
+                            <span className="owned-pill farm-active-pill">
+                              Built on {targetPlot.name} ({currentAnimalCount}/{barn.capacity})
+                            </span>
+                            <div className="catalog-actions">
+                              <button
+                                type="button"
+                                className="btn btn-soft btn-sm"
+                                onClick={() => onSwitchFarm(barnTargetPlotIdx, true)}
+                              >
+                                Open Barn <ArrowRight size={13} />
+                              </button>
+                            </div>
+                          </>
+                        ) : isSmallerThanOwned ? (
+                          <>
+                            <span className="owned-pill">
+                              {targetPlot.name} already has {currentBarn?.name}
+                            </span>
+                            <div className="catalog-actions">
+                              <button type="button" className="btn btn-soft btn-sm" disabled>
+                                Bigger Barn Owned
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <span className="owned-pill">
+                              {isUpgrade
+                                ? `Keeps all ${currentAnimalCount} animals`
+                                : `For ${targetPlot.name}`}
+                            </span>
+                            <div className="catalog-actions">
+                              <button
+                                id={`buy-barn-${barn.id}`}
+                                type="button"
+                                className={`btn btn-sm ${
+                                  canAfford ? 'btn-harvest' : 'btn-soft'
+                                }`}
+                                disabled={!canAfford}
+                                onClick={() => onBuyBarn(barnTargetPlotIdx, barn.id)}
+                              >
+                                <Home size={13} />
+                                {isUpgrade ? 'Upgrade' : 'Build'} · {formatCurrency(cost)}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </>
+      )}
+
+      {subTab === 'animals' && (
+        <>
+          {!playerHasBarn ? (
+            <div className="shop-unlock-banner" role="region" aria-label="Animals Locked">
+              <div className="shop-unlock-banner-copy">
+                <span className="eyebrow">
+                  <Lock size={13} /> Barn Required
+                </span>
+                <h2>Buy a Barn First to Unlock Animals</h2>
+                <p>
+                  {!barnsUnlocked
+                    ? `Animals require a barn to live and grow in. Buy your ${BARN_UNLOCK_FARM_COUNT}rd farm first (${plots.length}/${BARN_UNLOCK_FARM_COUNT} owned), then build a barn!`
+                    : 'Build any barn on one of your farms to start buying and raising livestock for big coin payouts.'}
+                </p>
+              </div>
+              <button
+                id="btn-shop-animals-unlock-cta"
+                type="button"
+                className="btn btn-harvest"
+                onClick={() => setSubTab(barnsUnlocked ? 'barns' : 'farms')}
+              >
+                {barnsUnlocked ? (
+                  <>
+                    <Home size={16} /> Go to Barns <ArrowRight size={15} />
+                  </>
+                ) : (
+                  <>
+                    <MapPin size={16} /> Go to Farms ({plots.length}/{BARN_UNLOCK_FARM_COUNT}){' '}
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="barn-target-strip" role="region" aria-label="Select Target Barn">
+                <span className="filter-label">
+                  <Home size={15} /> Raising in:
+                </span>
+                <div className="barn-target-pills">
+                  {ownedBarnPlots.map((entry) => {
+                    const used = entry.plot.raisedAnimals?.length || 0;
+                    const isSelected = entry.plotIndex === animalTargetPlotIdx;
+                    return (
+                      <button
+                        key={entry.plot.id}
+                        id={`animal-target-barn-${entry.plot.id}`}
+                        type="button"
+                        className={`filter-pill ${isSelected ? 'active' : ''}`}
+                        onClick={() => setAnimalTargetPlotIdx(entry.plotIndex)}
+                      >
+                        {entry.plot.name} · T{entry.barn.tier} ({used}/{entry.barn.capacity})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="filter-row">
+                <span className="filter-label">
+                  <PawPrint size={15} /> Barn Tier:
+                </span>
+                {(['all', 1, 2, 3, 4] as const).map((tier) => (
+                  <button
+                    key={String(tier)}
+                    type="button"
+                    className={`filter-pill ${animalTierFilter === tier ? 'active' : ''}`}
+                    onClick={() => setAnimalTierFilter(tier)}
+                  >
+                    {tier === 'all' ? 'All Tiers' : `Tier ${tier}`}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {(() => {
+            const targetEntry =
+              ownedBarnPlots.find((e) => e.plotIndex === animalTargetPlotIdx) ||
+              ownedBarnPlots[0] ||
+              null;
+            const targetBarn = targetEntry?.barn;
+            const targetPlot = targetEntry?.plot;
+            const targetAnimals = targetPlot?.raisedAnimals || [];
+            const openStalls = targetBarn
+              ? Math.max(0, targetBarn.capacity - targetAnimals.length)
+              : 0;
+
+            return (
+              <div className="catalog-grid">
+                {filteredAnimals.map((animal) => {
+                  const minBarn = getMinBarnForTier(animal.minBarnTier);
+                  const profit = animal.sellValue - animal.buyCost;
+                  const barnSupports = canBarnHouseAnimal(targetBarn, animal);
+                  const compatibleOtherEntry = !barnSupports
+                    ? ownedBarnPlots.find((e) => canBarnHouseAnimal(e.barn, animal))
+                    : undefined;
+                  const countInTarget = targetAnimals.filter(
+                    (a) => a.animalId === animal.id
+                  ).length;
+
+                  const canBuy1 =
+                    playerHasBarn &&
+                    barnSupports &&
+                    openStalls >= 1 &&
+                    farm.money >= animal.buyCost;
+                  const multiQty = Math.min(3, openStalls);
+                  const canBuyMulti =
+                    playerHasBarn &&
+                    barnSupports &&
+                    multiQty >= 2 &&
+                    farm.money >= animal.buyCost * multiQty;
+
+                  const isLockedCard = !playerHasBarn || (!barnSupports && !compatibleOtherEntry);
+
+                  return (
+                    <article
+                      key={animal.id}
+                      className={`catalog-card ${isLockedCard ? 'is-locked' : ''}`}
+                    >
+                      <div className="catalog-card-top">
+                        <div className="catalog-art-box">
+                          <AnimalArtwork animalId={animal.id} stage="mature" size={58} />
+                          {isLockedCard && (
+                            <span className="catalog-art-lock" aria-hidden="true">
+                              <Lock size={13} />
+                            </span>
+                          )}
+                        </div>
+                        <div className="catalog-info">
+                          <div className="catalog-title-row">
+                            <h3>{animal.name}</h3>
+                            <span
+                              className={`footprint-tag barn-tier-badge-t${animal.minBarnTier}`}
+                            >
+                              Tier {animal.minBarnTier}+
+                            </span>
+                          </div>
+                          <p className="catalog-tagline">{animal.tagline}</p>
+                          <div className="catalog-metrics">
+                            <span>
+                              <Clock size={13} /> {formatDuration(animal.growSeconds * 1000)}
+                            </span>
+                            <span>
+                              Cost: <strong>{formatCurrency(animal.buyCost)}</strong>
+                            </span>
+                            <span>
+                              Sells: <strong>{formatCurrency(animal.sellValue)}</strong>
+                            </span>
+                            <span className="metric-profit">
+                              Net: {profit >= 0 ? '+' : ''}
+                              {formatCurrency(profit)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="catalog-card-footer">
+                        {!playerHasBarn ? (
+                          <>
+                            <span className="locked-pill">
+                              <Lock size={12} /> Needs {minBarn.name}+
+                            </span>
+                            <div className="catalog-actions">
+                              <button type="button" className="btn btn-soft btn-sm" disabled>
+                                Build Barn First
+                              </button>
+                            </div>
+                          </>
+                        ) : !barnSupports ? (
+                          compatibleOtherEntry ? (
+                            <>
+                              <span className="locked-pill">
+                                Too large for {targetBarn?.name}
+                              </span>
+                              <div className="catalog-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-soft btn-sm"
+                                  onClick={() =>
+                                    setAnimalTargetPlotIdx(compatibleOtherEntry.plotIndex)
+                                  }
+                                >
+                                  Use {compatibleOtherEntry.plot.name} <ArrowRight size={13} />
+                                </button>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <span className="locked-pill">
+                                <Lock size={12} /> Needs {minBarn.name} (T{animal.minBarnTier}+)
+                              </span>
+                              <div className="catalog-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-soft btn-sm"
+                                  onClick={() => setSubTab('barns')}
+                                >
+                                  Upgrade Barn <ArrowRight size={13} />
+                                </button>
+                              </div>
+                            </>
+                          )
+                        ) : openStalls <= 0 ? (
+                          <>
+                            <span className="locked-pill">
+                              {targetPlot?.name} Barn Full ({targetAnimals.length}/
+                              {targetBarn?.capacity})
+                            </span>
+                            <div className="catalog-actions">
+                              <button
+                                type="button"
+                                className="btn btn-soft btn-sm"
+                                onClick={() => setSubTab('barns')}
+                              >
+                                Bigger Barn <ArrowRight size={13} />
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <span className="owned-pill">
+                              In Barn: {countInTarget} · {openStalls} open
+                            </span>
+                            <div className="catalog-actions">
+                              <button
+                                id={`buy-animal-${animal.id}-1`}
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                disabled={!canBuy1}
+                                onClick={() =>
+                                  onBuyAnimal(targetEntry!.plotIndex, animal.id, 1)
+                                }
+                              >
+                                Buy 1 · {formatCurrency(animal.buyCost)}
+                              </button>
+                              {multiQty >= 2 && (
+                                <button
+                                  id={`buy-animal-${animal.id}-multi`}
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  disabled={!canBuyMulti}
+                                  onClick={() =>
+                                    onBuyAnimal(targetEntry!.plotIndex, animal.id, multiQty)
+                                  }
+                                >
+                                  ×{multiQty} · {formatCurrency(animal.buyCost * multiQty)}
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </>
       )}
     </section>

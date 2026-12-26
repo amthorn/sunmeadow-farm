@@ -2310,3 +2310,450 @@ input {
     align-items: stretch;
   }
 }
+
+/* =========================================================
+   BARNS & LIVESTOCK YARD (32-BIT RETRO STYLE)
+   ========================================================= */
+.farm-plot-barn-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border-pixel);
+  background: #b83d2d;
+  color: #fff6e0;
+}
+
+.subtab-btn.is-tab-locked {
+  opacity: 0.82;
+}
+
+.barn-locked-card,
+.barn-empty-cta-card {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  background-color: var(--bg-card);
+  background-image: var(--parchment-grain);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pixel-sm), var(--retro-bevel);
+}
+
+.barn-locked-card {
+  border-style: dashed;
+  background-color: #f0e4c8;
+}
+
+.barn-locked-left,
+.barn-empty-cta-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 320px;
+}
+
+.barn-locked-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: #3b2416;
+  color: #ffe27a;
+  border: 2.5px solid var(--border-pixel);
+  box-shadow: 0 3px 0 var(--border-pixel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.barn-empty-art-preview {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #98d463 0%, #6eb03e 100%);
+  border: 2.5px solid var(--border-pixel);
+  box-shadow: 0 3px 0 var(--border-pixel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.barn-locked-card h3,
+.barn-empty-cta-card h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+}
+
+.barn-locked-card p,
+.barn-empty-cta-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.barn-other-farms-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+/* Active Barn Yard Panel */
+.barn-yard-panel {
+  margin-top: 20px;
+  padding: 18px 20px 20px;
+  background-color: var(--bg-card);
+  background-image: var(--parchment-grain);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pixel-md), var(--retro-bevel);
+}
+
+.barn-yard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.barn-yard-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.barn-yard-art-badge {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #8fd354 0%, #63a334 100%);
+  border: 3px solid var(--border-pixel);
+  box-shadow: 0 3px 0 var(--border-pixel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.barn-tier-chip {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #2b1a04;
+  color: #ffe27a;
+  border: 2px solid var(--border-pixel);
+  border-radius: 2px;
+  padding: 1px 5px;
+}
+
+.barn-yard-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.barn-yard-title-row h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+}
+
+.barn-capacity-pill {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--gold-100);
+  color: #4a2e02;
+  border: 2px solid var(--border-pixel);
+  border-radius: var(--radius-xs);
+  padding: 2px 8px;
+}
+
+.barn-yard-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+}
+
+.barn-yard-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.barn-sell-now-bar {
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+
+/* Cozy Fenced Paddock Grid of Animal Stalls */
+.barn-stalls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+  gap: 10px;
+  padding: 12px;
+  background: linear-gradient(180deg, #74b046 0%, #5c9434 100%);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 3px #a87243, inset 0 0 0 5px #5c361a;
+}
+
+.barn-stall-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 118px;
+  padding: 10px 8px 8px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-pixel);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: transform 0.08s steps(2, end), filter 0.1s ease;
+}
+
+.barn-stall-card:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+}
+
+.barn-stall-card.occupied {
+  background: linear-gradient(180deg, #f5e6c4 0%, #e0c794 100%);
+  box-shadow: 0 3px 0 var(--border-pixel), inset 2px 2px 0 rgba(255, 255, 255, 0.65);
+}
+
+.barn-stall-card.occupied.is-mature {
+  background: linear-gradient(180deg, #fff4bd 0%, #f5cd58 100%);
+  box-shadow: 0 3px 0 var(--border-pixel), inset 0 0 0 2px #fff8d6;
+}
+
+.barn-stall-card.occupied.is-inspected {
+  box-shadow: 0 3px 0 var(--border-pixel), 0 0 0 3px #ffffff;
+}
+
+.barn-stall-card.empty {
+  background: rgba(240, 214, 152, 0.58);
+  border-style: dashed;
+  border-color: #4a2d16;
+  justify-content: center;
+  color: #3b2310;
+}
+
+.barn-stall-card.empty:hover {
+  background: rgba(255, 240, 194, 0.85);
+}
+
+.barn-stall-plus {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-xs);
+  background: #fbf4df;
+  border: 2px solid var(--border-pixel);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.barn-stall-empty-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.barn-stall-payout-tag {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #f7be2d;
+  color: #2d1b04;
+  border: 2px solid var(--border-pixel);
+  border-radius: 3px;
+  padding: 1px 6px;
+  box-shadow: 0 2px 0 var(--border-pixel);
+}
+
+.barn-stall-sprite-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+}
+
+.barn-stall-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  text-align: center;
+  line-height: 1.15;
+}
+
+.barn-stall-ready-hint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #6b3d06;
+  background: rgba(255, 255, 255, 0.65);
+  border-radius: 2px;
+  padding: 1px 5px;
+}
+
+.barn-stall-progress {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.barn-stall-bar-track {
+  width: 100%;
+  height: 7px;
+  background: #2c1a0e;
+  border: 1.5px solid var(--border-pixel);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.barn-stall-bar-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #9ef063 0%, #52b346 100%);
+}
+
+.barn-stall-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #3b2416;
+}
+
+.barn-animal-inspector {
+  margin-top: 14px;
+}
+
+.barn-inspector-note {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+/* Shop Unlock Banner & Barn Target Selector */
+.shop-unlock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  background: linear-gradient(180deg, #fff6cf 0%, #f0da9a 100%);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pixel-sm), var(--retro-bevel);
+}
+
+.shop-unlock-banner-copy {
+  flex: 1 1 320px;
+}
+
+.shop-unlock-banner h2 {
+  margin: 6px 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+}
+
+.shop-unlock-banner p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
+}
+
+.barn-target-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--border-pixel);
+}
+
+.barn-target-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.barn-compat-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+
+.barn-compat-allow {
+  color: var(--forest-700);
+  font-weight: 700;
+}
+
+.barn-compat-limit {
+  color: var(--terracotta-600);
+  font-weight: 600;
+}
+
+.barn-tier-badge-t1 {
+  background: #f5e2c4;
+  color: #5c3610;
+}
+
+.barn-tier-badge-t2 {
+  background: #fbdada;
+  color: #7d1e17;
+}
+
+.barn-tier-badge-t3 {
+  background: #dce8fc;
+  color: #1c3d75;
+}
+
+.barn-tier-badge-t4 {
+  background: #f3dcfa;
+  color: #5c196e;
+}
+

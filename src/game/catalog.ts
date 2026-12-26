@@ -1,7 +1,11 @@
 import {
+  AnimalDefinition,
+  BarnDefinition,
+  BarnTier,
   ChemicalDefinition,
   DailyAdventureDefinition,
   DailyAdventureProgress,
+  EffectiveAnimal,
   EffectiveChemical,
   EffectiveSeed,
   ExpansionTier,
@@ -11,6 +15,7 @@ import {
   GlobalGameSettings,
   PlantedCrop,
   PlayerFarm,
+  RaisedAnimal,
   SeedDefinition,
 } from './types';
 
@@ -1243,6 +1248,304 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
 
 export const VALID_FARM_ESTATE_IDS = new Set(FARM_ESTATES.map((f) => f.id));
 
+export const BARN_UNLOCK_FARM_COUNT = 3;
+
+export const BARN_CATALOG: BarnDefinition[] = [
+  {
+    id: 'small_coop',
+    name: 'Small Coop Barn',
+    tagline: 'A cozy timber coop for small farmyard critters (Chickens, Ducks & Rabbits).',
+    tier: 1,
+    capacity: 4,
+    cost: 75000,
+    accentColor: '#C47E3E',
+  },
+  {
+    id: 'timber_barn',
+    name: 'Timber Homestead Barn',
+    tagline: 'Sturdy red-plank barn adding pens for Goats, Sheep & Pigs.',
+    tier: 2,
+    capacity: 8,
+    cost: 280000,
+    accentColor: '#B83D2D',
+  },
+  {
+    id: 'pasture_barn',
+    name: 'Pasture Dairy Barn',
+    tagline: 'Spacious gambrel-roof barn built for Dairy Cows, Alpacas & Donkeys.',
+    tier: 3,
+    capacity: 14,
+    cost: 950000,
+    accentColor: '#962B24',
+  },
+  {
+    id: 'grand_barn',
+    name: 'Grand Estate Barn',
+    tagline: 'Monumental ranch hall capable of housing Shire Horses, Buffalo & Prize Bulls.',
+    tier: 4,
+    capacity: 24,
+    cost: 3500000,
+    accentColor: '#7A2034',
+  },
+];
+
+export const ANIMAL_CATALOG: AnimalDefinition[] = [
+  // Tier 1: Small Coop Barn+
+  {
+    id: 'chicken',
+    name: 'Farm Chicken',
+    tagline: 'Cheerful speckled hen that grows plump on meadow grain.',
+    minBarnTier: 1,
+    buyCost: 8000,
+    sellValue: 26000,
+    growSeconds: 1800, // 30m
+    accentColor: '#E59A2E',
+  },
+  {
+    id: 'duck',
+    name: 'Meadow Duck',
+    tagline: 'Glossy-feathered pond duck prized at village markets.',
+    minBarnTier: 1,
+    buyCost: 14000,
+    sellValue: 48000,
+    growSeconds: 3600, // 1h
+    accentColor: '#2E8A5E',
+  },
+  {
+    id: 'rabbit',
+    name: 'Angora Rabbit',
+    tagline: 'Fluffy heirloom rabbit yielding premium market coin.',
+    minBarnTier: 1,
+    buyCost: 24000,
+    sellValue: 84000,
+    growSeconds: 7200, // 2h
+    accentColor: '#D699A8',
+  },
+
+  // Tier 2: Timber Homestead Barn+
+  {
+    id: 'goat',
+    name: 'Alpine Goat',
+    tagline: 'Nimble bearded goat prized by mountain creameries.',
+    minBarnTier: 2,
+    buyCost: 45000,
+    sellValue: 165000,
+    growSeconds: 14400, // 4h
+    accentColor: '#9C8162',
+  },
+  {
+    id: 'sheep',
+    name: 'Merino Sheep',
+    tagline: 'Thick-fleeced heritage sheep fetching rich wool-fair coin.',
+    minBarnTier: 2,
+    buyCost: 78000,
+    sellValue: 295000,
+    growSeconds: 21600, // 6h
+    accentColor: '#8B9AA6',
+  },
+  {
+    id: 'pig',
+    name: 'Berkshire Pig',
+    tagline: 'Hearty spotted hog raised for grand harvest auctions.',
+    minBarnTier: 2,
+    buyCost: 125000,
+    sellValue: 485000,
+    growSeconds: 28800, // 8h
+    accentColor: '#E07E8E',
+  },
+
+  // Tier 3: Pasture Dairy Barn+
+  {
+    id: 'cow',
+    name: 'Dairy Cow',
+    tagline: 'Classic spotted dairy cow — too large for small or timber barns.',
+    minBarnTier: 3,
+    buyCost: 220000,
+    sellValue: 890000,
+    growSeconds: 43200, // 12h
+    accentColor: '#4A5568',
+  },
+  {
+    id: 'alpaca',
+    name: 'Golden Alpaca',
+    tagline: 'Velvety highland alpaca prized for luxury golden fleece.',
+    minBarnTier: 3,
+    buyCost: 340000,
+    sellValue: 1420000,
+    growSeconds: 57600, // 16h
+    accentColor: '#D69E3A',
+  },
+  {
+    id: 'donkey',
+    name: 'Draft Donkey',
+    tagline: 'Sturdy valley pack donkey commanding top livestock prices.',
+    minBarnTier: 3,
+    buyCost: 480000,
+    sellValue: 2050000,
+    growSeconds: 72000, // 20h
+    accentColor: '#767D8A',
+  },
+
+  // Tier 4: Grand Estate Barn
+  {
+    id: 'horse',
+    name: 'Shire Horse',
+    tagline: 'Majestic chestnut draft horse worthy of a royal ranch.',
+    minBarnTier: 4,
+    buyCost: 750000,
+    sellValue: 3350000,
+    growSeconds: 86400, // 24h
+    accentColor: '#8F4724',
+  },
+  {
+    id: 'buffalo',
+    name: 'Water Buffalo',
+    tagline: 'Mighty horned meadow buffalo rewarding deep patience.',
+    minBarnTier: 4,
+    buyCost: 1200000,
+    sellValue: 5500000,
+    growSeconds: 115200, // 32h
+    accentColor: '#3B4252',
+  },
+  {
+    id: 'highlandbull',
+    name: 'Highland Bull',
+    tagline: 'Legendary shaggy-coated champion bull of Sunmeadow Valley.',
+    minBarnTier: 4,
+    buyCost: 2000000,
+    sellValue: 9600000,
+    growSeconds: 172800, // 48h
+    accentColor: '#A84B1C',
+  },
+];
+
+export const VALID_BARN_IDS = new Set(BARN_CATALOG.map((b) => b.id));
+export const VALID_ANIMAL_IDS = new Set(ANIMAL_CATALOG.map((a) => a.id));
+
+export function getBarnById(barnId: string | null | undefined): BarnDefinition | undefined {
+  if (!barnId) return undefined;
+  return BARN_CATALOG.find((b) => b.id === barnId);
+}
+
+export function getMinBarnForTier(tier: BarnTier): BarnDefinition {
+  return BARN_CATALOG.find((b) => b.tier === tier) || BARN_CATALOG[0];
+}
+
+export function getEffectiveBarnCost(
+  barn: BarnDefinition,
+  settings: GlobalGameSettings
+): number {
+  return Math.max(1, Math.round(barn.cost * settings.landCostMultiplier));
+}
+
+export function getEffectiveAnimal(
+  animal: AnimalDefinition,
+  settings: GlobalGameSettings
+): EffectiveAnimal {
+  const buyCost = Math.max(1, Math.round(animal.buyCost * settings.globalSeedPriceMultiplier));
+  const sellValue = Math.max(
+    1,
+    Math.round(animal.sellValue * settings.globalHarvestPayoutMultiplier)
+  );
+  const growSeconds = Math.max(
+    5,
+    Math.round(animal.growSeconds / Math.max(0.1, settings.globalGrowthRate))
+  );
+  return {
+    ...animal,
+    buyCost,
+    sellValue,
+    growSeconds,
+    baseBuyCost: animal.buyCost,
+    baseSellValue: animal.sellValue,
+    baseGrowSeconds: animal.growSeconds,
+  };
+}
+
+export function getEffectiveAnimals(settings: GlobalGameSettings): EffectiveAnimal[] {
+  return ANIMAL_CATALOG.map((a) => getEffectiveAnimal(a, settings));
+}
+
+export function getEffectiveAnimalById(
+  animalId: string,
+  settings: GlobalGameSettings
+): EffectiveAnimal | undefined {
+  const found = ANIMAL_CATALOG.find((a) => a.id === animalId);
+  return found ? getEffectiveAnimal(found, settings) : undefined;
+}
+
+export function getAnimalGrowthState(
+  animal: RaisedAnimal,
+  settings: GlobalGameSettings,
+  now: number
+): {
+  progress: number;
+  isMature: boolean;
+  remainingMs: number;
+  stage: 'baby' | 'growing' | 'mature';
+  effectiveTotalMs: number;
+} {
+  const def = getEffectiveAnimalById(animal.animalId, settings);
+  const effectiveGrowSeconds = def ? def.growSeconds : 1800;
+  const effectiveTotalMs = Math.max(1000, effectiveGrowSeconds * 1000);
+  const elapsedMs = Math.max(0, now - animal.boughtAt);
+  const progress = Math.min(1, elapsedMs / effectiveTotalMs);
+  const isMature = progress >= 1;
+  const remainingMs = isMature ? 0 : Math.max(0, Math.ceil((1 - progress) * effectiveTotalMs));
+
+  let stage: 'baby' | 'growing' | 'mature' = 'baby';
+  if (isMature) {
+    stage = 'mature';
+  } else if (progress >= 0.45) {
+    stage = 'growing';
+  }
+
+  return {
+    progress,
+    isMature,
+    remainingMs,
+    stage,
+    effectiveTotalMs,
+  };
+}
+
+export function areBarnsUnlocked(farm: Pick<PlayerFarm, 'farmPlots'>): boolean {
+  return (farm.farmPlots?.length || 1) >= BARN_UNLOCK_FARM_COUNT;
+}
+
+export function getOwnedBarnPlots(
+  farm: Pick<PlayerFarm, 'farmPlots'>
+): { plotIndex: number; plot: FarmPlot; barn: BarnDefinition }[] {
+  const results: { plotIndex: number; plot: FarmPlot; barn: BarnDefinition }[] = [];
+  (farm.farmPlots || []).forEach((plot, plotIndex) => {
+    const barn = getBarnById(plot.barnId);
+    if (barn) {
+      results.push({ plotIndex, plot, barn });
+    }
+  });
+  return results;
+}
+
+export function hasAnyBarn(farm: Pick<PlayerFarm, 'farmPlots'>): boolean {
+  return getOwnedBarnPlots(farm).length > 0;
+}
+
+export function getHighestOwnedBarnTier(farm: Pick<PlayerFarm, 'farmPlots'>): number {
+  let maxTier = 0;
+  for (const entry of getOwnedBarnPlots(farm)) {
+    if (entry.barn.tier > maxTier) maxTier = entry.barn.tier;
+  }
+  return maxTier;
+}
+
+export function canBarnHouseAnimal(
+  barn: BarnDefinition | undefined,
+  animal: Pick<AnimalDefinition, 'minBarnTier'>
+): boolean {
+  if (!barn) return false;
+  return barn.tier >= animal.minBarnTier;
+}
+
 export function getEffectiveFarmUnlockCost(
   estate: FarmEstateDefinition,
   settings: GlobalGameSettings
@@ -1270,8 +1573,13 @@ export function normalizeFarmPlots(farm: PlayerFarm): PlayerFarm {
   let plots: FarmPlot[];
   if (Array.isArray(farm.farmPlots) && farm.farmPlots.length > 0) {
     plots = farm.farmPlots.map((p, idx) => {
-      const estate = FARM_ESTATES.find((e) => e.id === p.id) || FARM_ESTATES[p.index] || FARM_ESTATES[idx] || FARM_ESTATES[0];
-      return {
+      const estate =
+        FARM_ESTATES.find((e) => e.id === p.id) ||
+        FARM_ESTATES[p.index] ||
+        FARM_ESTATES[idx] ||
+        FARM_ESTATES[0];
+      const barn = getBarnById(p.barnId);
+      const basePlot: FarmPlot = {
         id: estate.id,
         index: estate.index,
         name: (String(p.name || estate.name).trim() || estate.name).slice(0, 60),
@@ -1283,6 +1591,13 @@ export function normalizeFarmPlots(farm: PlayerFarm): PlayerFarm {
         gridHeight: Math.max(4, Math.min(8, Math.trunc(Number(p.gridHeight) || 4))),
         plantedCrops: Array.isArray(p.plantedCrops) ? p.plantedCrops : [],
       };
+      if (barn) {
+        basePlot.barnId = barn.id;
+        basePlot.raisedAnimals = Array.isArray(p.raisedAnimals)
+          ? p.raisedAnimals.slice(0, barn.capacity)
+          : [];
+      }
+      return basePlot;
     });
   } else {
     plots = [
@@ -1694,6 +2009,28 @@ function sanitizePlantedCropsList(
     });
 }
 
+function sanitizeRaisedAnimalsList(
+  animals: unknown,
+  barn: BarnDefinition
+): RaisedAnimal[] {
+  return (Array.isArray(animals) ? animals : [])
+    .filter((raw) => {
+      if (!raw || typeof raw !== 'object') return false;
+      const a = raw as RaisedAnimal;
+      const def = ANIMAL_CATALOG.find((item) => item.id === a.animalId);
+      return Boolean(def && def.minBarnTier <= barn.tier);
+    })
+    .slice(0, barn.capacity)
+    .map((raw) => {
+      const a = raw as RaisedAnimal;
+      return {
+        id: String(a.id || `animal_${Date.now()}`).slice(0, 64),
+        animalId: a.animalId,
+        boughtAt: Math.max(1, Math.trunc(Number(a.boughtAt) || Date.now())),
+      };
+    });
+}
+
 export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): PlayerFarm {
   const synced = syncActivePlotToFarm(farm);
 
@@ -1730,7 +2067,7 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
   ).slice(0, VALID_CHEMICAL_IDS.size);
 
   const seenPlotIds = new Set<string>();
-  const safeFarmPlots: FarmPlot[] = [];
+  const rawUniquePlots: FarmPlot[] = [];
   for (const plot of synced.farmPlots.slice(0, FARM_ESTATES.length)) {
     const estate =
       FARM_ESTATES.find((e) => e.id === plot.id) ||
@@ -1738,13 +2075,23 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
       FARM_ESTATES[0];
     if (seenPlotIds.has(estate.id)) continue;
     seenPlotIds.add(estate.id);
+    rawUniquePlots.push(plot);
+  }
+
+  const canHaveBarns = rawUniquePlots.length >= BARN_UNLOCK_FARM_COUNT;
+  const safeFarmPlots: FarmPlot[] = [];
+  for (const plot of rawUniquePlots) {
+    const estate =
+      FARM_ESTATES.find((e) => e.id === plot.id) ||
+      FARM_ESTATES[plot.index] ||
+      FARM_ESTATES[0];
     const pGridWidth = Math.max(4, Math.min(8, Math.trunc(Number(plot.gridWidth) || 4)));
     const pGridHeight = Math.max(4, Math.min(8, Math.trunc(Number(plot.gridHeight) || 4)));
     const pExpansionLevel = Math.max(
       0,
       Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(plot.expansionLevel) || 0))
     );
-    safeFarmPlots.push({
+    const safePlot: FarmPlot = {
       id: estate.id,
       index: estate.index,
       name: (String(plot.name || estate.name).trim() || estate.name).slice(0, 60),
@@ -1752,7 +2099,13 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
       gridWidth: pGridWidth,
       gridHeight: pGridHeight,
       plantedCrops: sanitizePlantedCropsList(plot.plantedCrops, pGridWidth, pGridHeight),
-    });
+    };
+    const barn = canHaveBarns ? getBarnById(plot.barnId) : undefined;
+    if (barn) {
+      safePlot.barnId = barn.id;
+      safePlot.raisedAnimals = sanitizeRaisedAnimalsList(plot.raisedAnimals, barn);
+    }
+    safeFarmPlots.push(safePlot);
   }
 
   if (safeFarmPlots.length === 0) {

@@ -85,7 +85,15 @@
         },
         "plantedCrops": {
           "type": "array",
-          "description": "List of crops currently planted on the farm grid (max 64)"
+          "description": "List of crops currently planted on the active farm grid (max 64)"
+        },
+        "activeFarmIndex": {
+          "type": "number",
+          "description": "Index of the currently active farm plot (0 to 9)"
+        },
+        "farmPlots": {
+          "type": "array",
+          "description": "List of 1 to 10 owned farm estates; once 3+ farms are owned, each plot may include barnId ('small_coop' | 'timber_barn' | 'pasture_barn' | 'grand_barn') and raisedAnimals (bounded by barn capacity and tier)"
         },
         "dailyAdventure": {
           "type": "object",
