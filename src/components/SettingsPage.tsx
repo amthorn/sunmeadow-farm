@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import {
   Bug,
   Check,
+  Cloud,
   Copy,
   Download,
   LogIn,
   LogOut,
   RotateCcw,
   Save,
+  Send,
   Shield,
   Sliders,
   Trash2,
@@ -33,7 +35,9 @@ import {
 } from '../game/types';
 import { BOOTSTRAP_ADMIN_EMAIL } from '../firebase';
 import {
+  CloudLogStreamStatus,
   DebugLogEntry,
+  getCloudLogStatus,
   getDebugLogEntries,
   subscribeDebugLogs,
 } from '../debug/debugLogger';
@@ -58,6 +62,7 @@ interface SettingsPageProps {
   onResetMyFarm: () => Promise<void>;
   onSaveGlobalSettings: (next: GlobalGameSettings) => Promise<void>;
   onToggleUserAdminRole: (targetUser: UserAccount) => Promise<void>;
+  onSendDiagnosticSnapshot: () => Promise<void>;
   onDownloadDebugFile: () => Promise<void>;
   onCopyDebugReport: () => Promise<void>;
   onClearDebugLogs: () => void;
@@ -80,6 +85,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onResetMyFarm,
   onSaveGlobalSettings,
   onToggleUserAdminRole,
+  onSendDiagnosticSnapshot,
   onDownloadDebugFile,
   onCopyDebugReport,
   onClearDebugLogs,
@@ -96,16 +102,22 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [savingGlobal, setSavingGlobal] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
 
-  // Live debug diagnostics state
+  // Live debug diagnostics & Cloud Logging status
   const [debugEntries, setDebugEntries] = useState<DebugLogEntry[]>(() =>
     getDebugLogEntries()
   );
+  const [cloudLogStatus, setCloudLogStatus] = useState<CloudLogStreamStatus>(() =>
+    getCloudLogStatus()
+  );
+  const [sendingSnapshot, setSendingSnapshot] = useState(false);
   const [exportingDebug, setExportingDebug] = useState(false);
 
   useEffect(() => {
     setDebugEntries(getDebugLogEntries());
+    setCloudLogStatus(getCloudLogStatus());
     return subscribeDebugLogs(() => {
       setDebugEntries(getDebugLogEntries());
+      setCloudLogStatus(getCloudLogStatus());
     });
   }, []);
 
@@ -466,31 +478,65 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </div>
 
-      {/* Diagnostics & AI Debug File Export */}
+      {/* Cloud Logging & Diagnostics */}
       {(() => {
         const errorLogs = debugEntries.filter((e) => e.level === 'error');
         const warnLogs = debugEntries.filter((e) => e.level === 'warn');
         const latestError = errorLogs[errorLogs.length - 1] || null;
+        const formattedLastSent = cloudLogStatus.lastSentAt
+          ? new Date(cloudLogStatus.lastSentAt).toLocaleTimeString(undefined, {
+              hour: 'numeric',
+              minute: '2-digit',
+              second: '2-digit',
+            })
+          : null;
         return (
           <div className="settings-card debug-card">
             <div className="settings-card-header">
               <h2>
-                <Bug size={18} /> Diagnostics &amp; Debug File
+                <Bug size={18} /> Cloud Logging &amp; Diagnostics
               </h2>
-              <span className={`debug-status-pill ${errorLogs.length > 0 ? 'has-errors' : ''}`}>
-                {debugEntries.length} events · {errorLogs.length} errors · {warnLogs.length}{' '}
-                warnings
-              </span>
+              <div className="debug-status-badges">
+                <span
+                  className={`debug-status-pill ${
+                    cloudLogStatus.lastError ? 'has-errors' : 'is-live'
+                  }`}
+                >
+                  <Cloud size={13} />
+                  {cloudLogStatus.lastError
+                    ? `Retry pending (${cloudLogStatus.queuedCount} queued)`
+                    : cloudLogStatus.inFlight
+                    ? `Streaming… (${cloudLogStatus.sentCount} sent)`
+                    : `Cloud Logging Active · ${cloudLogStatus.sentCount} sent`}
+                </span>
+                <span className={`debug-status-pill ${errorLogs.length > 0 ? 'has-errors' : ''}`}>
+                  {debugEntries.length} events · {errorLogs.length} errors · {warnLogs.length}{' '}
+                  warnings
+                </span>
+              </div>
             </div>
             <p className="card-desc">
-              Download a full diagnostic report containing console logs, uncaught errors,
-              sign-in and save traces, device info, and your current farm state so you can
-              attach it directly to an AI prompt to pinpoint any issue.
+              All console logs, uncaught errors, auth and Firestore sync traces, and farm state
+              snapshots stream automatically to Google Cloud Logging so issues can be investigated
+              directly without exporting a debug file.
             </p>
+
+            <div className="debug-cloud-meta">
+              <span>
+                Session: <code>{cloudLogStatus.sessionId}</code>
+              </span>
+              {formattedLastSent && <span>Last streamed: {formattedLastSent}</span>}
+              {cloudLogStatus.queuedCount > 0 && (
+                <span>Queued: {cloudLogStatus.queuedCount}</span>
+              )}
+              {cloudLogStatus.lastError && (
+                <span>Last upload status: {cloudLogStatus.lastError}</span>
+              )}
+            </div>
 
             {(lastSyncError || latestError) && (
               <div className="debug-error-preview" role="alert">
-                <strong>Latest Recorded Error:</strong>
+                <strong>Latest Recorded Error (streamed to Cloud Logging):</strong>
                 <code>
                   {lastSyncError ||
                     `[${latestError?.category}] ${latestError?.message}`}
@@ -500,9 +546,27 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
             <div className="debug-actions-row">
               <button
-                id="btn-download-debug-file"
+                id="btn-send-cloud-snapshot"
                 type="button"
                 className="btn btn-primary"
+                disabled={sendingSnapshot}
+                onClick={async () => {
+                  setSendingSnapshot(true);
+                  try {
+                    await onSendDiagnosticSnapshot();
+                  } finally {
+                    setSendingSnapshot(false);
+                  }
+                }}
+              >
+                <Send size={15} />
+                {sendingSnapshot ? 'Streaming Snapshot...' : 'Send Diagnostic Snapshot'}
+              </button>
+
+              <button
+                id="btn-download-debug-file"
+                type="button"
+                className="btn btn-soft"
                 disabled={exportingDebug}
                 onClick={async () => {
                   setExportingDebug(true);
@@ -513,7 +577,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   }
                 }}
               >
-                <Download size={16} />
+                <Download size={15} />
                 {exportingDebug ? 'Building Report...' : 'Download Debug File (.json)'}
               </button>
 
@@ -523,7 +587,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 className="btn btn-soft"
                 onClick={onCopyDebugReport}
               >
-                <Copy size={15} /> Copy for AI Prompt
+                <Copy size={15} /> Copy Report
               </button>
 
               <button
@@ -532,7 +596,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 className="btn btn-soft btn-sm"
                 onClick={onClearDebugLogs}
               >
-                <Trash2 size={14} /> Clear Logs
+                <Trash2 size={14} /> Clear Local View
               </button>
             </div>
           </div>

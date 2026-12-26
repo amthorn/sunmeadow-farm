@@ -82,6 +82,10 @@ import {
   buildDebugReport,
   clearDebugLogs,
   debugLog,
+  DebugSnapshotContext,
+  registerDebugSnapshotProvider,
+  setDebugContext,
+  streamDiagnosticSnapshot,
   triggerDebugFileDownload,
 } from './debug/debugLogger';
 import { FarmGrid } from './components/FarmGrid';
@@ -339,7 +343,7 @@ export function App() {
           debugLog('error', 'firestore', 'Failed to load/create farms doc', info);
           console.error('Firestore Error: ', JSON.stringify(info));
           setSyncError(
-            `Could not load your saved farm (${info.code || info.error}). Open Settings to download a debug file.`
+            `Could not load your saved farm (${info.code || info.error}). Diagnostics were streamed to Cloud Logging.`
           );
         }
 
@@ -547,8 +551,10 @@ export function App() {
             `farms/${activeUser.uid}`
           );
           debugLog('error', 'firestore', `Pre-mutation farm load failed for "${reason}"`, info);
-          setSyncError(`Failed to sync farm before "${reason}": ${info.code || info.error}`);
-          pushToast('Could not connect to your saved farm. Check Settings > Debug File.', 'warning');
+          setSyncError(
+            `Failed to sync farm before "${reason}": ${info.code || info.error}. Diagnostics were streamed to Cloud Logging.`
+          );
+          pushToast('Could not connect to your saved farm. Diagnostics streamed to Cloud Logging.', 'warning');
           return;
         }
       }
@@ -603,12 +609,18 @@ export function App() {
           pushToast(outcome.toast.text, outcome.toast.tone);
         }
 
+        const activePlot = finalFarm.farmPlots[finalFarm.activeFarmIndex];
         debugLog('info', 'firestore', `Saving farm after "${reason}"`, {
           uid,
+          activeFarmIndex: finalFarm.activeFarmIndex,
+          farmCount: finalFarm.farmPlots.length,
           plantedCropsCount: finalFarm.plantedCrops.length,
+          animalsCount: activePlot?.raisedAnimals?.length ?? 0,
+          barnId: activePlot?.barnId ?? null,
           lastCrop: finalFarm.plantedCrops[finalFarm.plantedCrops.length - 1] || null,
           money: finalFarm.money,
           seedInventory: finalFarm.seedInventory,
+          chemicalInventory: finalFarm.chemicalInventory,
           updatedAt: finalFarm.updatedAt,
         });
 
@@ -616,7 +628,9 @@ export function App() {
           await setDoc(doc(db, 'farms', uid), finalFarm);
           setLastWriteSuccessAt(Date.now());
           debugLog('info', 'firestore', `Saved farm successfully for "${reason}"`, {
+            activeFarmIndex: finalFarm.activeFarmIndex,
             plantedCropsCount: finalFarm.plantedCrops.length,
+            animalsCount: activePlot?.raisedAnimals?.length ?? 0,
             updatedAt: finalFarm.updatedAt,
           });
         } catch (err) {
@@ -627,10 +641,10 @@ export function App() {
           });
           console.error('Firestore Error: ', JSON.stringify(info));
           setSyncError(
-            `Save failed during "${reason}" (${info.code || info.error}). Open Settings to download a debug file.`
+            `Save failed during "${reason}" (${info.code || info.error}). Diagnostics were streamed to Cloud Logging.`
           );
           pushToast(
-            `Could not save "${reason}" (${info.code || 'sync error'}). Download Debug File in Settings.`,
+            `Could not save "${reason}" (${info.code || 'sync error'}). Diagnostics streamed to Cloud Logging.`,
             'warning'
           );
 
@@ -1634,13 +1648,19 @@ export function App() {
     }
   }, [installPrompt]);
 
-  const createCurrentDebugJson = useCallback(async () => {
+  const buildCurrentSnapshotContext = useCallback((): DebugSnapshotContext => {
+    const nowTs = Date.now();
     const cropGrowthPreview = farmRef.current.plantedCrops.map((crop) => ({
       ...crop,
-      computedGrowth: getCropGrowthState(crop, settings, Date.now()),
+      computedGrowth: getCropGrowthState(crop, settings, nowTs),
+    }));
+    const activePlot = farmRef.current.farmPlots[farmRef.current.activeFarmIndex];
+    const animalsGrowthPreview = (activePlot?.raisedAnimals || []).map((animal) => ({
+      ...animal,
+      computedGrowth: getAnimalGrowthState(animal, settings, nowTs),
     }));
 
-    return buildDebugReport({
+    return {
       appVersion: APP_VERSION,
       firebaseConfigSummary: getSafeFirebaseConfigSummary(),
       authState: {
@@ -1672,9 +1692,10 @@ export function App() {
       farmState: {
         ...farmRef.current,
         plantedCropsWithGrowth: cropGrowthPreview,
+        activePlotAnimalsWithGrowth: animalsGrowthPreview,
       },
       globalSettings: settings,
-    });
+    };
   }, [
     authReady,
     user,
@@ -1692,6 +1713,67 @@ export function App() {
     rotated,
     settings,
   ]);
+
+  // Keep ambient Cloud Logging context synced with live auth, UI, and farm state
+  useEffect(() => {
+    setDebugContext({
+      appVersion: APP_VERSION,
+      buildHash: __BUILD_HASH__,
+      uid: user?.uid || null,
+      isSignedIn: Boolean(user),
+      isAdmin,
+      userAccountRole: userAccount?.role || null,
+      emailVerified: user?.emailVerified ?? null,
+      farmLoaded,
+      activeTab,
+      activeTool,
+      activeFarmIndex: farm.activeFarmIndex,
+      farmCount: farm.farmPlots.length,
+      money: farm.money,
+    });
+  }, [
+    user,
+    isAdmin,
+    userAccount?.role,
+    farmLoaded,
+    activeTab,
+    activeTool,
+    farm.activeFarmIndex,
+    farm.farmPlots.length,
+    farm.money,
+  ]);
+
+  // Register diagnostic snapshot provider so errors and manual triggers stream full state to Cloud Logging
+  useEffect(() => {
+    return registerDebugSnapshotProvider(buildCurrentSnapshotContext);
+  }, [buildCurrentSnapshotContext]);
+
+  // Automatically stream one diagnostic snapshot per sign-in once the player's farm loads
+  const initialSnapshotUidRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user?.uid || !farmLoaded) {
+      if (!user) {
+        initialSnapshotUidRef.current = null;
+      }
+      return;
+    }
+    if (initialSnapshotUidRef.current === user.uid) return;
+    initialSnapshotUidRef.current = user.uid;
+    void streamDiagnosticSnapshot('farm_loaded');
+  }, [user, farmLoaded]);
+
+  const createCurrentDebugJson = useCallback(async () => {
+    return buildDebugReport(buildCurrentSnapshotContext());
+  }, [buildCurrentSnapshotContext]);
+
+  const handleSendDiagnosticSnapshot = useCallback(async () => {
+    const ok = await streamDiagnosticSnapshot('manual_settings_button');
+    if (ok) {
+      pushToast('Diagnostic snapshot streamed to Cloud Logging!', 'success');
+    } else {
+      pushToast('Snapshot queued — it will stream to Cloud Logging once back online.', 'warning');
+    }
+  }, [pushToast]);
 
   const handleDownloadDebugFile = useCallback(async () => {
     const json = await createCurrentDebugJson();
@@ -1713,7 +1795,7 @@ export function App() {
   const handleClearDebugLogs = useCallback(() => {
     clearDebugLogs();
     setSyncError(null);
-    pushToast('Debug logs cleared.', 'default');
+    pushToast('Local debug log view cleared.', 'default');
   }, [pushToast]);
 
   // Compact daily adventure banner metrics
@@ -1847,9 +1929,9 @@ export function App() {
             <button
               type="button"
               className="btn btn-soft btn-sm"
-              onClick={handleDownloadDebugFile}
+              onClick={handleSendDiagnosticSnapshot}
             >
-              <Download size={14} /> Download Debug File
+              Send Snapshot
             </button>
             <button
               type="button"
@@ -2026,6 +2108,7 @@ export function App() {
             onResetMyFarm={handleResetMyFarm}
             onSaveGlobalSettings={handleSaveGlobalSettings}
             onToggleUserAdminRole={handleToggleUserAdminRole}
+            onSendDiagnosticSnapshot={handleSendDiagnosticSnapshot}
             onDownloadDebugFile={handleDownloadDebugFile}
             onCopyDebugReport={handleCopyDebugReport}
             onClearDebugLogs={handleClearDebugLogs}

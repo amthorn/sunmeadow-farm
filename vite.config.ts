@@ -56,6 +56,11 @@ export default defineConfig({
     __BUILD_HASH__: JSON.stringify(buildHash),
     __BUILD_TIME__: JSON.stringify(buildTime),
   },
+  server: {
+    proxy: {
+      '/api': 'http://127.0.0.1:8080',
+    },
+  },
   build: {
     outDir: 'dist',
     sourcemap: false,
