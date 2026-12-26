@@ -378,7 +378,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 app.listen(port, host, () => {
-  logServerEvent('INFO', 'startup', `Sunmeadow Farm running at http://${host}:${port}`, {
+  logServerEvent('INFO', 'startup', `Mimi's Farm running at http://${host}:${port}`, {
     host,
     port,
     projectId: PROJECT_ID || null,

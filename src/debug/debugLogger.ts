@@ -667,7 +667,7 @@ export async function buildDebugReport(context: DebugSnapshotContext): Promise<s
     appVersion: context.appVersion,
     cloudLogging: getCloudLogStatus(),
     aiPromptHint:
-      'All logs and diagnostic snapshots are also streamed to Google Cloud Logging for sunmeadow-farm under sessionId.',
+      "Diagnostic bundle exported from Mimi's Farm PWA. All logs and diagnostic snapshots are also streamed to Google Cloud Logging for sunmeadow-farm under sessionId.",
     environment,
     firebaseConfigSummary: context.firebaseConfigSummary,
     authState: context.authState,
@@ -699,7 +699,7 @@ export function triggerDebugFileDownload(jsonText: string): string {
     String(now.getMinutes()).padStart(2, '0'),
     String(now.getSeconds()).padStart(2, '0'),
   ].join('');
-  const filename = `sunmeadow-farm-debug-${stamp}.json`;
+  const filename = `mimis-farm-debug-${stamp}.json`;
   const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

@@ -194,7 +194,7 @@ export function App() {
     const onInstalled = () => {
       setIsInstalledPwa(true);
       setInstallPrompt(null);
-      pushToast('Sunmeadow Farm installed on your device!', 'success');
+      pushToast("Mimi's Farm installed on your device!", 'success');
     };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
@@ -1810,9 +1810,9 @@ export function App() {
     <div className="app-shell">
       <header className="top-bar">
         <div className="brand-lockup" onClick={() => setActiveTab('farm')}>
-          <img src="/icon-192.png" alt="Sunmeadow Farm" className="brand-icon" />
+          <img src="/icon-192.png" alt="Mimi's Farm" className="brand-icon" />
           <div>
-            <span className="brand-name">Sunmeadow Farm</span>
+            <span className="brand-name">Mimi&apos;s Farm</span>
             {isAdmin && (
               <span className="brand-role-chip">
                 <Shield size={11} /> Admin
@@ -1870,7 +1870,7 @@ export function App() {
               type="button"
               className="btn btn-soft btn-sm hide-mobile"
               onClick={handleInstallPwa}
-              title="Install Sunmeadow Farm App"
+              title="Install Mimi's Farm App"
             >
               <Download size={15} /> Install
             </button>
