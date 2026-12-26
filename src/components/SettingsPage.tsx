@@ -373,8 +373,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <strong>Install App (PWA)</strong>
               <p>
                 {isInstalledPwa
-                  ? 'Sunmeadow Farm is running as an installed app.'
-                  : 'Add Sunmeadow Farm to your home screen for full-screen play and quick access.'}
+                  ? "Mimi's Farm is running as an installed app."
+                  : "Add Mimi's Farm to your home screen for full-screen play and quick access."}
               </p>
             </div>
             {canInstallPwa && !isInstalledPwa && (

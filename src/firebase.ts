@@ -129,7 +129,7 @@ export async function signInWithGooglePopup(): Promise<{
         message:
           code === 'auth/unauthorized-domain'
             ? 'This domain is not authorized yet. Open in a full browser tab or wait a moment and reload.'
-            : 'Sign-in popup could not complete here. Open Sunmeadow Farm in a full browser tab to sign in.',
+            : "Sign-in popup could not complete here. Open Mimi's Farm in a full browser tab to sign in.",
       };
     }
     return {
