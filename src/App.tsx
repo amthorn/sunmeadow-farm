@@ -874,9 +874,10 @@ export function App() {
       let advProgress = synced.dailyAdventure;
       const nextMastery = normalizeMastery(synced.mastery);
       let workingSoil = activePlot?.soilFatigue;
-      let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'> = {
+      let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'> = {
         marketSales: synced.marketSales,
         marketUpdatedAt: synced.marketUpdatedAt,
+        unlockedSeeds: synced.unlockedSeeds,
       };
 
       for (const crop of synced.plantedCrops) {
@@ -896,7 +897,8 @@ export function App() {
             crop.height,
             ts
           );
-          workingMarketFarm = applyMarketSalesUpdate(workingMarketFarm, { [seed.id]: 1 }, ts);
+          const updatedMarket = applyMarketSalesUpdate(workingMarketFarm, { [seed.id]: 1 }, ts);
+          workingMarketFarm = { ...workingMarketFarm, ...updatedMarket };
 
           if (seed.footprint === '1x1') nextMastery.h1x1 += 1;
           else if (seed.footprint === '1x2') nextMastery.h1x2 += 1;
@@ -1673,9 +1675,10 @@ export function App() {
         let soldCount = 0;
         const remaining: RaisedAnimal[] = [];
         const nextMastery = normalizeMastery(synced.mastery);
-        let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'> = {
+        let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'> = {
           marketSales: synced.marketSales,
           marketUpdatedAt: synced.marketUpdatedAt,
+          unlockedSeeds: synced.unlockedSeeds,
         };
 
         for (const animal of targetPlot.raisedAnimals) {
@@ -1685,7 +1688,8 @@ export function App() {
             const live = getLiveAnimalSellPayout(def.id, workingMarketFarm, settings, ts);
             earnedTotal += live.payout;
             soldCount++;
-            workingMarketFarm = applyMarketSalesUpdate(workingMarketFarm, { [def.id]: 1 }, ts);
+            const updatedMarket = applyMarketSalesUpdate(workingMarketFarm, { [def.id]: 1 }, ts);
+            workingMarketFarm = { ...workingMarketFarm, ...updatedMarket };
             if (def.minBarnTier === 1) nextMastery.a1 += 1;
             else if (def.minBarnTier === 2) nextMastery.a2 += 1;
             else if (def.minBarnTier === 3) nextMastery.a3 += 1;
