@@ -36,10 +36,15 @@ import {
 } from './firebase';
 import {
   applyAdventureAction,
+  applyHarvestSoilFatigue,
+  applyMarketSalesUpdate,
   areBarnsUnlocked,
   BARN_UNLOCK_FARM_COUNT,
   canBarnHouseAnimal,
   canPlaceCrop,
+  checkBarnMasteryMilestones,
+  checkEstateMilestones,
+  checkSeedUnlockMilestones,
   CHEMICAL_CATALOG,
   createDefaultFarm,
   createDefaultGlobalSettings,
@@ -48,8 +53,10 @@ import {
   EXPANSION_TIERS,
   FARM_ESTATES,
   formatCurrency,
+  formatDuration,
   getAnimalGrowthState,
   getBarnById,
+  getCompostPlotInfo,
   getCropGrowthState,
   getDailyAdventureForDate,
   getEffectiveAnimalById,
@@ -58,11 +65,17 @@ import {
   getEffectiveExpansionCost,
   getEffectiveFarmUnlockCost,
   getEffectiveSeedById,
+  getFarmTonicCooldownRemainingMs,
+  getFootprintSoilQuality,
+  getLiveAnimalSellPayout,
+  getLiveCropHarvestPayout,
   getMinBarnForTier,
   getTodayDateKey,
   isChemicalUnlocked,
   isSeedUnlocked,
+  MAX_TONICS_PER_CROP,
   normalizeFarmPlots,
+  normalizeMastery,
   sanitizeFarmForFirestore,
   syncActivePlotToFarm,
 } from './game/catalog';
@@ -89,7 +102,7 @@ import { GardenShop } from './components/GardenShop';
 import { DailyAdventurePanel } from './components/DailyAdventurePanel';
 import { SettingsPage } from './components/SettingsPage';
 
-const APP_VERSION = `2.4.0-retro+${__BUILD_HASH__}`;
+const APP_VERSION = `2.5.0-retro+${__BUILD_HASH__}`;
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -713,26 +726,31 @@ export function App() {
           });
           return null;
         }
+        const ts = Date.now();
+        const synced = syncActivePlotToFarm(current);
+        const activePlot = synced.farmPlots[synced.activeFarmIndex];
+        const soil = getFootprintSoilQuality(activePlot?.soilFatigue, x, y, width, height, ts);
+
         const newCrop: PlantedCrop = {
-          id: `crop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: `crop_${ts}_${Math.random().toString(36).slice(2, 6)}`,
           seedId,
           x,
           y,
           width,
           height,
-          plantedAt: Date.now(),
-          speedMultiplier: 1,
+          plantedAt: ts,
+          speedMultiplier: soil.speedFactor,
           bonusProgress: 0,
           chemicalsApplied: [],
         };
         return {
           nextFarm: {
-            ...current,
+            ...synced,
             seedInventory: {
-              ...current.seedInventory,
+              ...synced.seedInventory,
               [seedId]: owned - 1,
             },
-            plantedCrops: [...current.plantedCrops, newCrop],
+            plantedCrops: [...synced.plantedCrops, newCrop],
           },
           action: { type: 'plant', seedId, footprint: seed.footprint },
           sound: 'plant',
@@ -754,38 +772,73 @@ export function App() {
     (cropId: string) => {
       const ts = Date.now();
       void ensureSignedInAndPersist(`harvest:${cropId}`, (current) => {
-        const crop = current.plantedCrops.find((c) => c.id === cropId);
+        const synced = syncActivePlotToFarm(current);
+        const activeIdx = synced.activeFarmIndex;
+        const activePlot = synced.farmPlots[activeIdx];
+        const crop = synced.plantedCrops.find((c) => c.id === cropId);
         if (!crop) return null;
         const seed = getEffectiveSeedById(crop.seedId, settings);
         if (!seed) return null;
         const state = getCropGrowthState(crop, settings, ts);
         if (!state.isMature) {
           return {
-            nextFarm: current,
+            nextFarm: synced,
             toast: {
               text: `${seed.name} is not mature yet — wait for full maturity to earn coins!`,
               tone: 'warning',
             },
           };
         }
-        spawnFloatingCoin(crop.x, crop.y, seed.harvestValue);
+
+        const live = getLiveCropHarvestPayout(crop, activePlot?.soilFatigue, synced, settings, ts);
+        const nextSoilFatigue = applyHarvestSoilFatigue(
+          activePlot?.soilFatigue,
+          crop.x,
+          crop.y,
+          crop.width,
+          crop.height,
+          ts
+        );
+        const nextPlots = synced.farmPlots.map((p, idx) =>
+          idx === activeIdx
+            ? {
+                ...p,
+                soilFatigue: nextSoilFatigue,
+              }
+            : p
+        );
+
+        const nextMastery = normalizeMastery(synced.mastery);
+        if (seed.footprint === '1x1') nextMastery.h1x1 += 1;
+        else if (seed.footprint === '1x2') nextMastery.h1x2 += 1;
+        else nextMastery.h2x2 += 1;
+
+        const nextMarket = applyMarketSalesUpdate(synced, { [seed.id]: 1 }, ts);
+
+        spawnFloatingCoin(crop.x, crop.y, live.payout);
         return {
           nextFarm: {
-            ...current,
-            money: current.money + seed.harvestValue,
-            totalEarned: current.totalEarned + seed.harvestValue,
-            totalHarvests: current.totalHarvests + 1,
-            plantedCrops: current.plantedCrops.filter((c) => c.id !== cropId),
+            ...synced,
+            money: synced.money + live.payout,
+            totalEarned: synced.totalEarned + live.payout,
+            totalHarvests: synced.totalHarvests + 1,
+            plantedCrops: synced.plantedCrops.filter((c) => c.id !== cropId),
+            farmPlots: nextPlots,
+            mastery: nextMastery,
+            marketSales: nextMarket.marketSales,
+            marketUpdatedAt: nextMarket.marketUpdatedAt,
           },
           action: {
             type: 'harvest',
             seedId: seed.id,
             footprint: seed.footprint,
-            earned: seed.harvestValue,
+            earned: live.payout,
           },
           sound: 'harvest',
           toast: {
-            text: `Harvested ${seed.name} for +${formatCurrency(seed.harvestValue)}!`,
+            text: `Harvested ${seed.name} for +${formatCurrency(live.payout)} (${
+              live.marketPct
+            }% market)!`,
             tone: 'success',
           },
         };
@@ -797,23 +850,49 @@ export function App() {
   const handleHarvestAll = useCallback(() => {
     const ts = Date.now();
     void ensureSignedInAndPersist('harvest_all', (current) => {
+      const synced = syncActivePlotToFarm(current);
+      const activeIdx = synced.activeFarmIndex;
+      const activePlot = synced.farmPlots[activeIdx];
+
       let earnedTotal = 0;
       let harvestedCount = 0;
       const remaining: PlantedCrop[] = [];
-      let advProgress = current.dailyAdventure;
+      let advProgress = synced.dailyAdventure;
+      const nextMastery = normalizeMastery(synced.mastery);
+      let workingSoil = activePlot?.soilFatigue;
+      let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'> = {
+        marketSales: synced.marketSales,
+        marketUpdatedAt: synced.marketUpdatedAt,
+      };
 
-      for (const crop of current.plantedCrops) {
+      for (const crop of synced.plantedCrops) {
         const seed = getEffectiveSeedById(crop.seedId, settings);
         const state = getCropGrowthState(crop, settings, ts);
         if (seed && state.isMature) {
-          earnedTotal += seed.harvestValue;
+          const live = getLiveCropHarvestPayout(crop, workingSoil, workingMarketFarm, settings, ts);
+          earnedTotal += live.payout;
           harvestedCount++;
-          spawnFloatingCoin(crop.x, crop.y, seed.harvestValue);
+          spawnFloatingCoin(crop.x, crop.y, live.payout);
+
+          workingSoil = applyHarvestSoilFatigue(
+            workingSoil,
+            crop.x,
+            crop.y,
+            crop.width,
+            crop.height,
+            ts
+          );
+          workingMarketFarm = applyMarketSalesUpdate(workingMarketFarm, { [seed.id]: 1 }, ts);
+
+          if (seed.footprint === '1x1') nextMastery.h1x1 += 1;
+          else if (seed.footprint === '1x2') nextMastery.h1x2 += 1;
+          else nextMastery.h2x2 += 1;
+
           const stepRes = applyAdventureAction(advProgress, {
             type: 'harvest',
             seedId: seed.id,
             footprint: seed.footprint,
-            earned: seed.harvestValue,
+            earned: live.payout,
           });
           advProgress = stepRes.nextProgress;
         } else {
@@ -823,13 +902,26 @@ export function App() {
 
       if (harvestedCount === 0) return null;
 
+      const nextPlots = synced.farmPlots.map((p, idx) =>
+        idx === activeIdx
+          ? {
+              ...p,
+              soilFatigue: workingSoil,
+            }
+          : p
+      );
+
       return {
         nextFarm: {
-          ...current,
-          money: current.money + earnedTotal,
-          totalEarned: current.totalEarned + earnedTotal,
-          totalHarvests: current.totalHarvests + harvestedCount,
+          ...synced,
+          money: synced.money + earnedTotal,
+          totalEarned: synced.totalEarned + earnedTotal,
+          totalHarvests: synced.totalHarvests + harvestedCount,
           plantedCrops: remaining,
+          farmPlots: nextPlots,
+          mastery: nextMastery,
+          marketSales: workingMarketFarm.marketSales,
+          marketUpdatedAt: workingMarketFarm.marketUpdatedAt,
           dailyAdventure: advProgress,
         },
         sound: 'harvest',
@@ -842,6 +934,56 @@ export function App() {
       };
     });
   }, [settings, ensureSignedInAndPersist, spawnFloatingCoin]);
+
+  const handleCompostSoil = useCallback(() => {
+    const ts = Date.now();
+    void ensureSignedInAndPersist('compost_soil', (current) => {
+      const synced = syncActivePlotToFarm(current);
+      const activeIdx = synced.activeFarmIndex;
+      const activePlot = synced.farmPlots[activeIdx];
+      if (!activePlot) return null;
+
+      const info = getCompostPlotInfo(activePlot, ts);
+      const totalFatigued = info.tiredTiles + info.depletedTiles;
+      if (totalFatigued === 0) {
+        return {
+          nextFarm: synced,
+          toast: { text: 'All soil squares are already 100% rich!', tone: 'default' },
+        };
+      }
+      if (synced.money < info.totalCost) {
+        return {
+          nextFarm: synced,
+          toast: {
+            text: `Need ${formatCurrency(info.totalCost - synced.money)} more to compost soil (or let tiles rest for free).`,
+            tone: 'warning',
+          },
+        };
+      }
+
+      const nextPlots = synced.farmPlots.map((p, idx) => {
+        if (idx !== activeIdx) return p;
+        const cleaned = { ...p };
+        delete cleaned.soilFatigue;
+        return cleaned;
+      });
+
+      return {
+        nextFarm: {
+          ...synced,
+          money: synced.money - info.totalCost,
+          farmPlots: nextPlots,
+        },
+        sound: 'chemical',
+        toast: {
+          text: `Composted ${totalFatigued} soil ${
+            totalFatigued === 1 ? 'square' : 'squares'
+          } back to 100% Rich Soil for ${formatCurrency(info.totalCost)}!`,
+          tone: 'success',
+        },
+      };
+    });
+  }, [ensureSignedInAndPersist]);
 
   const handleUproot = useCallback(
     (cropId: string) => {
@@ -875,13 +1017,32 @@ export function App() {
         }
 
         const nowTs = Date.now();
+        if (chem.appliesToAll) {
+          const cooldownMs = getFarmTonicCooldownRemainingMs(current, nowTs);
+          if (cooldownMs > 0) {
+            return {
+              nextFarm: current,
+              toast: {
+                text: `Farm-wide tonics are cooling down (${formatDuration(cooldownMs)} remaining).`,
+                tone: 'warning',
+              },
+            };
+          }
+        }
+
         let affected = 0;
+        let blockedByCap = false;
         const nextCrops = current.plantedCrops.map((crop) => {
           const isTarget = chem.appliesToAll || crop.id === cropId;
           if (!isTarget) return crop;
 
           const state = getCropGrowthState(crop, settings, nowTs);
           if (state.isMature) return crop;
+
+          if ((crop.chemicalsApplied?.length || 0) >= MAX_TONICS_PER_CROP) {
+            blockedByCap = true;
+            return crop;
+          }
 
           affected++;
           const newSpeed = Math.min(10, Math.max(crop.speedMultiplier, chem.speedMultiplier));
@@ -898,7 +1059,12 @@ export function App() {
         if (affected === 0) {
           return {
             nextFarm: current,
-            toast: { text: 'No growing crops needed that tonic right now.', tone: 'warning' },
+            toast: {
+              text: blockedByCap
+                ? 'Those growing crops already have a tonic applied (max 1 per crop).'
+                : 'No untreated growing crops needed that tonic right now.',
+              tone: 'warning',
+            },
           };
         }
 
@@ -910,6 +1076,7 @@ export function App() {
               [chemicalId]: owned - 1,
             },
             plantedCrops: nextCrops,
+            ...(chem.appliesToAll ? { lastFarmTonicAt: nowTs } : {}),
           },
           action: { type: 'apply_chemical', chemicalId, cropsAffected: affected },
           sound: 'chemical',
@@ -976,6 +1143,21 @@ export function App() {
 
       void ensureSignedInAndPersist(`unlock_seed:${seedId}`, (current) => {
         if (isSeedUnlocked(current, seed)) return null;
+        const masteryCheck = checkSeedUnlockMilestones(current, seed);
+        if (!masteryCheck.met) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `Harvest ${masteryCheck.required} ${masteryCheck.footprint.replace(
+                'x',
+                '×'
+              )} crops first (${masteryCheck.current}/${masteryCheck.required}) to unlock ${
+                seed.name
+              }.`,
+              tone: 'warning',
+            },
+          };
+        }
         if (current.money < seed.unlockCost) {
           return {
             nextFarm: current,
@@ -1160,6 +1342,16 @@ export function App() {
         if (synced.farmPlots.some((p) => p.id === estate.id)) {
           return null;
         }
+        const milestone = checkEstateMilestones(synced, estate);
+        if (!milestone.met) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Complete ${estate.name}’s expansion & harvest milestones before buying this estate.`,
+              tone: 'warning',
+            },
+          };
+        }
         if (synced.money < cost) {
           return {
             nextFarm: synced,
@@ -1216,6 +1408,16 @@ export function App() {
             nextFarm: synced,
             toast: {
               text: `Own ${BARN_UNLOCK_FARM_COUNT} farms first to unlock barns.`,
+              tone: 'warning',
+            },
+          };
+        }
+        const barnMilestone = checkBarnMasteryMilestones(synced, barn);
+        if (!barnMilestone.priorTierMet) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Raise and sell ${barnMilestone.requiredSold} Tier ${barnMilestone.priorTier} animals first (${barnMilestone.currentSold}/${barnMilestone.requiredSold}) to unlock ${barn.name}.`,
               tone: 'warning',
             },
           };
@@ -1404,6 +1606,14 @@ export function App() {
           };
         }
 
+        const live = getLiveAnimalSellPayout(def.id, synced, settings, ts);
+        const nextMarket = applyMarketSalesUpdate(synced, { [def.id]: 1 }, ts);
+        const nextMastery = normalizeMastery(synced.mastery);
+        if (def.minBarnTier === 1) nextMastery.a1 += 1;
+        else if (def.minBarnTier === 2) nextMastery.a2 += 1;
+        else if (def.minBarnTier === 3) nextMastery.a3 += 1;
+        else nextMastery.a4 += 1;
+
         const nextPlots = synced.farmPlots.map((p, idx) =>
           idx === plotIndex
             ? {
@@ -1416,14 +1626,19 @@ export function App() {
         return {
           nextFarm: {
             ...synced,
-            money: synced.money + def.sellValue,
-            totalEarned: synced.totalEarned + def.sellValue,
+            money: synced.money + live.payout,
+            totalEarned: synced.totalEarned + live.payout,
             totalHarvests: synced.totalHarvests + 1,
             farmPlots: nextPlots,
+            mastery: nextMastery,
+            marketSales: nextMarket.marketSales,
+            marketUpdatedAt: nextMarket.marketUpdatedAt,
           },
           sound: 'harvest',
           toast: {
-            text: `Sold mature ${def.name} for +${formatCurrency(def.sellValue)}!`,
+            text: `Sold mature ${def.name} for +${formatCurrency(live.payout)} (${
+              live.marketPct
+            }% market)!`,
             tone: 'success',
           },
         };
@@ -1443,13 +1658,24 @@ export function App() {
         let earnedTotal = 0;
         let soldCount = 0;
         const remaining: RaisedAnimal[] = [];
+        const nextMastery = normalizeMastery(synced.mastery);
+        let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'> = {
+          marketSales: synced.marketSales,
+          marketUpdatedAt: synced.marketUpdatedAt,
+        };
 
         for (const animal of targetPlot.raisedAnimals) {
           const def = getEffectiveAnimalById(animal.animalId, settings);
           const state = getAnimalGrowthState(animal, settings, ts);
           if (def && state.isMature) {
-            earnedTotal += def.sellValue;
+            const live = getLiveAnimalSellPayout(def.id, workingMarketFarm, settings, ts);
+            earnedTotal += live.payout;
             soldCount++;
+            workingMarketFarm = applyMarketSalesUpdate(workingMarketFarm, { [def.id]: 1 }, ts);
+            if (def.minBarnTier === 1) nextMastery.a1 += 1;
+            else if (def.minBarnTier === 2) nextMastery.a2 += 1;
+            else if (def.minBarnTier === 3) nextMastery.a3 += 1;
+            else nextMastery.a4 += 1;
           } else {
             remaining.push(animal);
           }
@@ -1473,6 +1699,9 @@ export function App() {
             totalEarned: synced.totalEarned + earnedTotal,
             totalHarvests: synced.totalHarvests + soldCount,
             farmPlots: nextPlots,
+            mastery: nextMastery,
+            marketSales: workingMarketFarm.marketSales,
+            marketUpdatedAt: workingMarketFarm.marketUpdatedAt,
           },
           sound: 'harvest',
           toast: {
@@ -1943,6 +2172,7 @@ export function App() {
             onHarvestAll={handleHarvestAll}
             onUproot={handleUproot}
             onApplyChemical={handleApplyChemical}
+            onCompostSoil={handleCompostSoil}
             onSellAnimal={handleSellAnimal}
             onSellAllMatureAnimals={handleSellAllMatureAnimals}
             onReleaseAnimal={handleReleaseAnimal}

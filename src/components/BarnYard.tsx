@@ -19,6 +19,7 @@ import {
   getAnimalGrowthState,
   getBarnById,
   getEffectiveAnimalById,
+  getLiveAnimalSellPayout,
   getOwnedBarnPlots,
 } from '../game/catalog';
 import {
@@ -75,12 +76,11 @@ export const BarnYard: React.FC<BarnYardProps> = ({
       const st = animalStates.get(animal.id);
       if (st?.isMature) {
         count++;
-        const def = getEffectiveAnimalById(animal.animalId, settings);
-        if (def) payout += def.sellValue;
+        payout += getLiveAnimalSellPayout(animal.animalId, farm, settings, now).payout;
       }
     }
     return { matureCount: count, maturePayout: payout };
-  }, [raisedAnimals, animalStates, settings]);
+  }, [raisedAnimals, animalStates, farm, settings, now]);
 
   const inspectedAnimal: RaisedAnimal | null = useMemo(
     () => raisedAnimals.find((a) => a.id === inspectedAnimalId) || null,
@@ -251,6 +251,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
           const state = animalStates.get(animal.id);
           if (!def || !state) return null;
 
+          const livePayout = getLiveAnimalSellPayout(animal.animalId, farm, settings, now);
           const pct = Math.round(state.progress * 100);
           const isInspected = inspectedAnimalId === animal.id;
 
@@ -273,7 +274,8 @@ export const BarnYard: React.FC<BarnYardProps> = ({
             >
               {state.isMature && (
                 <span className="barn-stall-payout-tag">
-                  +{formatCurrency(def.sellValue)}
+                  +{formatCurrency(livePayout.payout)}
+                  {livePayout.marketTrend === 'surge' ? ' ↑' : livePayout.marketTrend === 'oversupplied' ? ' ↓' : ''}
                 </span>
               )}
 
@@ -331,6 +333,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
         const def = getEffectiveAnimalById(inspectedAnimal.animalId, settings);
         const state = animalStates.get(inspectedAnimal.id);
         if (!def || !state) return null;
+        const livePayout = getLiveAnimalSellPayout(inspectedAnimal.animalId, farm, settings, now);
         return (
           <div className="crop-inspector-card barn-animal-inspector" role="region" aria-label="Animal Inspector">
             <div className="inspector-header">
@@ -357,8 +360,10 @@ export const BarnYard: React.FC<BarnYardProps> = ({
 
             <div className="inspector-stats">
               <div>
-                <span className="label">Mature Sell Value</span>
-                <strong>{formatCurrency(def.sellValue)}</strong>
+                <span className="label">Current Market Value</span>
+                <strong>
+                  {formatCurrency(livePayout.payout)} ({livePayout.marketPct}%)
+                </strong>
               </div>
               <div>
                 <span className="label">Required Barn</span>
@@ -372,7 +377,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
 
             <div className="inspector-actions">
               <span className="barn-inspector-note">
-                Wait until full maturity to sell {def.name} for {formatCurrency(def.sellValue)}.
+                Wait until full maturity to sell {def.name} at live market price ({livePayout.marketPct}%).
               </span>
               <button
                 type="button"

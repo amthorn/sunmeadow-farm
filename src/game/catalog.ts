@@ -10,6 +10,7 @@ import {
   EffectiveSeed,
   ExpansionTier,
   FarmEstateDefinition,
+  FarmMastery,
   FarmPlot,
   GameActionEvent,
   GlobalGameSettings,
@@ -29,7 +30,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 10,
-    harvestValue: 24,
+    harvestValue: 15,
     growSeconds: 20,
     accentColor: '#C84B52',
     category: 'root',
@@ -42,7 +43,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 25,
-    harvestValue: 64,
+    harvestValue: 38,
     growSeconds: 45,
     accentColor: '#D97228',
     category: 'root',
@@ -55,7 +56,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 60,
-    harvestValue: 160,
+    harvestValue: 94,
     growSeconds: 90,
     accentColor: '#D13B4F',
     category: 'berry',
@@ -68,7 +69,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 95,
-    harvestValue: 265,
+    harvestValue: 150,
     growSeconds: 110,
     unlockCost: 250,
     accentColor: '#D63830',
@@ -82,7 +83,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 140,
-    harvestValue: 375,
+    harvestValue: 225,
     growSeconds: 180,
     accentColor: '#6D68A8',
     category: 'berry',
@@ -95,7 +96,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 350,
-    harvestValue: 960,
+    harvestValue: 570,
     growSeconds: 300,
     accentColor: '#D69422',
     category: 'root',
@@ -108,7 +109,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 580,
-    harvestValue: 1680,
+    harvestValue: 945,
     growSeconds: 340,
     unlockCost: 1200,
     accentColor: '#3B5BB8',
@@ -122,7 +123,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 720,
-    harvestValue: 2250,
+    harvestValue: 1200,
     growSeconds: 900,
     unlockCost: 1800,
     accentColor: '#C49A5E',
@@ -136,7 +137,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 980,
-    harvestValue: 3100,
+    harvestValue: 1650,
     growSeconds: 1200,
     unlockCost: 2600,
     accentColor: '#C98E4B',
@@ -150,7 +151,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 1500,
-    harvestValue: 4900,
+    harvestValue: 2550,
     growSeconds: 1800,
     unlockCost: 4200,
     accentColor: '#D6CEBE',
@@ -164,7 +165,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 2400,
-    harvestValue: 7900,
+    harvestValue: 4150,
     growSeconds: 2700,
     unlockCost: 6800,
     accentColor: '#D63024',
@@ -178,7 +179,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 3600,
-    harvestValue: 12200,
+    harvestValue: 6300,
     growSeconds: 3600,
     unlockCost: 10500,
     accentColor: '#2F8740',
@@ -192,7 +193,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 6200,
-    harvestValue: 21800,
+    harvestValue: 11000,
     growSeconds: 7200,
     unlockCost: 18000,
     accentColor: '#663487',
@@ -206,7 +207,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 11500,
-    harvestValue: 42000,
+    harvestValue: 21000,
     growSeconds: 14400,
     unlockCost: 34000,
     accentColor: '#C99B4E',
@@ -220,7 +221,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 18000,
-    harvestValue: 68000,
+    harvestValue: 33000,
     growSeconds: 21600,
     unlockCost: 55000,
     accentColor: '#3EB87B',
@@ -234,7 +235,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 36000,
-    harvestValue: 142000,
+    harvestValue: 68000,
     growSeconds: 43200,
     unlockCost: 110000,
     accentColor: '#E34E82',
@@ -248,7 +249,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x1',
     seedCost: 60000,
-    harvestValue: 245000,
+    harvestValue: 115000,
     growSeconds: 64800,
     unlockCost: 185000,
     accentColor: '#C41E3A',
@@ -264,7 +265,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 75,
-    harvestValue: 215,
+    harvestValue: 115,
     growSeconds: 75,
     accentColor: '#3E8A47',
     category: 'vine',
@@ -277,7 +278,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 180,
-    harvestValue: 510,
+    harvestValue: 285,
     growSeconds: 150,
     accentColor: '#DFA025',
     category: 'vine',
@@ -290,7 +291,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 310,
-    harvestValue: 920,
+    harvestValue: 495,
     growSeconds: 200,
     unlockCost: 650,
     accentColor: '#E5A81A',
@@ -304,7 +305,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 450,
-    harvestValue: 1320,
+    harvestValue: 730,
     growSeconds: 320,
     accentColor: '#6E4C85',
     category: 'vine',
@@ -317,7 +318,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 950,
-    harvestValue: 2880,
+    harvestValue: 1550,
     growSeconds: 480,
     accentColor: '#7C5A3C',
     category: 'vine',
@@ -330,7 +331,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 1650,
-    harvestValue: 5200,
+    harvestValue: 2750,
     growSeconds: 540,
     unlockCost: 3500,
     accentColor: '#D9961A',
@@ -344,7 +345,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 1250,
-    harvestValue: 4000,
+    harvestValue: 2100,
     growSeconds: 1200,
     unlockCost: 3200,
     accentColor: '#3A9448',
@@ -358,7 +359,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 1900,
-    harvestValue: 6200,
+    harvestValue: 3250,
     growSeconds: 1800,
     unlockCost: 5000,
     accentColor: '#296E3B',
@@ -372,7 +373,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 3000,
-    harvestValue: 10000,
+    harvestValue: 5200,
     growSeconds: 2700,
     unlockCost: 8200,
     accentColor: '#56B54C',
@@ -386,7 +387,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 5800,
-    harvestValue: 20000,
+    harvestValue: 10500,
     growSeconds: 5400,
     unlockCost: 16000,
     accentColor: '#4E8F43',
@@ -400,7 +401,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 9200,
-    harvestValue: 32500,
+    harvestValue: 16500,
     growSeconds: 9000,
     unlockCost: 26000,
     accentColor: '#72B84A',
@@ -414,7 +415,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 15500,
-    harvestValue: 56000,
+    harvestValue: 28500,
     growSeconds: 14400,
     unlockCost: 44000,
     accentColor: '#B8334E',
@@ -428,7 +429,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 25000,
-    harvestValue: 94000,
+    harvestValue: 46000,
     growSeconds: 21600,
     unlockCost: 72000,
     accentColor: '#3A2A5E',
@@ -442,7 +443,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 35000,
-    harvestValue: 135000,
+    harvestValue: 65000,
     growSeconds: 28800,
     unlockCost: 105000,
     accentColor: '#D62D60',
@@ -456,7 +457,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 65000,
-    harvestValue: 260000,
+    harvestValue: 125000,
     growSeconds: 50400,
     unlockCost: 195000,
     accentColor: '#7A9E34',
@@ -470,7 +471,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 1,
     footprint: '1x2',
     seedCost: 105000,
-    harvestValue: 435000,
+    harvestValue: 200000,
     growSeconds: 72000,
     unlockCost: 320000,
     accentColor: '#E02878',
@@ -486,7 +487,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 300,
-    harvestValue: 890,
+    harvestValue: 480,
     growSeconds: 210,
     accentColor: '#DE6E26',
     category: 'orchard',
@@ -499,7 +500,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 750,
-    harvestValue: 2300,
+    harvestValue: 1200,
     growSeconds: 360,
     accentColor: '#2E8555',
     category: 'orchard',
@@ -512,7 +513,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 1250,
-    harvestValue: 3900,
+    harvestValue: 2050,
     growSeconds: 450,
     unlockCost: 2200,
     accentColor: '#C93632',
@@ -526,7 +527,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 1800,
-    harvestValue: 5600,
+    harvestValue: 3000,
     growSeconds: 600,
     accentColor: '#E8951E',
     category: 'orchard',
@@ -539,7 +540,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 3600,
-    harvestValue: 12000,
+    harvestValue: 6000,
     growSeconds: 720,
     unlockCost: 8500,
     accentColor: '#C42B5A',
@@ -553,7 +554,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 2200,
-    harvestValue: 7400,
+    harvestValue: 3750,
     growSeconds: 1500,
     unlockCost: 5500,
     accentColor: '#D99B4E',
@@ -567,7 +568,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 3800,
-    harvestValue: 13000,
+    harvestValue: 6600,
     growSeconds: 2400,
     unlockCost: 9500,
     accentColor: '#8ED16B',
@@ -581,7 +582,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 5800,
-    harvestValue: 20500,
+    harvestValue: 10000,
     growSeconds: 3600,
     unlockCost: 15000,
     accentColor: '#F08C5E',
@@ -595,7 +596,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 10500,
-    harvestValue: 38000,
+    harvestValue: 19000,
     growSeconds: 7200,
     unlockCost: 28000,
     accentColor: '#A8BD3C',
@@ -609,7 +610,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 16500,
-    harvestValue: 62000,
+    harvestValue: 30000,
     growSeconds: 10800,
     unlockCost: 45000,
     accentColor: '#E8C920',
@@ -623,7 +624,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 30000,
-    harvestValue: 115000,
+    harvestValue: 55000,
     growSeconds: 18000,
     unlockCost: 82000,
     accentColor: '#487A35',
@@ -637,7 +638,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 50000,
-    harvestValue: 198000,
+    harvestValue: 93000,
     growSeconds: 28800,
     unlockCost: 140000,
     accentColor: '#ED8924',
@@ -651,7 +652,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 82000,
-    harvestValue: 335000,
+    harvestValue: 155000,
     growSeconds: 43200,
     unlockCost: 230000,
     accentColor: '#875C34',
@@ -665,7 +666,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 135000,
-    harvestValue: 565000,
+    harvestValue: 255000,
     growSeconds: 64800,
     unlockCost: 380000,
     accentColor: '#7D3A24',
@@ -679,7 +680,7 @@ export const SEED_CATALOG: SeedDefinition[] = [
     height: 2,
     footprint: '2x2',
     seedCost: 210000,
-    harvestValue: 920000,
+    harvestValue: 405000,
     growSeconds: 86400,
     unlockCost: 600000,
     accentColor: '#9C541E',
@@ -687,13 +688,16 @@ export const SEED_CATALOG: SeedDefinition[] = [
   },
 ];
 
+export const MAX_TONICS_PER_CROP = 1;
+export const FARM_TONIC_COOLDOWN_MS = 5 * 60 * 1000; // 5-minute cooldown between farm-wide tonics
+
 export const CHEMICAL_CATALOG: ChemicalDefinition[] = [
   {
     id: 'rootboost',
     name: 'RootBoost Tonic',
-    description: 'Boosts one planted crop to 1.6× growth speed until maturity.',
-    price: 35,
-    speedMultiplier: 1.6,
+    description: 'Boosts one untreated crop to 1.35× growth speed (max 1 tonic per crop).',
+    price: 120,
+    speedMultiplier: 1.35,
     instantBoostPct: 0,
     appliesToAll: false,
     accentColor: '#3A8E62',
@@ -701,64 +705,64 @@ export const CHEMICAL_CATALOG: ChemicalDefinition[] = [
   {
     id: 'heliogrow',
     name: 'Helio-Grow Serum',
-    description: 'Concentrated sun-nutrient formula accelerating one crop to 2.5× speed.',
-    price: 120,
-    speedMultiplier: 2.5,
-    instantBoostPct: 10,
+    description: 'Accelerates one untreated crop to 1.75× speed with +5% instant growth.',
+    price: 650,
+    speedMultiplier: 1.75,
+    instantBoostPct: 5,
     appliesToAll: false,
     accentColor: '#D68923',
   },
   {
     id: 'chronobloom',
     name: 'Chrono-Bloom Catalyst',
-    description: 'Accelerates one crop to 4.0× speed and leaps maturity forward by +35%.',
-    price: 320,
-    speedMultiplier: 4.0,
-    instantBoostPct: 35,
+    description: 'Accelerates one untreated crop to 2.4× speed and leaps maturity by +12%.',
+    price: 2800,
+    speedMultiplier: 2.4,
+    instantBoostPct: 12,
     appliesToAll: false,
     accentColor: '#2E7D8B',
   },
   {
     id: 'cloudmist',
     name: 'Meadow Cloud Mist',
-    description: 'Envelops your entire farm, boosting ALL growing crops by 2.0× speed.',
-    price: 420,
-    speedMultiplier: 2.0,
-    instantBoostPct: 12,
+    description: 'Boosts all untreated crops on this farm to 1.5× speed (+5% instant, 5m cooldown).',
+    price: 4500,
+    speedMultiplier: 1.5,
+    instantBoostPct: 5,
     appliesToAll: true,
     accentColor: '#4876A8',
   },
   {
     id: 'sunburst',
     name: 'Sunburst Elixir',
-    description: 'Bathes the entire farm in golden light: 3.2× speed and +22% instant growth for ALL crops.',
-    price: 680,
-    speedMultiplier: 3.2,
-    instantBoostPct: 22,
+    description: 'Bathes untreated crops in golden light: 2.0× speed and +10% instant (5m cooldown).',
+    price: 18000,
+    speedMultiplier: 2.0,
+    instantBoostPct: 10,
     appliesToAll: true,
-    unlockCost: 900,
+    unlockCost: 12000,
     accentColor: '#E59B1A',
   },
   {
     id: 'starlight',
     name: 'Starlight Dew',
-    description: 'Concentrated nocturnal elixir surging one crop to 6.0× speed and +60% instant maturity.',
-    price: 780,
-    speedMultiplier: 6.0,
-    instantBoostPct: 60,
+    description: 'Nocturnal elixir surging one untreated crop to 3.2× speed and +18% instant maturity.',
+    price: 25000,
+    speedMultiplier: 3.2,
+    instantBoostPct: 18,
     appliesToAll: false,
-    unlockCost: 2800,
+    unlockCost: 45000,
     accentColor: '#7B52CC',
   },
   {
     id: 'harvestrain',
     name: 'Golden Harvest Rain',
-    description: 'Summons a shimmering cloudburst over every bed: 5.0× speed and +45% instant growth for ALL crops.',
-    price: 1600,
-    speedMultiplier: 5.0,
-    instantBoostPct: 45,
+    description: 'Cloudburst over all untreated crops: 2.8× speed and +15% instant (5m cooldown).',
+    price: 75000,
+    speedMultiplier: 2.8,
+    instantBoostPct: 15,
     appliesToAll: true,
-    unlockCost: 6500,
+    unlockCost: 140000,
     accentColor: '#D47B19',
   },
 ];
@@ -1170,6 +1174,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Sunmeadow Homestead',
     description: 'Your sunlit starter homestead surrounded by meadow wildflowers.',
     unlockCost: 0,
+    requiredPrevExpansionLevel: 0,
+    requiredHarvests: 0,
+    requiredAnimalsSold: 0,
     grassTheme: { base: '#78ba43', light: '#8fd354', dark: '#63a334', hi: '#9de360', border: '#2d4720' },
   },
   {
@@ -1178,6 +1185,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Clover Creek',
     description: 'Lush creekside loam where spring sprouts and twin vines thrive.',
     unlockCost: 50000,
+    requiredPrevExpansionLevel: 3, // 6x5 Sunlit Terrace
+    requiredHarvests: 40,
+    requiredAnimalsSold: 0,
     grassTheme: { base: '#5eb552', light: '#7ad169', dark: '#4a9940', hi: '#94e67e', border: '#1f4725' },
   },
   {
@@ -1186,6 +1196,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Willow Hollow',
     description: 'Sheltered valley earth bordered by whispering willow groves.',
     unlockCost: 200000,
+    requiredPrevExpansionLevel: 4, // 6x6 Orchard Square
+    requiredHarvests: 100,
+    requiredAnimalsSold: 0,
     grassTheme: { base: '#6ab062', light: '#84cc78', dark: '#54964d', hi: '#9ee090', border: '#244729' },
   },
   {
@@ -1194,6 +1207,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Amber Ridge',
     description: 'Warm hillside terrace bathed in golden afternoon sunlight.',
     unlockCost: 700000,
+    requiredPrevExpansionLevel: 5, // 7x6 Riverbend Strip
+    requiredHarvests: 180,
+    requiredAnimalsSold: 4,
     grassTheme: { base: '#9bb543', light: '#b5cf57', dark: '#809932', hi: '#c9e368', border: '#424d1a' },
   },
   {
@@ -1202,6 +1218,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Applewood Orchard',
     description: 'Deep orchard soil tailored for sprawling 2×2 fruit trees.',
     unlockCost: 2200000,
+    requiredPrevExpansionLevel: 6, // 7x7 Golden Acre
+    requiredHarvests: 280,
+    requiredAnimalsSold: 10,
     grassTheme: { base: '#73b349', light: '#8ecc5e', dark: '#5c9937', hi: '#a5e072', border: '#29471d' },
   },
   {
@@ -1210,6 +1229,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Misty Glen',
     description: 'Cool highland meadow watered by soft morning valley mist.',
     unlockCost: 6000000,
+    requiredPrevExpansionLevel: 7, // 8x8 Grand Estate
+    requiredHarvests: 400,
+    requiredAnimalsSold: 18,
     grassTheme: { base: '#56ab78', light: '#70c791', dark: '#428f61', hi: '#8be0aa', border: '#1c4733' },
   },
   {
@@ -1218,6 +1240,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Honeycomb Meadow',
     description: 'Pollinator haven humming with wild golden clover blooms.',
     unlockCost: 15000000,
+    requiredPrevExpansionLevel: 7,
+    requiredHarvests: 550,
+    requiredAnimalsSold: 28,
     grassTheme: { base: '#8fbf45', light: '#a8d95b', dark: '#75a333', hi: '#bdeb6e', border: '#394f19' },
   },
   {
@@ -1226,6 +1251,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Starlight Terrace',
     description: 'Elevated plateau glowing beneath crisp twilight skies.',
     unlockCost: 32000000,
+    requiredPrevExpansionLevel: 7,
+    requiredHarvests: 750,
+    requiredAnimalsSold: 40,
     grassTheme: { base: '#539e7a', light: '#6cb892', dark: '#3f8262', hi: '#87d4ad', border: '#1a3d33' },
   },
   {
@@ -1234,6 +1262,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Emerald Basin',
     description: 'Fertile volcanic river basin overflowing with rich nutrients.',
     unlockCost: 64000000,
+    requiredPrevExpansionLevel: 7,
+    requiredHarvests: 1000,
+    requiredAnimalsSold: 55,
     grassTheme: { base: '#48ad58', light: '#62c96f', dark: '#369145', hi: '#7de388', border: '#164521' },
   },
   {
@@ -1242,6 +1273,9 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     name: 'Golden Crown Estate',
     description: 'The legendary tenth estate overlooking all of Sunmeadow Valley.',
     unlockCost: 120000000,
+    requiredPrevExpansionLevel: 7,
+    requiredHarvests: 1350,
+    requiredAnimalsSold: 75,
     grassTheme: { base: '#a6ba41', light: '#c2d656', dark: '#8a9e2e', hi: '#d9eb6c', border: '#4a4f16' },
   },
 ];
@@ -1258,6 +1292,7 @@ export const BARN_CATALOG: BarnDefinition[] = [
     tier: 1,
     capacity: 4,
     cost: 75000,
+    requiredPriorTierAnimalsSold: 0,
     accentColor: '#C47E3E',
   },
   {
@@ -1267,6 +1302,7 @@ export const BARN_CATALOG: BarnDefinition[] = [
     tier: 2,
     capacity: 8,
     cost: 280000,
+    requiredPriorTierAnimalsSold: 4,
     accentColor: '#B83D2D',
   },
   {
@@ -1276,6 +1312,7 @@ export const BARN_CATALOG: BarnDefinition[] = [
     tier: 3,
     capacity: 14,
     cost: 950000,
+    requiredPriorTierAnimalsSold: 6,
     accentColor: '#962B24',
   },
   {
@@ -1285,6 +1322,7 @@ export const BARN_CATALOG: BarnDefinition[] = [
     tier: 4,
     capacity: 24,
     cost: 3500000,
+    requiredPriorTierAnimalsSold: 8,
     accentColor: '#7A2034',
   },
 ];
@@ -1297,7 +1335,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Cheerful speckled hen that grows plump on meadow grain.',
     minBarnTier: 1,
     buyCost: 8000,
-    sellValue: 26000,
+    sellValue: 13500,
     growSeconds: 1800, // 30m
     accentColor: '#E59A2E',
   },
@@ -1307,7 +1345,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Glossy-feathered pond duck prized at village markets.',
     minBarnTier: 1,
     buyCost: 14000,
-    sellValue: 48000,
+    sellValue: 24000,
     growSeconds: 3600, // 1h
     accentColor: '#2E8A5E',
   },
@@ -1317,7 +1355,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Fluffy heirloom rabbit yielding premium market coin.',
     minBarnTier: 1,
     buyCost: 24000,
-    sellValue: 84000,
+    sellValue: 42000,
     growSeconds: 7200, // 2h
     accentColor: '#D699A8',
   },
@@ -1329,7 +1367,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Nimble bearded goat prized by mountain creameries.',
     minBarnTier: 2,
     buyCost: 45000,
-    sellValue: 165000,
+    sellValue: 81000,
     growSeconds: 14400, // 4h
     accentColor: '#9C8162',
   },
@@ -1339,7 +1377,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Thick-fleeced heritage sheep fetching rich wool-fair coin.',
     minBarnTier: 2,
     buyCost: 78000,
-    sellValue: 295000,
+    sellValue: 142000,
     growSeconds: 21600, // 6h
     accentColor: '#8B9AA6',
   },
@@ -1349,7 +1387,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Hearty spotted hog raised for grand harvest auctions.',
     minBarnTier: 2,
     buyCost: 125000,
-    sellValue: 485000,
+    sellValue: 230000,
     growSeconds: 28800, // 8h
     accentColor: '#E07E8E',
   },
@@ -1361,7 +1399,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Classic spotted dairy cow — too large for small or timber barns.',
     minBarnTier: 3,
     buyCost: 220000,
-    sellValue: 890000,
+    sellValue: 415000,
     growSeconds: 43200, // 12h
     accentColor: '#4A5568',
   },
@@ -1371,7 +1409,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Velvety highland alpaca prized for luxury golden fleece.',
     minBarnTier: 3,
     buyCost: 340000,
-    sellValue: 1420000,
+    sellValue: 655000,
     growSeconds: 57600, // 16h
     accentColor: '#D69E3A',
   },
@@ -1381,7 +1419,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Sturdy valley pack donkey commanding top livestock prices.',
     minBarnTier: 3,
     buyCost: 480000,
-    sellValue: 2050000,
+    sellValue: 940000,
     growSeconds: 72000, // 20h
     accentColor: '#767D8A',
   },
@@ -1393,7 +1431,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Majestic chestnut draft horse worthy of a royal ranch.',
     minBarnTier: 4,
     buyCost: 750000,
-    sellValue: 3350000,
+    sellValue: 1500000,
     growSeconds: 86400, // 24h
     accentColor: '#8F4724',
   },
@@ -1403,7 +1441,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Mighty horned meadow buffalo rewarding deep patience.',
     minBarnTier: 4,
     buyCost: 1200000,
-    sellValue: 5500000,
+    sellValue: 2450000,
     growSeconds: 115200, // 32h
     accentColor: '#3B4252',
   },
@@ -1413,7 +1451,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
     tagline: 'Legendary shaggy-coated champion bull of Sunmeadow Valley.',
     minBarnTier: 4,
     buyCost: 2000000,
-    sellValue: 9600000,
+    sellValue: 4200000,
     growSeconds: 172800, // 48h
     accentColor: '#A84B1C',
   },
@@ -1546,6 +1584,458 @@ export function canBarnHouseAnimal(
   return barn.tier >= animal.minBarnTier;
 }
 
+// =========================================================
+// MASTERY & ESTATE MILESTONE PROGRESSION
+// =========================================================
+export function createEmptyMastery(): FarmMastery {
+  return { h1x1: 0, h1x2: 0, h2x2: 0, a1: 0, a2: 0, a3: 0, a4: 0 };
+}
+
+export function normalizeMastery(raw: Partial<FarmMastery> | undefined): FarmMastery {
+  const clamp = (v: unknown) => Math.max(0, Math.min(10000000, Math.trunc(Number(v) || 0)));
+  return {
+    h1x1: clamp(raw?.h1x1),
+    h1x2: clamp(raw?.h1x2),
+    h2x2: clamp(raw?.h2x2),
+    a1: clamp(raw?.a1),
+    a2: clamp(raw?.a2),
+    a3: clamp(raw?.a3),
+    a4: clamp(raw?.a4),
+  };
+}
+
+export function getTotalAnimalsSold(mastery: Partial<FarmMastery> | undefined): number {
+  const m = normalizeMastery(mastery);
+  return m.a1 + m.a2 + m.a3 + m.a4;
+}
+
+export function getSeedMasteryRequirement(
+  seed: Pick<SeedDefinition, 'footprint' | 'unlockCost'>
+): { footprint: '1x1' | '1x2' | '2x2'; required: number } {
+  const cost = seed.unlockCost || 0;
+  if (cost <= 0) return { footprint: seed.footprint, required: 0 };
+  if (cost <= 2000) return { footprint: seed.footprint, required: 8 };
+  if (cost <= 20000) return { footprint: seed.footprint, required: 20 };
+  if (cost <= 100000) return { footprint: seed.footprint, required: 45 };
+  return { footprint: seed.footprint, required: 85 };
+}
+
+export function checkSeedUnlockMilestones(
+  farm: Pick<PlayerFarm, 'mastery' | 'totalHarvests'>,
+  seed: Pick<SeedDefinition, 'footprint' | 'unlockCost'>
+): { met: boolean; current: number; required: number; footprint: '1x1' | '1x2' | '2x2' } {
+  const req = getSeedMasteryRequirement(seed);
+  if (req.required <= 0) {
+    return { met: true, current: 0, required: 0, footprint: req.footprint };
+  }
+  const m = normalizeMastery(farm.mastery);
+  const footprintCount =
+    req.footprint === '1x1' ? m.h1x1 : req.footprint === '1x2' ? m.h1x2 : m.h2x2;
+  // Backwards-compatibility credit: if mastery tracking is fresh on an older save, credit totalHarvests
+  const trackedTotal = m.h1x1 + m.h1x2 + m.h2x2 + m.a1 + m.a2 + m.a3 + m.a4;
+  const legacyCredit = trackedTotal === 0 ? Math.max(0, farm.totalHarvests || 0) : 0;
+  const current = Math.max(footprintCount, legacyCredit);
+  return {
+    met: current >= req.required,
+    current,
+    required: req.required,
+    footprint: req.footprint,
+  };
+}
+
+export function checkEstateMilestones(
+  farm: Pick<PlayerFarm, 'farmPlots' | 'totalHarvests' | 'mastery'>,
+  estate: FarmEstateDefinition
+): {
+  met: boolean;
+  prevFarmOwned: boolean;
+  prevExpansionMet: boolean;
+  prevExpansionLabel: string;
+  harvestsMet: boolean;
+  currentHarvests: number;
+  requiredHarvests: number;
+  animalsMet: boolean;
+  currentAnimals: number;
+  requiredAnimals: number;
+} {
+  if (estate.index === 0) {
+    return {
+      met: true,
+      prevFarmOwned: true,
+      prevExpansionMet: true,
+      prevExpansionLabel: '',
+      harvestsMet: true,
+      currentHarvests: farm.totalHarvests || 0,
+      requiredHarvests: 0,
+      animalsMet: true,
+      currentAnimals: getTotalAnimalsSold(farm.mastery),
+      requiredAnimals: 0,
+    };
+  }
+
+  const plots = farm.farmPlots || [];
+  const prevEstate = FARM_ESTATES[estate.index - 1];
+  const prevOwnedPlot = prevEstate ? plots.find((p) => p.id === prevEstate.id) : undefined;
+  const maxOwnedExpansion = plots.reduce((max, p) => Math.max(max, p.expansionLevel || 0), 0);
+  const reqTier = EXPANSION_TIERS[estate.requiredPrevExpansionLevel] || EXPANSION_TIERS[0];
+  const prevFarmOwned = Boolean(prevOwnedPlot) || plots.length >= estate.index;
+  const prevExpansionMet =
+    prevFarmOwned &&
+    (prevOwnedPlot
+      ? prevOwnedPlot.expansionLevel >= estate.requiredPrevExpansionLevel
+      : maxOwnedExpansion >= estate.requiredPrevExpansionLevel);
+
+  const currentHarvests = Math.max(0, farm.totalHarvests || 0);
+  const harvestsMet = currentHarvests >= estate.requiredHarvests;
+
+  const currentAnimals = getTotalAnimalsSold(farm.mastery);
+  const animalsMet = currentAnimals >= estate.requiredAnimalsSold;
+
+  return {
+    met: prevExpansionMet && harvestsMet && animalsMet,
+    prevFarmOwned,
+    prevExpansionMet,
+    prevExpansionLabel: `${prevEstate ? prevEstate.name : 'Previous farm'} expanded to ${
+      reqTier.width
+    }×${reqTier.height}`,
+    harvestsMet,
+    currentHarvests,
+    requiredHarvests: estate.requiredHarvests,
+    animalsMet,
+    currentAnimals,
+    requiredAnimals: estate.requiredAnimalsSold,
+  };
+}
+
+export function checkBarnMasteryMilestones(
+  farm: Pick<PlayerFarm, 'farmPlots' | 'mastery'>,
+  barn: BarnDefinition
+): {
+  met: boolean;
+  farmsMet: boolean;
+  currentFarms: number;
+  requiredFarms: number;
+  priorTierMet: boolean;
+  priorTier: number;
+  currentSold: number;
+  requiredSold: number;
+} {
+  const currentFarms = farm.farmPlots?.length || 1;
+  const farmsMet = currentFarms >= BARN_UNLOCK_FARM_COUNT;
+  if (barn.tier <= 1 || barn.requiredPriorTierAnimalsSold <= 0) {
+    return {
+      met: farmsMet,
+      farmsMet,
+      currentFarms,
+      requiredFarms: BARN_UNLOCK_FARM_COUNT,
+      priorTierMet: true,
+      priorTier: 0,
+      currentSold: 0,
+      requiredSold: 0,
+    };
+  }
+  const m = normalizeMastery(farm.mastery);
+  const priorTier = barn.tier - 1;
+  const currentSold =
+    priorTier === 1 ? m.a1 : priorTier === 2 ? m.a2 : m.a3;
+  const priorTierMet = currentSold >= barn.requiredPriorTierAnimalsSold;
+  return {
+    met: farmsMet && priorTierMet,
+    farmsMet,
+    currentFarms,
+    requiredFarms: BARN_UNLOCK_FARM_COUNT,
+    priorTierMet,
+    priorTier,
+    currentSold,
+    requiredSold: barn.requiredPriorTierAnimalsSold,
+  };
+}
+
+// =========================================================
+// DYNAMIC MARKET SUPPLY & DEMAND
+// =========================================================
+export const MARKET_CYCLE_MS = 30 * 60 * 1000; // Trending items rotate every 30 minutes
+export const MARKET_DECAY_STEP_MS = 15 * 60 * 1000; // Oversupply decays by 1 every 15 minutes
+export const MAX_MARKET_SATURATION = 6; // Floor ~55% when saturated
+
+function seededPick<T>(items: T[], seed: number, offset: number): T {
+  const h = Math.abs((seed * 2654435761 + offset * 1597334677) | 0);
+  return items[h % items.length];
+}
+
+export function getMarketTrendingItems(now: number): {
+  cycleIndex: number;
+  cycleEndAt: number;
+  remainingMs: number;
+  trendingSeeds: { id: string; name: string; multiplier: number }[];
+  trendingAnimals: { id: string; name: string; multiplier: number }[];
+  multiplierById: Map<string, number>;
+} {
+  const cycleIndex = Math.floor(now / MARKET_CYCLE_MS);
+  const cycleEndAt = (cycleIndex + 1) * MARKET_CYCLE_MS;
+  const remainingMs = Math.max(0, cycleEndAt - now);
+
+  const seeds1x1 = SEED_CATALOG.filter((s) => s.footprint === '1x1');
+  const seeds1x2 = SEED_CATALOG.filter((s) => s.footprint === '1x2');
+  const seeds2x2 = SEED_CATALOG.filter((s) => s.footprint === '2x2');
+
+  const pick1 = seededPick(seeds1x1, cycleIndex, 11);
+  const pick2 = seededPick(seeds1x2, cycleIndex, 23);
+  const pick3 = seededPick(seeds2x2, cycleIndex, 37);
+
+  const animalsLow = ANIMAL_CATALOG.filter((a) => a.minBarnTier <= 2);
+  const animalsHigh = ANIMAL_CATALOG.filter((a) => a.minBarnTier >= 3);
+  const pickA1 = seededPick(animalsLow, cycleIndex, 53);
+  const pickA2 = seededPick(animalsHigh, cycleIndex, 71);
+
+  const trendingSeeds = [
+    { id: pick1.id, name: pick1.name, multiplier: 1.3 },
+    { id: pick2.id, name: pick2.name, multiplier: 1.3 },
+    { id: pick3.id, name: pick3.name, multiplier: 1.35 },
+  ];
+  const trendingAnimals = [
+    { id: pickA1.id, name: pickA1.name, multiplier: 1.25 },
+    { id: pickA2.id, name: pickA2.name, multiplier: 1.3 },
+  ];
+
+  const multiplierById = new Map<string, number>();
+  for (const s of trendingSeeds) multiplierById.set(s.id, s.multiplier);
+  for (const a of trendingAnimals) multiplierById.set(a.id, a.multiplier);
+
+  return {
+    cycleIndex,
+    cycleEndAt,
+    remainingMs,
+    trendingSeeds,
+    trendingAnimals,
+    multiplierById,
+  };
+}
+
+export function getEffectiveMarketSales(
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  now: number
+): Record<string, number> {
+  const raw = farm.marketSales;
+  if (!raw || typeof raw !== 'object') return {};
+  const lastAt = Number(farm.marketUpdatedAt) || now;
+  const decaySteps = Math.max(0, Math.floor((now - lastAt) / MARKET_DECAY_STEP_MS));
+  const out: Record<string, number> = {};
+  for (const [id, count] of Object.entries(raw)) {
+    const decayed = Math.max(0, Math.min(MAX_MARKET_SATURATION, Math.trunc(Number(count) || 0)) - decaySteps);
+    if (decayed > 0) {
+      out[id] = decayed;
+    }
+  }
+  return out;
+}
+
+export function getItemMarketInfo(
+  itemId: string,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  now: number
+): {
+  multiplier: number;
+  pct: number;
+  trend: 'surge' | 'normal' | 'oversupplied';
+  saturation: number;
+} {
+  const trending = getMarketTrendingItems(now);
+  const baseSurge = trending.multiplierById.get(itemId) || 1;
+  const sales = getEffectiveMarketSales(farm, now);
+  const saturation = sales[itemId] || 0;
+  // Each recent sale drops price by 8%, down to 55% floor
+  const saturationPenalty = saturation * 0.08;
+  const rawMult = Math.max(0.55, Math.min(1.35, Number((baseSurge - saturationPenalty).toFixed(2))));
+  const pct = Math.round(rawMult * 100);
+  const trend: 'surge' | 'normal' | 'oversupplied' =
+    rawMult >= 1.1 ? 'surge' : rawMult <= 0.92 ? 'oversupplied' : 'normal';
+  return { multiplier: rawMult, pct, trend, saturation };
+}
+
+export function applyMarketSalesUpdate(
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  soldCounts: Record<string, number>,
+  now: number
+): { marketSales: Record<string, number>; marketUpdatedAt: number } {
+  const current = getEffectiveMarketSales(farm, now);
+  const next: Record<string, number> = { ...current };
+  for (const [id, qty] of Object.entries(soldCounts)) {
+    if (qty <= 0) continue;
+    next[id] = Math.min(MAX_MARKET_SATURATION, (next[id] || 0) + qty);
+  }
+  return { marketSales: next, marketUpdatedAt: now };
+}
+
+// =========================================================
+// SOIL FERTILITY, RESTING & COMPOSTING
+// =========================================================
+export const SOIL_FULL_RECOVERY_MS = 20 * 60 * 1000; // 20m from 0% to 100% rich soil
+export const SOIL_HARVEST_FATIGUE_MS = 5 * 60 * 1000; // Each harvest adds 5m (-25% fertility)
+
+export function getTileFertility(
+  soilFatigue: Record<string, number> | undefined,
+  x: number,
+  y: number,
+  now: number
+): {
+  pct: number;
+  state: 'rich' | 'tired' | 'depleted';
+  speedFactor: number;
+  yieldFactor: number;
+  recoverMs: number;
+} {
+  const recoverAt = soilFatigue?.[`${x},${y}`] || 0;
+  const recoverMs = Math.max(0, recoverAt - now);
+  if (recoverMs <= 0) {
+    return { pct: 100, state: 'rich', speedFactor: 1.0, yieldFactor: 1.0, recoverMs: 0 };
+  }
+  const fatigueRatio = Math.min(1, recoverMs / SOIL_FULL_RECOVERY_MS);
+  const pct = Math.max(10, Math.round((1 - fatigueRatio) * 100));
+  if (pct >= 75) {
+    return { pct, state: 'rich', speedFactor: 1.0, yieldFactor: 1.0, recoverMs };
+  }
+  if (pct >= 40) {
+    return { pct, state: 'tired', speedFactor: 0.85, yieldFactor: 0.9, recoverMs };
+  }
+  return { pct, state: 'depleted', speedFactor: 0.65, yieldFactor: 0.75, recoverMs };
+}
+
+export function getFootprintSoilQuality(
+  soilFatigue: Record<string, number> | undefined,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  now: number
+): {
+  avgPct: number;
+  state: 'rich' | 'tired' | 'depleted';
+  speedFactor: number;
+  yieldFactor: number;
+} {
+  let sumPct = 0;
+  let tiles = 0;
+  for (let dy = 0; dy < height; dy++) {
+    for (let dx = 0; dx < width; dx++) {
+      sumPct += getTileFertility(soilFatigue, x + dx, y + dy, now).pct;
+      tiles++;
+    }
+  }
+  const avgPct = tiles > 0 ? Math.round(sumPct / tiles) : 100;
+  if (avgPct >= 75) {
+    return { avgPct, state: 'rich', speedFactor: 1.0, yieldFactor: 1.0 };
+  }
+  if (avgPct >= 40) {
+    return { avgPct, state: 'tired', speedFactor: 0.85, yieldFactor: 0.9 };
+  }
+  return { avgPct, state: 'depleted', speedFactor: 0.65, yieldFactor: 0.75 };
+}
+
+export function applyHarvestSoilFatigue(
+  currentFatigue: Record<string, number> | undefined,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  now: number
+): Record<string, number> {
+  const next: Record<string, number> = {};
+  if (currentFatigue) {
+    for (const [k, ts] of Object.entries(currentFatigue)) {
+      if (ts > now) next[k] = ts;
+    }
+  }
+  const maxRecoverAt = now + SOIL_FULL_RECOVERY_MS;
+  for (let dy = 0; dy < height; dy++) {
+    for (let dx = 0; dx < width; dx++) {
+      const key = `${x + dx},${y + dy}`;
+      const base = Math.max(now, next[key] || now);
+      next[key] = Math.min(maxRecoverAt, base + SOIL_HARVEST_FATIGUE_MS);
+    }
+  }
+  return next;
+}
+
+export function getCompostPlotInfo(
+  plot: Pick<FarmPlot, 'gridWidth' | 'gridHeight' | 'expansionLevel' | 'soilFatigue'>,
+  now: number
+): { tiredTiles: number; depletedTiles: number; totalCost: number } {
+  let tiredTiles = 0;
+  let depletedTiles = 0;
+  for (let y = 0; y < plot.gridHeight; y++) {
+    for (let x = 0; x < plot.gridWidth; x++) {
+      const f = getTileFertility(plot.soilFatigue, x, y, now);
+      if (f.state === 'depleted') depletedTiles++;
+      else if (f.state === 'tired') tiredTiles++;
+    }
+  }
+  const costPerTile = 25 * (plot.expansionLevel + 1);
+  const totalCost = tiredTiles * costPerTile + depletedTiles * costPerTile * 2;
+  return { tiredTiles, depletedTiles, totalCost };
+}
+
+export function getFarmTonicCooldownRemainingMs(
+  farm: Pick<PlayerFarm, 'lastFarmTonicAt'>,
+  now: number
+): number {
+  const lastAt = Number(farm.lastFarmTonicAt) || 0;
+  if (lastAt <= 0) return 0;
+  return Math.max(0, lastAt + FARM_TONIC_COOLDOWN_MS - now);
+}
+
+export function getLiveCropHarvestPayout(
+  crop: Pick<PlantedCrop, 'seedId' | 'x' | 'y' | 'width' | 'height'>,
+  soilFatigue: Record<string, number> | undefined,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  settings: GlobalGameSettings,
+  now: number
+): {
+  payout: number;
+  basePayout: number;
+  marketPct: number;
+  marketTrend: 'surge' | 'normal' | 'oversupplied';
+  soilState: 'rich' | 'tired' | 'depleted';
+  soilYieldFactor: number;
+} {
+  const seed = getEffectiveSeedById(crop.seedId, settings);
+  const basePayout = seed ? seed.harvestValue : 0;
+  const market = getItemMarketInfo(crop.seedId, farm, now);
+  const soil = getFootprintSoilQuality(soilFatigue, crop.x, crop.y, crop.width, crop.height, now);
+  const payout = Math.max(1, Math.round(basePayout * market.multiplier * soil.yieldFactor));
+  return {
+    payout,
+    basePayout,
+    marketPct: market.pct,
+    marketTrend: market.trend,
+    soilState: soil.state,
+    soilYieldFactor: soil.yieldFactor,
+  };
+}
+
+export function getLiveAnimalSellPayout(
+  animalId: string,
+  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt'>,
+  settings: GlobalGameSettings,
+  now: number
+): {
+  payout: number;
+  basePayout: number;
+  marketPct: number;
+  marketTrend: 'surge' | 'normal' | 'oversupplied';
+} {
+  const animal = getEffectiveAnimalById(animalId, settings);
+  const basePayout = animal ? animal.sellValue : 0;
+  const market = getItemMarketInfo(animalId, farm, now);
+  const payout = Math.max(1, Math.round(basePayout * market.multiplier));
+  return {
+    payout,
+    basePayout,
+    marketPct: market.pct,
+    marketTrend: market.trend,
+  };
+}
+
 export function getEffectiveFarmUnlockCost(
   estate: FarmEstateDefinition,
   settings: GlobalGameSettings
@@ -1597,6 +2087,9 @@ export function normalizeFarmPlots(farm: PlayerFarm): PlayerFarm {
           ? p.raisedAnimals.slice(0, barn.capacity)
           : [];
       }
+      if (p.soilFatigue && typeof p.soilFatigue === 'object' && Object.keys(p.soilFatigue).length > 0) {
+        basePlot.soilFatigue = p.soilFatigue;
+      }
       return basePlot;
     });
   } else {
@@ -1634,6 +2127,7 @@ export function normalizeFarmPlots(farm: PlayerFarm): PlayerFarm {
     gridWidth: active.gridWidth,
     gridHeight: active.gridHeight,
     plantedCrops: active.plantedCrops,
+    mastery: normalizeMastery(farm.mastery),
   };
 }
 
@@ -1829,7 +2323,7 @@ export function getCropGrowthState(
   const effectiveGrowSeconds = seed ? seed.growSeconds : 60;
   const effectiveTotalMs = Math.max(
     1000,
-    (effectiveGrowSeconds * 1000) / Math.max(1, crop.speedMultiplier || 1)
+    (effectiveGrowSeconds * 1000) / Math.max(0.5, crop.speedMultiplier || 1)
   );
   const elapsedMs = Math.max(0, now - crop.plantedAt);
   const rawProgress = Math.min(1, (crop.bonusProgress || 0) + elapsedMs / effectiveTotalMs);
@@ -2000,7 +2494,7 @@ function sanitizePlantedCropsList(
         width,
         height,
         plantedAt: Math.max(1, Math.trunc(Number(c.plantedAt) || Date.now())),
-        speedMultiplier: Math.max(1, Math.min(10, Number(c.speedMultiplier) || 1)),
+        speedMultiplier: Math.max(0.5, Math.min(10, Number(c.speedMultiplier) || 1)),
         bonusProgress: Math.max(0, Math.min(1, Number(c.bonusProgress) || 0)),
         chemicalsApplied: (Array.isArray(c.chemicalsApplied) ? c.chemicalsApplied : [])
           .filter((cid) => VALID_CHEMICAL_IDS.has(cid))
@@ -2031,8 +2525,35 @@ function sanitizeRaisedAnimalsList(
     });
 }
 
+function sanitizeSoilFatigue(
+  raw: unknown,
+  gridWidth: number,
+  gridHeight: number,
+  now: number
+): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const maxRecoverAt = now + SOIL_FULL_RECOVERY_MS + 60_000;
+  const out: Record<string, number> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= 64) break;
+    const match = /^([0-7]),([0-7])$/.exec(k);
+    if (!match) continue;
+    const tx = Number(match[1]);
+    const ty = Number(match[2]);
+    if (tx >= gridWidth || ty >= gridHeight) continue;
+    const ts = Math.trunc(Number(v) || 0);
+    if (ts > now) {
+      out[k] = Math.min(maxRecoverAt, ts);
+      count++;
+    }
+  }
+  return count > 0 ? out : undefined;
+}
+
 export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): PlayerFarm {
   const synced = syncActivePlotToFarm(farm);
+  const now = Date.now();
 
   const safeSeedInventory: Record<string, number> = {};
   for (const [key, val] of Object.entries(synced.seedInventory || {})) {
@@ -2105,6 +2626,10 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
       safePlot.barnId = barn.id;
       safePlot.raisedAnimals = sanitizeRaisedAnimalsList(plot.raisedAnimals, barn);
     }
+    const safeSoil = sanitizeSoilFatigue(plot.soilFatigue, pGridWidth, pGridHeight, now);
+    if (safeSoil) {
+      safePlot.soilFatigue = safeSoil;
+    }
     safeFarmPlots.push(safePlot);
   }
 
@@ -2129,7 +2654,19 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
     rewardClaimed: Boolean(adv.rewardClaimed),
   };
 
-  return {
+  const safeMastery = normalizeMastery(synced.mastery);
+  const decayedSales = getEffectiveMarketSales(synced, now);
+  const safeMarketSales: Record<string, number> = {};
+  let marketSalesCount = 0;
+  for (const [k, v] of Object.entries(decayedSales)) {
+    if (marketSalesCount >= 60) break;
+    if (VALID_SEED_IDS.has(k) || VALID_ANIMAL_IDS.has(k)) {
+      safeMarketSales[k] = Math.max(1, Math.min(MAX_MARKET_SATURATION, Math.trunc(v)));
+      marketSalesCount++;
+    }
+  }
+
+  const result: PlayerFarm = {
     ownerId: String(ownerId).slice(0, 128),
     farmName: activePlot.name,
     money: Math.max(0, Math.min(1000000000, Math.round(Number(synced.money) || 0))),
@@ -2145,13 +2682,26 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
     plantedCrops: activePlot.plantedCrops,
     activeFarmIndex,
     farmPlots: safeFarmPlots,
+    mastery: safeMastery,
     dailyAdventure: safeAdventure,
     adventureStreak: Math.max(0, Math.min(100000, Math.trunc(Number(synced.adventureStreak) || 0))),
     preferences: {
       soundEnabled: Boolean(synced.preferences?.soundEnabled ?? true),
       showTimers: Boolean(synced.preferences?.showTimers ?? true),
     },
-    updatedAt: Math.max(1, Math.trunc(Date.now())),
+    updatedAt: Math.max(1, Math.trunc(now)),
   };
+
+  if (marketSalesCount > 0) {
+    result.marketSales = safeMarketSales;
+    result.marketUpdatedAt = Math.max(1, Math.trunc(Number(synced.marketUpdatedAt) || now));
+  }
+
+  const lastTonic = Math.trunc(Number(synced.lastFarmTonicAt) || 0);
+  if (lastTonic > 0) {
+    result.lastFarmTonicAt = lastTonic;
+  }
+
+  return result;
 }
 
