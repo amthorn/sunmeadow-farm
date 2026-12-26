@@ -865,8 +865,6 @@ export function App() {
       const chemDef = CHEMICAL_CATALOG.find((c) => c.id === chemicalId);
       if (!chemDef) return;
       const chem = getEffectiveChemical(chemDef, settings);
-      const ts = Date.now();
-
       void ensureSignedInAndPersist(`apply_chemical:${chemicalId}`, (current) => {
         const owned = current.chemicalInventory[chemicalId] || 0;
         if (owned <= 0) {
@@ -876,20 +874,21 @@ export function App() {
           };
         }
 
+        const nowTs = Date.now();
         let affected = 0;
         const nextCrops = current.plantedCrops.map((crop) => {
           const isTarget = chem.appliesToAll || crop.id === cropId;
           if (!isTarget) return crop;
 
-          const state = getCropGrowthState(crop, settings, ts);
+          const state = getCropGrowthState(crop, settings, nowTs);
           if (state.isMature) return crop;
 
           affected++;
-          const newSpeed = Math.min(8, Math.max(crop.speedMultiplier, chem.speedMultiplier));
-          const boostedProgress = Math.min(0.999, state.progress + chem.instantBoostPct / 100);
+          const newSpeed = Math.min(10, Math.max(crop.speedMultiplier, chem.speedMultiplier));
+          const boostedProgress = Math.min(1, state.progress + chem.instantBoostPct / 100);
           return {
             ...crop,
-            plantedAt: ts,
+            plantedAt: nowTs,
             speedMultiplier: newSpeed,
             bonusProgress: boostedProgress,
             chemicalsApplied: Array.from(new Set([...crop.chemicalsApplied, chem.id])),
