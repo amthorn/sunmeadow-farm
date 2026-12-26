@@ -1172,7 +1172,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'clover-creek',
     name: 'Clover Creek',
     description: 'Lush creekside loam where spring sprouts and twin vines thrive.',
-    unlockCost: 2500,
+    unlockCost: 50000,
     grassTheme: { base: '#5eb552', light: '#7ad169', dark: '#4a9940', hi: '#94e67e', border: '#1f4725' },
   },
   {
@@ -1180,7 +1180,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'willow-hollow',
     name: 'Willow Hollow',
     description: 'Sheltered valley earth bordered by whispering willow groves.',
-    unlockCost: 10000,
+    unlockCost: 200000,
     grassTheme: { base: '#6ab062', light: '#84cc78', dark: '#54964d', hi: '#9ee090', border: '#244729' },
   },
   {
@@ -1188,7 +1188,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'amber-ridge',
     name: 'Amber Ridge',
     description: 'Warm hillside terrace bathed in golden afternoon sunlight.',
-    unlockCost: 35000,
+    unlockCost: 700000,
     grassTheme: { base: '#9bb543', light: '#b5cf57', dark: '#809932', hi: '#c9e368', border: '#424d1a' },
   },
   {
@@ -1196,7 +1196,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'applewood-orchard',
     name: 'Applewood Orchard',
     description: 'Deep orchard soil tailored for sprawling 2×2 fruit trees.',
-    unlockCost: 110000,
+    unlockCost: 2200000,
     grassTheme: { base: '#73b349', light: '#8ecc5e', dark: '#5c9937', hi: '#a5e072', border: '#29471d' },
   },
   {
@@ -1204,7 +1204,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'misty-glen',
     name: 'Misty Glen',
     description: 'Cool highland meadow watered by soft morning valley mist.',
-    unlockCost: 300000,
+    unlockCost: 6000000,
     grassTheme: { base: '#56ab78', light: '#70c791', dark: '#428f61', hi: '#8be0aa', border: '#1c4733' },
   },
   {
@@ -1212,7 +1212,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'honeycomb-meadow',
     name: 'Honeycomb Meadow',
     description: 'Pollinator haven humming with wild golden clover blooms.',
-    unlockCost: 750000,
+    unlockCost: 15000000,
     grassTheme: { base: '#8fbf45', light: '#a8d95b', dark: '#75a333', hi: '#bdeb6e', border: '#394f19' },
   },
   {
@@ -1220,7 +1220,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'starlight-terrace',
     name: 'Starlight Terrace',
     description: 'Elevated plateau glowing beneath crisp twilight skies.',
-    unlockCost: 1600000,
+    unlockCost: 32000000,
     grassTheme: { base: '#539e7a', light: '#6cb892', dark: '#3f8262', hi: '#87d4ad', border: '#1a3d33' },
   },
   {
@@ -1228,7 +1228,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'emerald-basin',
     name: 'Emerald Basin',
     description: 'Fertile volcanic river basin overflowing with rich nutrients.',
-    unlockCost: 3200000,
+    unlockCost: 64000000,
     grassTheme: { base: '#48ad58', light: '#62c96f', dark: '#369145', hi: '#7de388', border: '#164521' },
   },
   {
@@ -1236,7 +1236,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     id: 'golden-crown-estate',
     name: 'Golden Crown Estate',
     description: 'The legendary tenth estate overlooking all of Sunmeadow Valley.',
-    unlockCost: 6000000,
+    unlockCost: 120000000,
     grassTheme: { base: '#a6ba41', light: '#c2d656', dark: '#8a9e2e', hi: '#d9eb6c', border: '#4a4f16' },
   },
 ];
