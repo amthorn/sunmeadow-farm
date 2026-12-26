@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sunmeadow-farm-v13';
+const CACHE_NAME = 'sunmeadow-farm-v14';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',

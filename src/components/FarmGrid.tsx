@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   FlaskConical,
   Maximize2,
+  Plus,
   RotateCw,
   Sparkles,
   Sprout,
@@ -11,6 +12,7 @@ import {
 import {
   canPlaceCrop,
   EXPANSION_TIERS,
+  FARM_ESTATES,
   formatCurrency,
   formatDuration,
   getCropGrowthState,
@@ -52,7 +54,8 @@ interface FarmGridProps {
   onHarvestAll: () => void;
   onUproot: (cropId: string) => void;
   onApplyChemical: (chemicalId: string, cropId?: string) => void;
-  onOpenShop: (subTab?: 'seeds' | 'chemicals' | 'land') => void;
+  onSwitchFarm: (plotIndex: number) => void;
+  onOpenShop: (subTab?: 'seeds' | 'chemicals' | 'land' | 'farms') => void;
   floatingCoins: FloatingCoin[];
 }
 
@@ -77,6 +80,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onHarvestAll,
   onUproot,
   onApplyChemical,
+  onSwitchFarm,
   onOpenShop,
   floatingCoins,
 }) => {
@@ -284,14 +288,86 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     return items;
   }, [gw, gh, boardW, boardH]);
 
+  const plots = farm.farmPlots && farm.farmPlots.length > 0 ? farm.farmPlots : [];
+  const activePlot = plots[farm.activeFarmIndex] || plots[0];
+  const activeEstate =
+    FARM_ESTATES.find((e) => e.id === activePlot?.id) || FARM_ESTATES[0];
+  const grassTheme = activeEstate.grassTheme;
+
+  const plotSummaries = useMemo(() => {
+    return plots.map((plot) => {
+      let ready = 0;
+      let growing = 0;
+      for (const c of plot.plantedCrops) {
+        if (getCropGrowthState(c, settings, now).isMature) ready++;
+        else growing++;
+      }
+      const estate = FARM_ESTATES.find((e) => e.id === plot.id) || FARM_ESTATES[0];
+      return { plot, ready, growing, estate };
+    });
+  }, [plots, settings, now]);
+
   return (
     <section className="farm-workspace" aria-label="Top-Down 32-Bit Farm Workspace">
+      {/* Multi-Farm Switcher Strip */}
+      <div className="farm-switcher-bar" role="tablist" aria-label="Your Farms">
+        {plotSummaries.map(({ plot, ready, growing, estate }, idx) => {
+          const isActive = idx === farm.activeFarmIndex;
+          return (
+            <button
+              key={plot.id}
+              id={`farm-switch-tab-${plot.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`farm-plot-tab ${isActive ? 'active' : ''}`}
+              onClick={() => {
+                if (!isActive) {
+                  setInspectedCropId(null);
+                  setHoverCell(null);
+                  onSwitchFarm(idx);
+                }
+              }}
+            >
+              <span
+                className="farm-plot-dot"
+                style={{ backgroundColor: estate.grassTheme.base }}
+                aria-hidden="true"
+              />
+              <span className="farm-plot-tab-name">{plot.name}</span>
+              <span className="farm-plot-tab-size">
+                {plot.gridWidth}×{plot.gridHeight}
+              </span>
+              {ready > 0 ? (
+                <span className="farm-plot-badge ready">{ready} ready</span>
+              ) : growing > 0 ? (
+                <span className="farm-plot-badge">{growing}</span>
+              ) : null}
+            </button>
+          );
+        })}
+
+        {plots.length < FARM_ESTATES.length && (
+          <button
+            id="btn-buy-more-farms"
+            type="button"
+            className="farm-plot-buy-tab"
+            onClick={() => onOpenShop('farms')}
+          >
+            <Plus size={15} />
+            <span>
+              Buy Farm ({plots.length}/{FARM_ESTATES.length})
+            </span>
+          </button>
+        )}
+      </div>
+
       <div className="farm-header-bar">
         <div>
           <h1 className="farm-title">{farm.farmName}</h1>
           <p className="farm-subtitle">
-            {farm.gridWidth}×{farm.gridHeight} Farm Plot · {farm.plantedCrops.length}{' '}
-            growing
+            Farm #{activeEstate.index + 1} · {farm.gridWidth}×{farm.gridHeight} Plot ·{' '}
+            {farm.plantedCrops.length} growing
             {matureCount > 0 ? ` · ${matureCount} ready to harvest` : ''}
           </p>
         </div>
@@ -515,18 +591,18 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                 <rect x="2" y="1" width="2" height="2" fill="#54301b" />
               </pattern>
 
-              {/* Pixelated sunlit meadow grass pattern */}
+              {/* Pixelated sunlit meadow grass pattern (per-farm theme) */}
               <pattern
                 id="topGrassTex"
                 width="20"
                 height="20"
                 patternUnits="userSpaceOnUse"
               >
-                <rect width="20" height="20" fill="#78ba43" />
-                <rect x="3" y="4" width="4" height="2" fill="#8fd354" />
-                <rect x="13" y="12" width="4" height="2" fill="#63a334" />
-                <rect x="14" y="3" width="2" height="2" fill="#9de360" />
-                <rect x="5" y="15" width="2" height="2" fill="#59962d" />
+                <rect width="20" height="20" fill={grassTheme.base} />
+                <rect x="3" y="4" width="4" height="2" fill={grassTheme.light} />
+                <rect x="13" y="12" width="4" height="2" fill={grassTheme.dark} />
+                <rect x="14" y="3" width="2" height="2" fill={grassTheme.hi} />
+                <rect x="5" y="15" width="2" height="2" fill={grassTheme.dark} />
               </pattern>
             </defs>
 
@@ -538,7 +614,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               height={vbHeight}
               rx="6"
               fill="url(#topGrassTex)"
-              stroke="#2d4720"
+              stroke={grassTheme.border}
               strokeWidth="3"
             />
 

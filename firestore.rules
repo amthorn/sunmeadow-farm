@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Assumed Data Model:
 // - Collection users (ID: Firebase Auth UID) -> fields: uid: string (required, immutable, <=128), email: string (required, immutable, verified token match or empty, <=254), displayName: string (required, <=100), role: string ('player' | 'admin', immutable for non-admins), createdAt: number (required, immutable, >0), updatedAt: number (required, >0)
-// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, <=128), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + explicit required-field checks instead of O(N*M) hasOnly/hasAll list scans so total CEL expressions stay ~160 (far below Firestore's 1,000-expression limit even with all 48 seeds).
+// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, <=128), farmName: string (required, 1..60), money: number (0..1e9), totalEarned: number (0..1e10), totalHarvests: int (0..1e7), expansionLevel: int (0..7), gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), plantedCrops: list (<=64; tail crop validated in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (0..9), farmPlots: optional list (1..10 named farm plots, each 7 keys with <=64 crops), dailyAdventure: map (exact 5 keys with 4-element stepCounts and completedSteps), adventureStreak: int (0..1e5), preferences: map (exact 2 bools), updatedAt: number (>0). Uses exact key-count + explicit required-field checks instead of O(N*M) hasOnly/hasAll list scans so total CEL expressions stay ~220 (far below Firestore's 1,000-expression limit even with all 48 seeds and 10 farms).
 // - Collection gameSettings (ID: 'global') -> fields: globalGrowthRate: number (0.1..20), globalSeedPriceMultiplier: number (0.1..10), globalHarvestPayoutMultiplier: number (0.1..10), landCostMultiplier: number (0.1..10), dailyRewardMultiplier: number (0.1..10), plantOverrides: map (<=48 entries), chemicalOverrides: map (<=7 entries), updatedAt: number (>0), updatedBy: string (display name only, no '@' or newline, 1..100)
 //
 // Access Matrix:
@@ -68,6 +68,18 @@ service cloud.firestore {
         && crop.chemicalsApplied is list && crop.chemicalsApplied.size() <= 7;
     }
 
+    function isValidFarmPlot(plot) {
+      return plot is map
+        && plot.size() == 7
+        && plot.id is string && plot.id.matches('^[a-z0-9-]{3,40}$')
+        && plot.index is int && plot.index >= 0 && plot.index <= 9
+        && plot.name is string && plot.name.size() > 0 && plot.name.size() <= 60
+        && plot.expansionLevel is int && plot.expansionLevel >= 0 && plot.expansionLevel <= 7
+        && plot.gridWidth is int && plot.gridWidth >= 4 && plot.gridWidth <= 8
+        && plot.gridHeight is int && plot.gridHeight >= 4 && plot.gridHeight <= 8
+        && plot.plantedCrops is list && plot.plantedCrops.size() <= 64;
+    }
+
     function isValidDailyAdventure(adv) {
       return adv is map
         && adv.size() == 5
@@ -94,7 +106,11 @@ service cloud.firestore {
     }
 
     function isValidFarm(data) {
-      return data.size() == 15 + ('unlockedSeeds' in data ? 1 : 0) + ('unlockedChemicals' in data ? 1 : 0)
+      return data.size() == 15
+          + ('unlockedSeeds' in data ? 1 : 0)
+          + ('unlockedChemicals' in data ? 1 : 0)
+          + ('activeFarmIndex' in data ? 1 : 0)
+          + ('farmPlots' in data ? 1 : 0)
         && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
         && data.farmName is string && data.farmName.size() > 0 && data.farmName.size() <= 60
         && data.money is number && data.money >= 0 && data.money <= 1000000000
@@ -109,6 +125,15 @@ service cloud.firestore {
           || (data.unlockedSeeds is list && data.unlockedSeeds.size() <= 48))
         && (!('unlockedChemicals' in data)
           || (data.unlockedChemicals is list && data.unlockedChemicals.size() <= 7))
+        && (!('activeFarmIndex' in data)
+          || (data.activeFarmIndex is int && data.activeFarmIndex >= 0 && data.activeFarmIndex <= 9))
+        && (!('farmPlots' in data)
+          || (data.farmPlots is list
+            && data.farmPlots.size() >= 1
+            && data.farmPlots.size() <= 10
+            && (!('activeFarmIndex' in data) || data.activeFarmIndex < data.farmPlots.size())
+            && isValidFarmPlot(data.farmPlots[data.get('activeFarmIndex', 0)])
+            && isValidFarmPlot(data.farmPlots[data.farmPlots.size() - 1])))
         && data.plantedCrops is list && data.plantedCrops.size() <= 64
         && (data.plantedCrops.size() == 0
           || isValidPlantedCrop(data.plantedCrops[data.plantedCrops.size() - 1], data.gridWidth, data.gridHeight))
