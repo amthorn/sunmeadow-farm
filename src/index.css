@@ -88,6 +88,7 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 button,
@@ -106,6 +107,7 @@ input {
   display: flex;
   flex-direction: column;
   padding-bottom: 84px;
+  overflow-x: clip;
 }
 
 /* =========================================================
@@ -661,6 +663,8 @@ input {
 .tool-segmented,
 .subtab-bar {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background: var(--bg-wood-tray);
   border: 2.5px solid var(--border-pixel);
   border-radius: var(--radius-md);
@@ -683,6 +687,10 @@ input {
   padding: 6px 13px;
   border-radius: var(--radius-xs);
   cursor: pointer;
+}
+
+.subtab-btn svg {
+  flex-shrink: 0;
 }
 
 .tool-btn:hover,
@@ -1064,7 +1072,7 @@ input {
 
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 15px;
 }
 
@@ -2257,6 +2265,23 @@ input {
     grid-template-columns: 1fr;
   }
 
+  .subtab-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .subtab-btn {
+    justify-content: center;
+    padding: 7px 6px;
+    font-size: 0.78rem;
+    gap: 4px;
+    text-align: center;
+    min-width: 0;
+    line-height: 1.15;
+  }
+
   .mobile-bottom-nav {
     position: fixed;
     bottom: 0;
@@ -2356,7 +2381,8 @@ input {
   display: flex;
   align-items: center;
   gap: 14px;
-  flex: 1 1 320px;
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .barn-locked-icon {
@@ -2683,7 +2709,8 @@ input {
 }
 
 .shop-unlock-banner-copy {
-  flex: 1 1 320px;
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .shop-unlock-banner h2 {
@@ -2755,5 +2782,11 @@ input {
 .barn-tier-badge-t4 {
   background: #f3dcfa;
   color: #5c196e;
+}
+
+@media (max-width: 360px) {
+  .subtab-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
