@@ -40,18 +40,23 @@ import {
   CHEMICAL_CATALOG,
   createDefaultFarm,
   createDefaultGlobalSettings,
+  createPlotFromEstate,
   ensureTodayAdventure,
   EXPANSION_TIERS,
+  FARM_ESTATES,
   formatCurrency,
   getCropGrowthState,
   getDailyAdventureForDate,
   getEffectiveChemical,
   getEffectiveExpansionCost,
+  getEffectiveFarmUnlockCost,
   getEffectiveSeedById,
   getTodayDateKey,
   isChemicalUnlocked,
   isSeedUnlocked,
+  normalizeFarmPlots,
   sanitizeFarmForFirestore,
+  syncActivePlotToFarm,
 } from './game/catalog';
 import { playSound } from './game/sound';
 import {
@@ -74,7 +79,7 @@ import { GardenShop } from './components/GardenShop';
 import { DailyAdventurePanel } from './components/DailyAdventurePanel';
 import { SettingsPage } from './components/SettingsPage';
 
-const APP_VERSION = `2.2.0-retro+${__BUILD_HASH__}`;
+const APP_VERSION = `2.3.0-retro+${__BUILD_HASH__}`;
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -99,7 +104,7 @@ export function App() {
   const [farm, setFarm] = useState<PlayerFarm>(() => createDefaultFarm('preview'));
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('farm');
-  const [shopSubTab, setShopSubTab] = useState<'seeds' | 'chemicals' | 'land'>('seeds');
+  const [shopSubTab, setShopSubTab] = useState<'seeds' | 'chemicals' | 'land' | 'farms'>('seeds');
   const [activeTool, setActiveTool] = useState<FarmTool>('plant');
   const [selectedSeedId, setSelectedSeedId] = useState<string>('radish');
   const [selectedChemicalId, setSelectedChemicalId] = useState<string>('rootboost');
@@ -295,17 +300,19 @@ export function App() {
             setFarm(initialFarm);
           } else {
             const raw = fSnap.data() as PlayerFarm;
-            const normalized: PlayerFarm = {
+            const normalized: PlayerFarm = normalizeFarmPlots({
               ...raw,
               unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
               unlockedChemicals: Array.isArray(raw.unlockedChemicals)
                 ? raw.unlockedChemicals
                 : [],
               dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
-            };
+            });
             debugLog('info', 'firestore', 'Loaded existing farms doc', {
               uid: currentUser.uid,
               plantedCropsCount: normalized.plantedCrops?.length || 0,
+              farmCount: normalized.farmPlots.length,
+              activeFarmIndex: normalized.activeFarmIndex,
               money: normalized.money,
               grid: `${normalized.gridWidth}x${normalized.gridHeight}`,
             });
@@ -373,14 +380,14 @@ export function App() {
               return;
             }
 
-            const normalized: PlayerFarm = {
+            const normalized: PlayerFarm = normalizeFarmPlots({
               ...raw,
               unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
               unlockedChemicals: Array.isArray(raw.unlockedChemicals)
                 ? raw.unlockedChemicals
                 : [],
               dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
-            };
+            });
             farmRef.current = normalized;
             setFarm(normalized);
             setFarmLoaded(true);
@@ -504,14 +511,14 @@ export function App() {
           const fSnap = await getDoc(doc(db, 'farms', activeUser.uid));
           if (fSnap.exists()) {
             const loaded = fSnap.data() as PlayerFarm;
-            farmRef.current = {
+            farmRef.current = normalizeFarmPlots({
               ...loaded,
               unlockedSeeds: Array.isArray(loaded.unlockedSeeds) ? loaded.unlockedSeeds : [],
               unlockedChemicals: Array.isArray(loaded.unlockedChemicals)
                 ? loaded.unlockedChemicals
                 : [],
               dailyAdventure: ensureTodayAdventure(loaded.dailyAdventure),
-            };
+            });
             setFarm(farmRef.current);
           } else {
             const created = sanitizeFarmForFirestore(
@@ -622,14 +629,14 @@ export function App() {
             const serverSnap = await getDoc(doc(db, 'farms', uid));
             if (serverSnap.exists()) {
               const raw = serverSnap.data() as PlayerFarm;
-              const restored: PlayerFarm = {
+              const restored: PlayerFarm = normalizeFarmPlots({
                 ...raw,
                 unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
                 unlockedChemicals: Array.isArray(raw.unlockedChemicals)
                   ? raw.unlockedChemicals
                   : [],
                 dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
-              };
+              });
               farmRef.current = restored;
               setFarm(restored);
             } else {
@@ -1092,12 +1099,95 @@ export function App() {
         },
         sound: 'expand',
         toast: {
-          text: `Expanded your farm to ${nextTier.width}×${nextTier.height} (${nextTier.label})!`,
+          text: `Expanded ${current.farmName} to ${nextTier.width}×${nextTier.height} (${nextTier.label})!`,
           tone: 'success',
         },
       };
     });
   }, [settings, ensureSignedInAndPersist]);
+
+  const handleSwitchFarm = useCallback(
+    (plotIndex: number, jumpToFarmTab = false) => {
+      if (jumpToFarmTab) {
+        setActiveTab('farm');
+      }
+      const plots = farmRef.current.farmPlots || [];
+      if (plotIndex < 0 || plotIndex >= plots.length) return;
+      if (plotIndex === farmRef.current.activeFarmIndex) return;
+
+      void ensureSignedInAndPersist(`switch_farm:${plotIndex}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const targetPlot = synced.farmPlots[plotIndex];
+        if (!targetPlot) return null;
+        return {
+          nextFarm: {
+            ...synced,
+            activeFarmIndex: plotIndex,
+            farmName: targetPlot.name,
+            expansionLevel: targetPlot.expansionLevel,
+            gridWidth: targetPlot.gridWidth,
+            gridHeight: targetPlot.gridHeight,
+            plantedCrops: targetPlot.plantedCrops,
+          },
+          sound: 'plant',
+          toast: {
+            text: `Switched to ${targetPlot.name} (${targetPlot.gridWidth}×${targetPlot.gridHeight}).`,
+            tone: 'default',
+          },
+        };
+      });
+    },
+    [ensureSignedInAndPersist]
+  );
+
+  const handleBuyFarm = useCallback(
+    (estateId: string) => {
+      const estate = FARM_ESTATES.find((e) => e.id === estateId);
+      if (!estate) return;
+      const cost = getEffectiveFarmUnlockCost(estate, settings);
+
+      void ensureSignedInAndPersist(`buy_farm:${estateId}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        if (synced.farmPlots.some((p) => p.id === estate.id)) {
+          return null;
+        }
+        if (synced.money < cost) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Need ${formatCurrency(cost - synced.money)} more to buy ${estate.name}.`,
+              tone: 'warning',
+            },
+          };
+        }
+        const newPlot = createPlotFromEstate(estate);
+        const nextPlots = [...synced.farmPlots, newPlot].sort((a, b) => a.index - b.index);
+        const nextActiveIdx = Math.max(
+          0,
+          nextPlots.findIndex((p) => p.id === newPlot.id)
+        );
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money - cost,
+            farmPlots: nextPlots,
+            activeFarmIndex: nextActiveIdx,
+            farmName: newPlot.name,
+            expansionLevel: newPlot.expansionLevel,
+            gridWidth: newPlot.gridWidth,
+            gridHeight: newPlot.gridHeight,
+            plantedCrops: newPlot.plantedCrops,
+          },
+          sound: 'expand',
+          toast: {
+            text: `Purchased ${estate.name}! Switched to your new 4×4 farm plot.`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
 
   const handleClaimDailyReward = useCallback(() => {
     const todayKey = getTodayDateKey();
@@ -1526,6 +1616,7 @@ export function App() {
             onHarvestAll={handleHarvestAll}
             onUproot={handleUproot}
             onApplyChemical={handleApplyChemical}
+            onSwitchFarm={(idx) => handleSwitchFarm(idx, false)}
             onOpenShop={(sub) => {
               if (sub) setShopSubTab(sub);
               setActiveTab('shop');
@@ -1538,12 +1629,15 @@ export function App() {
           <GardenShop
             farm={farm}
             settings={settings}
+            now={now}
             initialSubTab={shopSubTab}
             onBuySeed={handleBuySeed}
             onUnlockSeed={handleUnlockSeed}
             onBuyChemical={handleBuyChemical}
             onUnlockChemical={handleUnlockChemical}
             onExpandLand={handleExpandLand}
+            onBuyFarm={handleBuyFarm}
+            onSwitchFarm={handleSwitchFarm}
             onJumpToPlant={(seedId) => {
               setSelectedSeedId(seedId);
               setActiveTool('plant');

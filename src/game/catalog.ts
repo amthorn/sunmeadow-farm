@@ -5,6 +5,8 @@ import {
   EffectiveChemical,
   EffectiveSeed,
   ExpansionTier,
+  FarmEstateDefinition,
+  FarmPlot,
   GameActionEvent,
   GlobalGameSettings,
   PlantedCrop,
@@ -1156,19 +1158,216 @@ export function createDefaultGlobalSettings(): GlobalGameSettings {
   };
 }
 
-export function createDefaultFarm(ownerId: string, displayName?: string | null): PlayerFarm {
-  const firstName = displayName?.trim().split(/\s+/)[0];
-  const farmName = firstName ? `${firstName}'s Sunmeadow` : 'Sunmeadow Homestead';
-  const dateKey = getTodayDateKey();
+export const FARM_ESTATES: FarmEstateDefinition[] = [
+  {
+    index: 0,
+    id: 'sunmeadow-homestead',
+    name: 'Sunmeadow Homestead',
+    description: 'Your sunlit starter homestead surrounded by meadow wildflowers.',
+    unlockCost: 0,
+    grassTheme: { base: '#78ba43', light: '#8fd354', dark: '#63a334', hi: '#9de360', border: '#2d4720' },
+  },
+  {
+    index: 1,
+    id: 'clover-creek',
+    name: 'Clover Creek',
+    description: 'Lush creekside loam where spring sprouts and twin vines thrive.',
+    unlockCost: 2500,
+    grassTheme: { base: '#5eb552', light: '#7ad169', dark: '#4a9940', hi: '#94e67e', border: '#1f4725' },
+  },
+  {
+    index: 2,
+    id: 'willow-hollow',
+    name: 'Willow Hollow',
+    description: 'Sheltered valley earth bordered by whispering willow groves.',
+    unlockCost: 10000,
+    grassTheme: { base: '#6ab062', light: '#84cc78', dark: '#54964d', hi: '#9ee090', border: '#244729' },
+  },
+  {
+    index: 3,
+    id: 'amber-ridge',
+    name: 'Amber Ridge',
+    description: 'Warm hillside terrace bathed in golden afternoon sunlight.',
+    unlockCost: 35000,
+    grassTheme: { base: '#9bb543', light: '#b5cf57', dark: '#809932', hi: '#c9e368', border: '#424d1a' },
+  },
+  {
+    index: 4,
+    id: 'applewood-orchard',
+    name: 'Applewood Orchard',
+    description: 'Deep orchard soil tailored for sprawling 2×2 fruit trees.',
+    unlockCost: 110000,
+    grassTheme: { base: '#73b349', light: '#8ecc5e', dark: '#5c9937', hi: '#a5e072', border: '#29471d' },
+  },
+  {
+    index: 5,
+    id: 'misty-glen',
+    name: 'Misty Glen',
+    description: 'Cool highland meadow watered by soft morning valley mist.',
+    unlockCost: 300000,
+    grassTheme: { base: '#56ab78', light: '#70c791', dark: '#428f61', hi: '#8be0aa', border: '#1c4733' },
+  },
+  {
+    index: 6,
+    id: 'honeycomb-meadow',
+    name: 'Honeycomb Meadow',
+    description: 'Pollinator haven humming with wild golden clover blooms.',
+    unlockCost: 750000,
+    grassTheme: { base: '#8fbf45', light: '#a8d95b', dark: '#75a333', hi: '#bdeb6e', border: '#394f19' },
+  },
+  {
+    index: 7,
+    id: 'starlight-terrace',
+    name: 'Starlight Terrace',
+    description: 'Elevated plateau glowing beneath crisp twilight skies.',
+    unlockCost: 1600000,
+    grassTheme: { base: '#539e7a', light: '#6cb892', dark: '#3f8262', hi: '#87d4ad', border: '#1a3d33' },
+  },
+  {
+    index: 8,
+    id: 'emerald-basin',
+    name: 'Emerald Basin',
+    description: 'Fertile volcanic river basin overflowing with rich nutrients.',
+    unlockCost: 3200000,
+    grassTheme: { base: '#48ad58', light: '#62c96f', dark: '#369145', hi: '#7de388', border: '#164521' },
+  },
+  {
+    index: 9,
+    id: 'golden-crown-estate',
+    name: 'Golden Crown Estate',
+    description: 'The legendary tenth estate overlooking all of Sunmeadow Valley.',
+    unlockCost: 6000000,
+    grassTheme: { base: '#a6ba41', light: '#c2d656', dark: '#8a9e2e', hi: '#d9eb6c', border: '#4a4f16' },
+  },
+];
+
+export const VALID_FARM_ESTATE_IDS = new Set(FARM_ESTATES.map((f) => f.id));
+
+export function getEffectiveFarmUnlockCost(
+  estate: FarmEstateDefinition,
+  settings: GlobalGameSettings
+): number {
+  if (estate.unlockCost <= 0) return 0;
+  return Math.max(1, Math.round(estate.unlockCost * settings.landCostMultiplier));
+}
+
+export function createPlotFromEstate(
+  estate: FarmEstateDefinition,
+  customName?: string
+): FarmPlot {
   return {
-    ownerId,
-    farmName: farmName.slice(0, 60),
-    money: 120,
-    totalEarned: 0,
-    totalHarvests: 0,
+    id: estate.id,
+    index: estate.index,
+    name: (customName?.trim() || estate.name).slice(0, 60),
     expansionLevel: 0,
     gridWidth: EXPANSION_TIERS[0].width,
     gridHeight: EXPANSION_TIERS[0].height,
+    plantedCrops: [],
+  };
+}
+
+export function normalizeFarmPlots(farm: PlayerFarm): PlayerFarm {
+  let plots: FarmPlot[];
+  if (Array.isArray(farm.farmPlots) && farm.farmPlots.length > 0) {
+    plots = farm.farmPlots.map((p, idx) => {
+      const estate = FARM_ESTATES.find((e) => e.id === p.id) || FARM_ESTATES[p.index] || FARM_ESTATES[idx] || FARM_ESTATES[0];
+      return {
+        id: estate.id,
+        index: estate.index,
+        name: (String(p.name || estate.name).trim() || estate.name).slice(0, 60),
+        expansionLevel: Math.max(
+          0,
+          Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(p.expansionLevel) || 0))
+        ),
+        gridWidth: Math.max(4, Math.min(8, Math.trunc(Number(p.gridWidth) || 4))),
+        gridHeight: Math.max(4, Math.min(8, Math.trunc(Number(p.gridHeight) || 4))),
+        plantedCrops: Array.isArray(p.plantedCrops) ? p.plantedCrops : [],
+      };
+    });
+  } else {
+    plots = [
+      {
+        id: FARM_ESTATES[0].id,
+        index: 0,
+        name: (String(farm.farmName || FARM_ESTATES[0].name).trim() || FARM_ESTATES[0].name).slice(
+          0,
+          60
+        ),
+        expansionLevel: Math.max(
+          0,
+          Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(farm.expansionLevel) || 0))
+        ),
+        gridWidth: Math.max(4, Math.min(8, Math.trunc(Number(farm.gridWidth) || 4))),
+        gridHeight: Math.max(4, Math.min(8, Math.trunc(Number(farm.gridHeight) || 4))),
+        plantedCrops: Array.isArray(farm.plantedCrops) ? farm.plantedCrops : [],
+      },
+    ];
+  }
+
+  const safeActiveIdx = Math.max(
+    0,
+    Math.min(plots.length - 1, Math.trunc(Number(farm.activeFarmIndex) || 0))
+  );
+  const active = plots[safeActiveIdx];
+
+  return {
+    ...farm,
+    activeFarmIndex: safeActiveIdx,
+    farmPlots: plots,
+    farmName: active.name,
+    expansionLevel: active.expansionLevel,
+    gridWidth: active.gridWidth,
+    gridHeight: active.gridHeight,
+    plantedCrops: active.plantedCrops,
+  };
+}
+
+/**
+ * Mirrors top-level active plot edits (farmName, expansionLevel, gridWidth, gridHeight, plantedCrops)
+ * back into farmPlots[activeFarmIndex] so every gameplay action works seamlessly on the active farm.
+ */
+export function syncActivePlotToFarm(farm: PlayerFarm): PlayerFarm {
+  const base = normalizeFarmPlots(farm);
+  const activeIdx = base.activeFarmIndex;
+  const currentPlot = base.farmPlots[activeIdx];
+  const updatedPlot: FarmPlot = {
+    ...currentPlot,
+    name: (String(farm.farmName || currentPlot.name).trim() || currentPlot.name).slice(0, 60),
+    expansionLevel: Math.max(
+      0,
+      Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(farm.expansionLevel) || 0))
+    ),
+    gridWidth: Math.max(4, Math.min(8, Math.trunc(Number(farm.gridWidth) || 4))),
+    gridHeight: Math.max(4, Math.min(8, Math.trunc(Number(farm.gridHeight) || 4))),
+    plantedCrops: Array.isArray(farm.plantedCrops) ? farm.plantedCrops : [],
+  };
+  const nextPlots = base.farmPlots.map((p, idx) => (idx === activeIdx ? updatedPlot : p));
+  return {
+    ...farm,
+    activeFarmIndex: activeIdx,
+    farmPlots: nextPlots,
+    farmName: updatedPlot.name,
+    expansionLevel: updatedPlot.expansionLevel,
+    gridWidth: updatedPlot.gridWidth,
+    gridHeight: updatedPlot.gridHeight,
+    plantedCrops: updatedPlot.plantedCrops,
+  };
+}
+
+export function createDefaultFarm(ownerId: string, displayName?: string | null): PlayerFarm {
+  const firstName = displayName?.trim().split(/\s+/)[0];
+  const farmName = firstName ? `${firstName}'s Sunmeadow` : FARM_ESTATES[0].name;
+  const dateKey = getTodayDateKey();
+  const starterPlot = createPlotFromEstate(FARM_ESTATES[0], farmName);
+  return {
+    ownerId,
+    farmName: starterPlot.name,
+    money: 120,
+    totalEarned: 0,
+    totalHarvests: 0,
+    expansionLevel: starterPlot.expansionLevel,
+    gridWidth: starterPlot.gridWidth,
+    gridHeight: starterPlot.gridHeight,
     seedInventory: {
       radish: 3,
       carrot: 1,
@@ -1180,6 +1379,8 @@ export function createDefaultFarm(ownerId: string, displayName?: string | null):
     unlockedSeeds: [],
     unlockedChemicals: [],
     plantedCrops: [],
+    activeFarmIndex: 0,
+    farmPlots: [starterPlot],
     dailyAdventure: createFreshAdventureProgress(dateKey),
     adventureStreak: 0,
     preferences: {
@@ -1462,9 +1663,42 @@ export function formatDuration(ms: number): string {
 export const VALID_SEED_IDS = new Set(SEED_CATALOG.map((s) => s.id));
 export const VALID_CHEMICAL_IDS = new Set(CHEMICAL_CATALOG.map((c) => c.id));
 
+function sanitizePlantedCropsList(
+  crops: unknown,
+  gridWidth: number,
+  gridHeight: number
+): PlantedCrop[] {
+  return (Array.isArray(crops) ? crops : [])
+    .filter((c) => c && typeof c === 'object' && VALID_SEED_IDS.has((c as PlantedCrop).seedId))
+    .slice(0, 64)
+    .map((raw) => {
+      const c = raw as PlantedCrop;
+      const width: 1 | 2 = c.width === 2 ? 2 : 1;
+      const height: 1 | 2 = c.height === 2 ? 2 : 1;
+      const x = Math.max(0, Math.min(gridWidth - width, Math.trunc(Number(c.x) || 0)));
+      const y = Math.max(0, Math.min(gridHeight - height, Math.trunc(Number(c.y) || 0)));
+      return {
+        id: String(c.id || `crop_${Date.now()}`).slice(0, 64),
+        seedId: c.seedId,
+        x,
+        y,
+        width,
+        height,
+        plantedAt: Math.max(1, Math.trunc(Number(c.plantedAt) || Date.now())),
+        speedMultiplier: Math.max(1, Math.min(10, Number(c.speedMultiplier) || 1)),
+        bonusProgress: Math.max(0, Math.min(1, Number(c.bonusProgress) || 0)),
+        chemicalsApplied: (Array.isArray(c.chemicalsApplied) ? c.chemicalsApplied : [])
+          .filter((cid) => VALID_CHEMICAL_IDS.has(cid))
+          .slice(0, 7),
+      };
+    });
+}
+
 export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): PlayerFarm {
+  const synced = syncActivePlotToFarm(farm);
+
   const safeSeedInventory: Record<string, number> = {};
-  for (const [key, val] of Object.entries(farm.seedInventory || {})) {
+  for (const [key, val] of Object.entries(synced.seedInventory || {})) {
     if (VALID_SEED_IDS.has(key)) {
       const n = Math.max(0, Math.min(100000, Math.trunc(Number(val) || 0)));
       safeSeedInventory[key] = n;
@@ -1472,23 +1706,16 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
   }
 
   const safeChemInventory: Record<string, number> = {};
-  for (const [key, val] of Object.entries(farm.chemicalInventory || {})) {
+  for (const [key, val] of Object.entries(synced.chemicalInventory || {})) {
     if (VALID_CHEMICAL_IDS.has(key)) {
       const n = Math.max(0, Math.min(100000, Math.trunc(Number(val) || 0)));
       safeChemInventory[key] = n;
     }
   }
 
-  const gridWidth = Math.max(4, Math.min(8, Math.trunc(Number(farm.gridWidth) || 4)));
-  const gridHeight = Math.max(4, Math.min(8, Math.trunc(Number(farm.gridHeight) || 4)));
-  const expansionLevel = Math.max(
-    0,
-    Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(farm.expansionLevel) || 0))
-  );
-
   const safeUnlockedSeeds = Array.from(
     new Set(
-      (Array.isArray(farm.unlockedSeeds) ? farm.unlockedSeeds : []).filter((id) =>
+      (Array.isArray(synced.unlockedSeeds) ? synced.unlockedSeeds : []).filter((id) =>
         VALID_SEED_IDS.has(id)
       )
     )
@@ -1496,34 +1723,49 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
 
   const safeUnlockedChemicals = Array.from(
     new Set(
-      (Array.isArray(farm.unlockedChemicals) ? farm.unlockedChemicals : []).filter((id) =>
+      (Array.isArray(synced.unlockedChemicals) ? synced.unlockedChemicals : []).filter((id) =>
         VALID_CHEMICAL_IDS.has(id)
       )
     )
   ).slice(0, VALID_CHEMICAL_IDS.size);
 
-  const safePlantedCrops: PlantedCrop[] = (Array.isArray(farm.plantedCrops)
-    ? farm.plantedCrops
-    : []
-  )
-    .filter((c) => c && typeof c === 'object' && VALID_SEED_IDS.has(c.seedId))
-    .slice(0, 64)
-    .map((c) => ({
-      id: String(c.id || `crop_${Date.now()}`).slice(0, 64),
-      seedId: c.seedId,
-      x: Math.max(0, Math.min(7, Math.trunc(Number(c.x) || 0))),
-      y: Math.max(0, Math.min(7, Math.trunc(Number(c.y) || 0))),
-      width: c.width === 2 ? 2 : 1,
-      height: c.height === 2 ? 2 : 1,
-      plantedAt: Math.max(1, Math.trunc(Number(c.plantedAt) || Date.now())),
-      speedMultiplier: Math.max(1, Math.min(10, Number(c.speedMultiplier) || 1)),
-      bonusProgress: Math.max(0, Math.min(1, Number(c.bonusProgress) || 0)),
-      chemicalsApplied: (Array.isArray(c.chemicalsApplied) ? c.chemicalsApplied : [])
-        .filter((cid) => VALID_CHEMICAL_IDS.has(cid))
-        .slice(0, 7),
-    }));
+  const seenPlotIds = new Set<string>();
+  const safeFarmPlots: FarmPlot[] = [];
+  for (const plot of synced.farmPlots.slice(0, FARM_ESTATES.length)) {
+    const estate =
+      FARM_ESTATES.find((e) => e.id === plot.id) ||
+      FARM_ESTATES[plot.index] ||
+      FARM_ESTATES[0];
+    if (seenPlotIds.has(estate.id)) continue;
+    seenPlotIds.add(estate.id);
+    const pGridWidth = Math.max(4, Math.min(8, Math.trunc(Number(plot.gridWidth) || 4)));
+    const pGridHeight = Math.max(4, Math.min(8, Math.trunc(Number(plot.gridHeight) || 4)));
+    const pExpansionLevel = Math.max(
+      0,
+      Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(plot.expansionLevel) || 0))
+    );
+    safeFarmPlots.push({
+      id: estate.id,
+      index: estate.index,
+      name: (String(plot.name || estate.name).trim() || estate.name).slice(0, 60),
+      expansionLevel: pExpansionLevel,
+      gridWidth: pGridWidth,
+      gridHeight: pGridHeight,
+      plantedCrops: sanitizePlantedCropsList(plot.plantedCrops, pGridWidth, pGridHeight),
+    });
+  }
 
-  const adv = ensureTodayAdventure(farm.dailyAdventure);
+  if (safeFarmPlots.length === 0) {
+    safeFarmPlots.push(createPlotFromEstate(FARM_ESTATES[0], synced.farmName));
+  }
+
+  const activeFarmIndex = Math.max(
+    0,
+    Math.min(safeFarmPlots.length - 1, Math.trunc(Number(synced.activeFarmIndex) || 0))
+  );
+  const activePlot = safeFarmPlots[activeFarmIndex];
+
+  const adv = ensureTodayAdventure(synced.dailyAdventure);
   const safeAdventure: DailyAdventureProgress = {
     dateKey: adv.dateKey,
     adventureId: String(adv.adventureId || 'morning-market-rush').slice(0, 60),
@@ -1536,26 +1778,25 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
 
   return {
     ownerId: String(ownerId).slice(0, 128),
-    farmName: (String(farm.farmName || 'Sunmeadow Homestead').trim() || 'Sunmeadow Homestead').slice(
-      0,
-      60
-    ),
-    money: Math.max(0, Math.min(1000000000, Math.round(Number(farm.money) || 0))),
-    totalEarned: Math.max(0, Math.min(10000000000, Math.round(Number(farm.totalEarned) || 0))),
-    totalHarvests: Math.max(0, Math.min(10000000, Math.trunc(Number(farm.totalHarvests) || 0))),
-    expansionLevel,
-    gridWidth,
-    gridHeight,
+    farmName: activePlot.name,
+    money: Math.max(0, Math.min(1000000000, Math.round(Number(synced.money) || 0))),
+    totalEarned: Math.max(0, Math.min(10000000000, Math.round(Number(synced.totalEarned) || 0))),
+    totalHarvests: Math.max(0, Math.min(10000000, Math.trunc(Number(synced.totalHarvests) || 0))),
+    expansionLevel: activePlot.expansionLevel,
+    gridWidth: activePlot.gridWidth,
+    gridHeight: activePlot.gridHeight,
     seedInventory: safeSeedInventory,
     chemicalInventory: safeChemInventory,
     unlockedSeeds: safeUnlockedSeeds,
     unlockedChemicals: safeUnlockedChemicals,
-    plantedCrops: safePlantedCrops,
+    plantedCrops: activePlot.plantedCrops,
+    activeFarmIndex,
+    farmPlots: safeFarmPlots,
     dailyAdventure: safeAdventure,
-    adventureStreak: Math.max(0, Math.min(100000, Math.trunc(Number(farm.adventureStreak) || 0))),
+    adventureStreak: Math.max(0, Math.min(100000, Math.trunc(Number(synced.adventureStreak) || 0))),
     preferences: {
-      soundEnabled: Boolean(farm.preferences?.soundEnabled ?? true),
-      showTimers: Boolean(farm.preferences?.showTimers ?? true),
+      soundEnabled: Boolean(synced.preferences?.soundEnabled ?? true),
+      showTimers: Boolean(synced.preferences?.showTimers ?? true),
     },
     updatedAt: Math.max(1, Math.trunc(Date.now())),
   };

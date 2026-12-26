@@ -63,6 +63,31 @@ export interface ExpansionTier {
   description: string;
 }
 
+export interface FarmEstateDefinition {
+  index: number;
+  id: string;
+  name: string;
+  description: string;
+  unlockCost: number;
+  grassTheme: {
+    base: string;
+    light: string;
+    dark: string;
+    hi: string;
+    border: string;
+  };
+}
+
+export interface FarmPlot {
+  id: string;
+  index: number;
+  name: string;
+  expansionLevel: number;
+  gridWidth: number;
+  gridHeight: number;
+  plantedCrops: PlantedCrop[];
+}
+
 export type AdventureActionType =
   | 'buy_seed'
   | 'buy_seed_size'
@@ -119,6 +144,8 @@ export interface PlayerFarm {
   unlockedSeeds: string[];
   unlockedChemicals: string[];
   plantedCrops: PlantedCrop[];
+  activeFarmIndex: number;
+  farmPlots: FarmPlot[];
   dailyAdventure: DailyAdventureProgress;
   adventureStreak: number;
   preferences: FarmPreferences;

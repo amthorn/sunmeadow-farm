@@ -1256,6 +1256,153 @@ input {
   padding: 2px 8px;
 }
 
+/* Multi-Farm Switcher Bar & Estate Cards */
+.farm-switcher-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 8px 10px;
+  margin-bottom: 12px;
+  background: var(--bg-wood-tray);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.32), 0 3px 0 var(--border-pixel);
+  scrollbar-width: thin;
+}
+
+.farm-plot-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #b87c47 0%, #8f5829 100%);
+  color: #fff6e0;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--border-pixel), inset 0 2px 0 rgba(255, 232, 192, 0.35);
+  transition: transform 0.07s steps(2, end);
+}
+
+.farm-plot-tab:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.farm-plot-tab.active {
+  background: linear-gradient(180deg, #fffaf0 0%, #ead8ac 100%);
+  color: var(--ink-primary);
+  box-shadow: 0 2px 0 var(--border-pixel), inset 0 0 0 2px #4ca144, inset 2px 2px 0 #fff;
+}
+
+.farm-plot-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1.5px solid var(--border-pixel);
+  flex-shrink: 0;
+}
+
+.farm-plot-tab-name {
+  white-space: nowrap;
+}
+
+.farm-plot-tab-size {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.farm-plot-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border-pixel);
+  background: #3d2415;
+  color: #f6e4c4;
+}
+
+.farm-plot-badge.ready {
+  background: #f7be2d;
+  color: #2b1a04;
+}
+
+.farm-plot-buy-tab {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #ffe066 0%, #f0b122 100%);
+  color: #2b1a04;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--border-pixel), inset 0 2px 0 rgba(255, 252, 224, 0.75);
+}
+
+.farm-plot-buy-tab:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.catalog-card.is-active-farm {
+  box-shadow: var(--shadow-pixel), inset 0 0 0 3px #4ca144;
+}
+
+.farm-estate-swatch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.estate-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 16px);
+  grid-template-rows: repeat(2, 16px);
+  gap: 3px;
+  padding: 4px;
+  background: #4a2a17;
+  border: 2px solid var(--border-pixel);
+  border-radius: 2px;
+}
+
+.estate-mini-grid span {
+  background: #875536;
+  border: 1px solid #59331d;
+}
+
+.estate-number-tag {
+  position: absolute;
+  bottom: -6px;
+  left: -6px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: #2b1a04;
+  color: #fff5d6;
+  border: 2px solid var(--border-pixel);
+  border-radius: 2px;
+  padding: 1px 5px;
+}
+
+.farm-active-pill {
+  color: var(--forest-700);
+}
+
 /* Land Expansion (Top-Down Blueprint Preview) */
 .land-panel {
   display: flex;

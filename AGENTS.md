@@ -19,6 +19,11 @@ description: Project rules for Sunmeadow Farm — all changes require a pull req
 - **Deploy through GitHub (`amthorn/sunmeadow-farm`).** Production deployments to Cloud Run (`sunmeadow-farm`, project `brickvault-lego-2026`, region `us-east1`) are handled automatically by `.github/workflows/deploy-cloud-run.yml` via Workload Identity Federation whenever a PR is merged into `main`.
 - Avoid manual `gcloud run deploy` commands from local or agent sessions once CI/CD is active; manual re-deploys can be triggered via `workflow_dispatch` on `.github/workflows/deploy-cloud-run.yml`.
 
+## Autonomous Execution Policy (No Per-Change Permission Needed)
+
+- **Proceed end-to-end without asking for confirmation** on routine Sunmeadow Farm changes: creating feature branches, opening pull requests, squash-merging PRs into `main` once `Type-check & Build` passes, auditing (>= 4/5) and releasing `firestore.rules` to `sunmeadow-farm-db`, and letting GitHub Actions deploy `sunmeadow-farm` to Cloud Run (or triggering `workflow_dispatch` re-deploys).
+- Only pause to confirm if a change would affect resources outside `sunmeadow-farm` / `sunmeadow-farm-db`, delete production data/services, or modify GCP IAM/billing policies.
+
 ## Infrastructure Isolation
 
 - Stay strictly scoped to `sunmeadow-farm` (Cloud Run) and `sunmeadow-farm-db` (Firestore) inside `brickvault-lego-2026`. Never modify or interfere with other services, databases, or Workload Identity providers in the shared GCP project.

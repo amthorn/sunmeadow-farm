@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -6,16 +6,20 @@ import {
   FlaskConical,
   Grid2x2,
   Lock,
+  MapPin,
   Maximize2,
   Sprout,
   Unlock,
 } from 'lucide-react';
 import {
   EXPANSION_TIERS,
+  FARM_ESTATES,
   formatCurrency,
   formatDuration,
+  getCropGrowthState,
   getEffectiveChemicals,
   getEffectiveExpansionCost,
+  getEffectiveFarmUnlockCost,
   getEffectiveSeeds,
   isChemicalUnlocked,
   isSeedUnlocked,
@@ -26,12 +30,15 @@ import { ChemicalArtwork, PlantArtwork } from './PlantArtwork';
 interface GardenShopProps {
   farm: PlayerFarm;
   settings: GlobalGameSettings;
-  initialSubTab?: 'seeds' | 'chemicals' | 'land';
+  now: number;
+  initialSubTab?: 'seeds' | 'chemicals' | 'land' | 'farms';
   onBuySeed: (seedId: string, quantity: number) => void;
   onUnlockSeed: (seedId: string) => void;
   onBuyChemical: (chemicalId: string, quantity: number) => void;
   onUnlockChemical: (chemicalId: string) => void;
   onExpandLand: () => void;
+  onBuyFarm: (estateId: string) => void;
+  onSwitchFarm: (plotIndex: number, jumpToFarmTab?: boolean) => void;
   onJumpToPlant: (seedId: string) => void;
   onJumpToChemical: (chemicalId: string) => void;
 }
@@ -39,18 +46,25 @@ interface GardenShopProps {
 export const GardenShop: React.FC<GardenShopProps> = ({
   farm,
   settings,
+  now,
   initialSubTab = 'seeds',
   onBuySeed,
   onUnlockSeed,
   onBuyChemical,
   onUnlockChemical,
   onExpandLand,
+  onBuyFarm,
+  onSwitchFarm,
   onJumpToPlant,
   onJumpToChemical,
 }) => {
-  const [subTab, setSubTab] = useState<'seeds' | 'chemicals' | 'land'>(initialSubTab);
+  const [subTab, setSubTab] = useState<'seeds' | 'chemicals' | 'land' | 'farms'>(initialSubTab);
   const [footprintFilter, setFootprintFilter] = useState<'all' | SeedFootprint>('all');
   const [unlockFilter, setUnlockFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
 
   const seeds = useMemo(
     () => getEffectiveSeeds(settings).filter((s) => s.enabled),
@@ -79,6 +93,21 @@ export const GardenShop: React.FC<GardenShopProps> = ({
     [chemicals, farm]
   );
 
+  const ownedPlotsById = useMemo(() => {
+    const map = new Map<string, { plotIndex: number; plot: PlayerFarm['farmPlots'][number] }>();
+    (farm.farmPlots || []).forEach((plot, idx) => {
+      map.set(plot.id, { plotIndex: idx, plot });
+    });
+    return map;
+  }, [farm.farmPlots]);
+
+  const totalOwnedSquares = useMemo(
+    () =>
+      (farm.farmPlots || []).reduce((sum, p) => sum + p.gridWidth * p.gridHeight, 0) ||
+      farm.gridWidth * farm.gridHeight,
+    [farm.farmPlots, farm.gridWidth, farm.gridHeight]
+  );
+
   const nextTier = EXPANSION_TIERS[farm.expansionLevel + 1] || null;
   const nextTierCost = nextTier ? getEffectiveExpansionCost(nextTier, settings) : 0;
 
@@ -88,8 +117,8 @@ export const GardenShop: React.FC<GardenShopProps> = ({
         <div>
           <h1 className="page-title">Garden Shop</h1>
           <p className="page-subtitle">
-            Stock seeds of every footprint, unlock rare crops and growth tonics, or invest your
-            savings in new farmland.
+            Stock seeds, unlock growth tonics, expand your current plot, or buy up to 10
+            distinct named farms.
           </p>
         </div>
 
@@ -114,7 +143,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
             onClick={() => setSubTab('chemicals')}
           >
             <FlaskConical size={16} />
-            Growth Tonics
+            Tonics
           </button>
           <button
             id="shop-tab-land"
@@ -126,6 +155,17 @@ export const GardenShop: React.FC<GardenShopProps> = ({
           >
             <Maximize2 size={16} />
             Expand Land
+          </button>
+          <button
+            id="shop-tab-farms"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'farms'}
+            className={`subtab-btn ${subTab === 'farms' ? 'active' : ''}`}
+            onClick={() => setSubTab('farms')}
+          >
+            <MapPin size={16} />
+            Farms ({(farm.farmPlots || []).length || 1}/{FARM_ESTATES.length})
           </button>
         </div>
       </div>
@@ -397,7 +437,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
           {nextTier ? (
             <div className="land-featured-card">
               <div className="land-featured-details">
-                <span className="eyebrow">Next Parcel Available</span>
+                <span className="eyebrow">Expanding: {farm.farmName}</span>
                 <h2>
                   {nextTier.label} ({nextTier.width}×{nextTier.height})
                 </h2>
@@ -474,11 +514,24 @@ export const GardenShop: React.FC<GardenShopProps> = ({
             </div>
           ) : (
             <div className="land-max-banner">
-              <h2>Grand Sunmeadow Estate Complete</h2>
+              <h2>{farm.farmName} Fully Expanded!</h2>
               <p>
-                You own all {farm.gridWidth * farm.gridHeight} fertile plots across the full
-                8×8 estate!
+                You own all {farm.gridWidth * farm.gridHeight} fertile plots across this 8×8
+                farm!
+                {(farm.farmPlots || []).length < FARM_ESTATES.length &&
+                  ' Ready for even more land? Unlock another farm plot in the Farms tab!'}
               </p>
+              {(farm.farmPlots || []).length < FARM_ESTATES.length && (
+                <button
+                  type="button"
+                  className="btn btn-harvest btn-sm"
+                  style={{ marginTop: 10 }}
+                  onClick={() => setSubTab('farms')}
+                >
+                  <MapPin size={15} /> Browse More Farms ({(farm.farmPlots || []).length}/
+                  {FARM_ESTATES.length})
+                </button>
+              )}
             </div>
           )}
 
@@ -515,6 +568,141 @@ export const GardenShop: React.FC<GardenShopProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {subTab === 'farms' && (
+        <>
+          <div className="filter-row">
+            <span className="filter-label">
+              <MapPin size={15} /> Sunmeadow Valley Estates · {totalOwnedSquares} Total Squares
+            </span>
+            <span className="unlock-progress-pill">
+              Owned: {(farm.farmPlots || []).length || 1}/{FARM_ESTATES.length} Farms
+            </span>
+          </div>
+
+          <div className="catalog-grid">
+            {FARM_ESTATES.map((estate) => {
+              const ownedEntry = ownedPlotsById.get(estate.id);
+              const isOwned = Boolean(ownedEntry);
+              const isActive = isOwned && ownedEntry!.plotIndex === farm.activeFarmIndex;
+              const unlockCost = getEffectiveFarmUnlockCost(estate, settings);
+              const canBuy = farm.money >= unlockCost;
+
+              let readyCount = 0;
+              let growingCount = 0;
+              if (ownedEntry) {
+                for (const crop of ownedEntry.plot.plantedCrops) {
+                  if (getCropGrowthState(crop, settings, now).isMature) {
+                    readyCount++;
+                  } else {
+                    growingCount++;
+                  }
+                }
+              }
+
+              return (
+                <article
+                  key={estate.id}
+                  className={`catalog-card ${isOwned ? (isActive ? 'is-active-farm' : '') : 'is-locked'}`}
+                >
+                  <div className="catalog-card-top">
+                    <div
+                      className="catalog-art-box farm-estate-swatch"
+                      style={{
+                        backgroundColor: estate.grassTheme.base,
+                        borderColor: estate.grassTheme.border,
+                      }}
+                    >
+                      <div className="estate-mini-grid" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                      </div>
+                      <span className="estate-number-tag">#{estate.index + 1}</span>
+                      {!isOwned && (
+                        <span className="catalog-art-lock" aria-hidden="true">
+                          <Lock size={13} />
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="catalog-info">
+                      <div className="catalog-title-row">
+                        <h3>{ownedEntry ? ownedEntry.plot.name : estate.name}</h3>
+                        <span className={`footprint-tag ${isOwned ? 'fp-1x1' : 'fp-2x2'}`}>
+                          {ownedEntry
+                            ? `${ownedEntry.plot.gridWidth}×${ownedEntry.plot.gridHeight}`
+                            : '4×4 Start'}
+                        </span>
+                      </div>
+                      <p className="catalog-tagline">{estate.description}</p>
+                      <div className="catalog-metrics">
+                        {ownedEntry ? (
+                          <>
+                            <span>
+                              {ownedEntry.plot.gridWidth * ownedEntry.plot.gridHeight} squares
+                            </span>
+                            <span>{growingCount} growing</span>
+                            {readyCount > 0 && (
+                              <span className="metric-profit">
+                                {readyCount} ready to harvest!
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <span>Starts at 4×4 (16 squares)</span>
+                            <span>Expandable up to 8×8</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="catalog-card-footer">
+                    {isOwned ? (
+                      <>
+                        <span className={`owned-pill ${isActive ? 'farm-active-pill' : ''}`}>
+                          {isActive ? 'Currently Active' : 'Owned Farm'}
+                        </span>
+                        <div className="catalog-actions">
+                          <button
+                            id={`switch-farm-${estate.id}`}
+                            type="button"
+                            className={`btn btn-sm ${isActive ? 'btn-soft' : 'btn-primary'}`}
+                            onClick={() => onSwitchFarm(ownedEntry!.plotIndex, true)}
+                          >
+                            {isActive ? 'Open Farm' : 'Switch Here'} <ArrowRight size={13} />
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <span className="locked-pill">
+                          <Lock size={12} /> Farm #{estate.index + 1}
+                        </span>
+                        <div className="catalog-actions">
+                          <button
+                            id={`buy-farm-${estate.id}`}
+                            type="button"
+                            className={`btn btn-sm ${canBuy ? 'btn-harvest' : 'btn-soft'}`}
+                            disabled={!canBuy}
+                            onClick={() => onBuyFarm(estate.id)}
+                          >
+                            {canBuy ? <Unlock size={13} /> : <Lock size={13} />}
+                            Buy Farm · {formatCurrency(unlockCost)}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
     </section>
   );
