@@ -25,9 +25,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Never intercept cross-origin API / Firebase Auth / Firestore requests
+  // Never intercept cross-origin API / Firebase Auth / Firestore / backend API requests
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/__/')) return;
+  if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/api/')) return;
 
   // Network-first for HTML navigation so fresh deploys load immediately
   if (req.mode === 'navigate' || req.headers.get('accept')?.includes('text/html')) {
