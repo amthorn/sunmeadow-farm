@@ -4013,7 +4013,11 @@ input {
 .barns-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+}
+
+.barns-page .farm-switcher-bar {
+  margin-bottom: 0;
 }
 
 .barns-page-header {
