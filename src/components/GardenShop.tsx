@@ -39,6 +39,7 @@ import {
   getItemMarketInfo,
   getMinBarnForTier,
   getOwnedBarnPlots,
+  getSeedsUnlockedByFarmCount,
   hasAnyBarn,
   isChemicalUnlocked,
   isSeedUnlocked,
@@ -321,6 +322,8 @@ export const GardenShop: React.FC<GardenShopProps> = ({
               const market = getItemMarketInfo(seed.id, farm, now);
               const liveSell = Math.max(1, Math.round(seed.harvestValue * market.multiplier));
               const profit = liveSell - seed.seedCost;
+              const tileCount = seed.width * seed.height;
+              const profitPerTile = Math.round(profit / tileCount);
               const canBuy1 = farm.money >= seed.seedCost;
               const canBuy5 = farm.money >= seed.seedCost * 5;
               const masteryCheck = checkSeedUnlockMilestones(farm, seed);
@@ -370,9 +373,19 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                         <span>
                           Sells: <strong>{formatCurrency(liveSell)}</strong>
                         </span>
-                        <span className="metric-profit">
+                        <span
+                          className="metric-profit"
+                          title={
+                            tileCount > 1
+                              ? `${profitPerTile >= 0 ? '+' : ''}${formatCurrency(
+                                  profitPerTile
+                                )} net per soil square (${tileCount} squares)`
+                              : undefined
+                          }
+                        >
                           Net: {profit >= 0 ? '+' : ''}
                           {formatCurrency(profit)}
+                          {tileCount > 1 ? ` (${formatCurrency(profitPerTile)}/sq)` : ''}
                         </span>
                       </div>
                     </div>
@@ -414,14 +427,37 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                       </>
                     ) : (
                       <>
-                        <span className={`locked-pill ${masteryCheck.met ? 'milestone-met' : ''}`}>
-                          {masteryCheck.met ? <Check size={12} /> : <Lock size={12} />}
-                          {masteryCheck.required > 0
-                            ? `${Math.min(masteryCheck.current, masteryCheck.required)}/${
-                                masteryCheck.required
-                              } ${masteryCheck.footprint.replace('x', '×')} harvests`
-                            : 'Unlockable Crop'}
-                        </span>
+                        <div className="seed-unlock-milestones">
+                          {masteryCheck.requiredFarms > 1 &&
+                            (masteryCheck.farmsMet ? (
+                              <span className="locked-pill milestone-met">
+                                <Check size={12} />
+                                {masteryCheck.requiredFarms}/{masteryCheck.requiredFarms} farms
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="locked-pill farm-gate-btn"
+                                onClick={() => setSubTab('farms')}
+                                title={`Buy up to Farm #${masteryCheck.requiredFarms} (${masteryCheck.requiredFarmName}) in the Farms tab`}
+                              >
+                                <Lock size={12} />
+                                Own {masteryCheck.requiredFarms} farms ({masteryCheck.requiredFarmName})
+                              </button>
+                            ))}
+                          <span
+                            className={`locked-pill ${
+                              masteryCheck.harvestsMet ? 'milestone-met' : ''
+                            }`}
+                          >
+                            {masteryCheck.harvestsMet ? <Check size={12} /> : <Lock size={12} />}
+                            {masteryCheck.required > 0
+                              ? `${Math.min(masteryCheck.current, masteryCheck.required)}/${
+                                  masteryCheck.required
+                                } ${masteryCheck.footprint.replace('x', '×')} harvests`
+                              : 'Unlockable Crop'}
+                          </span>
+                        </div>
                         <div className="catalog-actions">
                           <button
                             id={`unlock-seed-${seed.id}`}
@@ -796,6 +832,17 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                           </>
                         )}
                       </div>
+
+                      {(() => {
+                        const estateSeeds = getSeedsUnlockedByFarmCount(estate.index + 1);
+                        if (estateSeeds.length === 0) return null;
+                        return (
+                          <div className="estate-seed-unlocks">
+                            {isOwned ? 'Seeds available:' : `Unlocks ${estateSeeds.length} seeds:`}{' '}
+                            {estateSeeds.map((s) => s.name).join(', ')}
+                          </div>
+                        );
+                      })()}
 
                       {!isOwned && estate.index > 0 && (
                         <div className="milestone-checklist" aria-label="Estate unlock milestones">
