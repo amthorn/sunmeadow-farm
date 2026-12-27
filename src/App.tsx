@@ -61,10 +61,8 @@ import {
   FARM_ESTATES,
   FEED_CATALOG,
   formatCurrency,
-  formatDuration,
   getAnimalGrowthState,
   getBarnById,
-  getBarnFeedCooldownRemainingMs,
   getCompostPlotInfo,
   getCropGrowthState,
   getDailyAdventureForDate,
@@ -2292,18 +2290,6 @@ export function App() {
         }
 
         const nowTs = Date.now();
-        if (feed.appliesToAll) {
-          const cooldownMs = getBarnFeedCooldownRemainingMs(synced, nowTs);
-          if (cooldownMs > 0) {
-            return {
-              nextFarm: synced,
-              toast: {
-                text: `Barn-wide trough feeds are cooling down (${formatDuration(cooldownMs)} remaining).`,
-                tone: 'warning',
-              },
-            };
-          }
-        }
 
         let affected = 0;
         let blockedByCap = false;
@@ -2359,7 +2345,6 @@ export function App() {
             feedInventory: nextFeedInventory,
             farmPlots: nextPlots,
             achievementStats: bumpAchievementStats(synced, { feedsUsed: 1 }),
-            ...(feed.appliesToAll ? { lastBarnFeedAt: nowTs } : {}),
           },
           sound: 'chemical',
           toast: {

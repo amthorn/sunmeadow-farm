@@ -1527,7 +1527,6 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
 ];
 
 export const MAX_FEEDS_PER_ANIMAL = 1;
-export const BARN_FEED_COOLDOWN_MS = 5 * 60 * 1000; // 5-minute cooldown between barn-wide trough feeds
 
 export const FEED_CATALOG: FeedDefinition[] = [
   {
@@ -1553,7 +1552,7 @@ export const FEED_CATALOG: FeedDefinition[] = [
   {
     id: 'meadow_hay_bale',
     name: 'Meadow Hay Bale',
-    description: 'Feeds all untreated animals in this barn: 1.5× speed (+5% instant, 5m cooldown).',
+    description: 'Feeds all untreated animals in this barn: 1.5× speed (+5% instant).',
     price: 18000,
     speedMultiplier: 1.5,
     instantBoostPct: 5,
@@ -1574,7 +1573,7 @@ export const FEED_CATALOG: FeedDefinition[] = [
   {
     id: 'orchard_feast',
     name: 'Orchard Trough Feast',
-    description: 'Treats all untreated animals in this barn: 2.0× speed and +10% instant (5m cooldown).',
+    description: 'Treats all untreated animals in this barn: 2.0× speed and +10% instant.',
     price: 65000,
     speedMultiplier: 2.0,
     instantBoostPct: 10,
@@ -1585,7 +1584,7 @@ export const FEED_CATALOG: FeedDefinition[] = [
   {
     id: 'golden_alfalfa',
     name: 'Golden Alfalfa Feast',
-    description: 'Premium feast for all untreated barn animals: 2.8× speed and +15% instant (5m cooldown).',
+    description: 'Premium feast for all untreated barn animals: 2.8× speed and +15% instant.',
     price: 180000,
     speedMultiplier: 2.8,
     instantBoostPct: 15,
@@ -1636,15 +1635,6 @@ export function getEffectiveFeedById(
 ): EffectiveFeed | undefined {
   const found = FEED_CATALOG.find((f) => f.id === feedId);
   return found ? getEffectiveFeed(found, settings) : undefined;
-}
-
-export function getBarnFeedCooldownRemainingMs(
-  farm: Pick<PlayerFarm, 'lastBarnFeedAt'>,
-  now: number
-): number {
-  const lastAt = Number(farm.lastBarnFeedAt) || 0;
-  if (lastAt <= 0) return 0;
-  return Math.max(0, lastAt + BARN_FEED_COOLDOWN_MS - now);
 }
 
 export function getBarnById(barnId: string | null | undefined): BarnDefinition | undefined {
@@ -3037,11 +3027,6 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
 
   if (safeUnlockedFeeds.length > 0) {
     result.unlockedFeeds = safeUnlockedFeeds;
-  }
-
-  const lastFeed = Math.trunc(Number(synced.lastBarnFeedAt) || 0);
-  if (lastFeed > 0) {
-    result.lastBarnFeedAt = lastFeed;
   }
 
   const safeClaimedAchievements = Array.from(
