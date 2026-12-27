@@ -270,106 +270,91 @@ export const BarnYard: React.FC<BarnYardProps> = ({
         </div>
       </div>
 
-      {/* Barn Animal Feed Tray */}
-      <div className="barn-feed-tray" aria-label="Animal Feed Tray">
-        <div className="barn-feed-tray-header">
-          <span className="barn-feed-tray-title">
-            <Wheat size={14} /> Animal Feed
-          </span>
-          {isSingleFeedTapActive ? (
-            <span className="barn-feed-mode-hint active">
-              Tap any growing animal to give {selectedFeed.name} ({selectedFeed.speedMultiplier}×)
+      {/* Barn Animal Feed Tray (shown only when player owns feed to apply) */}
+      {ownedFeeds.length > 0 && (
+        <div className="barn-feed-tray" aria-label="Animal Feed Tray">
+          <div className="barn-feed-tray-header">
+            <span className="barn-feed-tray-title">
+              <Wheat size={14} /> Animal Feed
             </span>
-          ) : ownedFeeds.length > 0 ? (
-            <span className="barn-feed-mode-hint">
-              Pick feed to boost growing animals (max {MAX_FEEDS_PER_ANIMAL} per animal)
-            </span>
-          ) : (
-            <span className="barn-feed-mode-hint">
-              Stock feed in the Shop to speed up livestock growth just like plant tonics
-            </span>
-          )}
-        </div>
+            {isSingleFeedTapActive ? (
+              <span className="barn-feed-mode-hint active">
+                Tap any growing animal to give {selectedFeed.name} ({selectedFeed.speedMultiplier}×)
+              </span>
+            ) : (
+              <span className="barn-feed-mode-hint">
+                Pick feed to boost growing animals (max {MAX_FEEDS_PER_ANIMAL} per animal)
+              </span>
+            )}
+          </div>
 
-        <div className="barn-feed-tray-row">
-          {ownedFeeds.length > 0 ? (
-            <>
-              <div className="barn-feed-pills">
-                {ownedFeeds.map((feed) => {
-                  const qty = farm.feedInventory?.[feed.id] || 0;
-                  const isSelected = selectedFeed?.id === feed.id;
-                  return (
-                    <button
-                      key={feed.id}
-                      id={`barn-feed-pill-${feed.id}`}
-                      type="button"
-                      className={`tray-pill ${isSelected ? 'selected' : ''}`}
-                      onClick={() => {
-                        onSelectFeedId(feed.id);
-                        if (!feed.appliesToAll) {
-                          setFeedModeActive((prev) => (isSelected ? !prev : true));
-                        } else {
-                          setFeedModeActive(false);
-                        }
-                      }}
-                    >
-                      <FeedArtwork feedId={feed.id} size={28} />
-                      <div className="tray-pill-text">
-                        <span className="tray-pill-name">{feed.name}</span>
-                        <span className="tray-pill-meta">
-                          {feed.speedMultiplier}× · {feed.appliesToAll ? 'All Barn' : '1 Animal'}
-                        </span>
-                      </div>
-                      <span className="tray-count">×{qty}</span>
-                    </button>
-                  );
-                })}
+          <div className="barn-feed-tray-row">
+            <div className="barn-feed-pills">
+              {ownedFeeds.map((feed) => {
+                const qty = farm.feedInventory?.[feed.id] || 0;
+                const isSelected = selectedFeed?.id === feed.id;
+                return (
+                  <button
+                    key={feed.id}
+                    id={`barn-feed-pill-${feed.id}`}
+                    type="button"
+                    className={`tray-pill ${isSelected ? 'selected' : ''}`}
+                    onClick={() => {
+                      onSelectFeedId(feed.id);
+                      if (!feed.appliesToAll) {
+                        setFeedModeActive((prev) => (isSelected ? !prev : true));
+                      } else {
+                        setFeedModeActive(false);
+                      }
+                    }}
+                  >
+                    <FeedArtwork feedId={feed.id} size={28} />
+                    <div className="tray-pill-text">
+                      <span className="tray-pill-name">{feed.name}</span>
+                      <span className="tray-pill-meta">
+                        {feed.speedMultiplier}× · {feed.appliesToAll ? 'All Barn' : '1 Animal'}
+                      </span>
+                    </div>
+                    <span className="tray-count">×{qty}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedFeed && selectedFeedOwned > 0 && (
+              <div className="barn-feed-action-wrap">
+                {selectedFeed.appliesToAll ? (
+                  <button
+                    id="btn-barn-feed-all"
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={untreatedGrowingCount === 0 || barnFeedCooldownMs > 0}
+                    onClick={() => onApplyFeed(activeIdx, selectedFeed.id)}
+                  >
+                    <Zap size={14} />
+                    {barnFeedCooldownMs > 0
+                      ? `Cooldown (${formatDuration(barnFeedCooldownMs)})`
+                      : `Feed All Growing (${untreatedGrowingCount})`}
+                  </button>
+                ) : (
+                  <button
+                    id="btn-barn-toggle-feed-mode"
+                    type="button"
+                    className={`btn btn-sm ${isSingleFeedTapActive ? 'btn-harvest' : 'btn-soft'}`}
+                    disabled={untreatedGrowingCount === 0}
+                    onClick={() => setFeedModeActive((v) => !v)}
+                  >
+                    <Wheat size={14} />
+                    {isSingleFeedTapActive
+                      ? `Tap Stall to Feed (Done)`
+                      : `Feed Mode (${untreatedGrowingCount} ready)`}
+                  </button>
+                )}
               </div>
-
-              {selectedFeed && selectedFeedOwned > 0 && (
-                <div className="barn-feed-action-wrap">
-                  {selectedFeed.appliesToAll ? (
-                    <button
-                      id="btn-barn-feed-all"
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={untreatedGrowingCount === 0 || barnFeedCooldownMs > 0}
-                      onClick={() => onApplyFeed(activeIdx, selectedFeed.id)}
-                    >
-                      <Zap size={14} />
-                      {barnFeedCooldownMs > 0
-                        ? `Cooldown (${formatDuration(barnFeedCooldownMs)})`
-                        : `Feed All Growing (${untreatedGrowingCount})`}
-                    </button>
-                  ) : (
-                    <button
-                      id="btn-barn-toggle-feed-mode"
-                      type="button"
-                      className={`btn btn-sm ${isSingleFeedTapActive ? 'btn-harvest' : 'btn-soft'}`}
-                      disabled={untreatedGrowingCount === 0}
-                      onClick={() => setFeedModeActive((v) => !v)}
-                    >
-                      <Wheat size={14} />
-                      {isSingleFeedTapActive
-                        ? `Tap Stall to Feed (Done)`
-                        : `Feed Mode (${untreatedGrowingCount} ready)`}
-                    </button>
-                  )}
-                </div>
-              )}
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
-              onClick={() => onOpenShop('feed')}
-            >
-              <Wheat size={14} />
-              Stock Animal Feed in Shop <ArrowRight size={13} />
-            </button>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Prominent Sell All Mature Animals Bar */}
       {matureCount > 0 && (
