@@ -37,6 +37,7 @@ import {
   MAX_TONICS_PER_CROP,
 } from '../game/catalog';
 import { getMimiSpriteUrl, getPlantSpriteUrl } from '../game/pixelSprites';
+import { getVillagePerkBonuses } from '../game/townOrders';
 import {
   FarmTool,
   GlobalGameSettings,
@@ -156,13 +157,15 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     [effectiveChemicals, farm.chemicalInventory]
   );
 
+  const villagePerks = useMemo(() => getVillagePerkBonuses(farm), [farm]);
+
   const cropStates = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getCropGrowthState>>();
     for (const crop of farm.plantedCrops) {
-      map.set(crop.id, getCropGrowthState(crop, settings, now));
+      map.set(crop.id, getCropGrowthState(crop, settings, now, villagePerks.extraWitherMs));
     }
     return map;
-  }, [farm.plantedCrops, settings, now]);
+  }, [farm.plantedCrops, settings, now, villagePerks.extraWitherMs]);
 
   const {
     matureCount,
@@ -188,7 +191,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         withered++;
       } else if (st?.isMature) {
         count++;
-        payout += getLiveCropHarvestPayout(crop, activeSoilFatigue, settings, now).payout;
+        payout += getLiveCropHarvestPayout(crop, activeSoilFatigue, settings, now, villagePerks).payout;
       } else {
         growing++;
         if ((crop.chemicalsApplied?.length || 0) < MAX_TONICS_PER_CROP) {
@@ -212,7 +215,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       untreatedGrowingCount: untreated,
       nextHarvestCrop: soonest,
     };
-  }, [farm.plantedCrops, cropStates, activeSoilFatigue, farm, settings, now]);
+  }, [farm.plantedCrops, cropStates, activeSoilFatigue, farm, settings, now, villagePerks]);
 
   const nextOtherFarmCrop = useMemo(() => {
     if (plots.length <= 1) return null;
@@ -227,7 +230,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       if (idx === farm.activeFarmIndex) continue;
       const plot = plots[idx];
       for (const crop of plot.plantedCrops) {
-        const st = getCropGrowthState(crop, settings, now);
+        const st = getCropGrowthState(crop, settings, now, villagePerks.extraWitherMs);
         if (!st.isMature && !st.isWithered && st.remainingMs > 0) {
           if (!soonest || st.remainingMs < soonest.remainingMs) {
             const seed = getEffectiveSeedById(crop.seedId, settings);
@@ -243,7 +246,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       }
     }
     return soonest;
-  }, [plots, farm.activeFarmIndex, settings, now]);
+  }, [plots, farm.activeFarmIndex, settings, now, villagePerks.extraWitherMs]);
 
   const compostInfo = useMemo(
     () =>
@@ -254,9 +257,17 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
           expansionLevel: farm.expansionLevel,
           soilFatigue: activeSoilFatigue,
         },
-        now
+        now,
+        villagePerks.compostDiscountFactor
       ),
-    [farm.gridWidth, farm.gridHeight, farm.expansionLevel, activeSoilFatigue, now]
+    [
+      farm.gridWidth,
+      farm.gridHeight,
+      farm.expansionLevel,
+      activeSoilFatigue,
+      now,
+      villagePerks.compostDiscountFactor,
+    ]
   );
 
   const marketTrending = useMemo(() => getMarketTrendingItems(now), [now]);
@@ -547,7 +558,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       let withered = 0;
       let growing = 0;
       for (const c of plot.plantedCrops) {
-        const st = getCropGrowthState(c, settings, now);
+        const st = getCropGrowthState(c, settings, now, villagePerks.extraWitherMs);
         if (st.isWithered) withered++;
         else if (st.isMature) ready++;
         else growing++;
@@ -556,7 +567,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       const estate = FARM_ESTATES.find((e) => e.id === plot.id) || FARM_ESTATES[0];
       return { plot, ready, withered, growing, barn, estate };
     });
-  }, [plots, settings, now]);
+  }, [plots, settings, now, villagePerks.extraWitherMs]);
 
   const activeBarn = getBarnById(activePlot?.barnId);
   const activeAnimalCount = activePlot?.raisedAnimals?.length || 0;
@@ -1584,7 +1595,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
 
                   {/* Mature Pixel Coin Tag (top-center) + optional Wilt Warning (bottom-center) */}
                   {state.isMature && (() => {
-                    const live = getLiveCropHarvestPayout(crop, activeSoilFatigue, settings, now);
+                    const live = getLiveCropHarvestPayout(crop, activeSoilFatigue, settings, now, villagePerks);
                     const tagText = `+${formatCurrency(live.payout)}${
                       live.marketTrend === 'surge' ? '↑' : ''
                     }`;
@@ -1885,7 +1896,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         const seed = getEffectiveSeedById(inspectedCrop.seedId, settings);
         const state = cropStates.get(inspectedCrop.id);
         if (!seed || !state) return null;
-        const live = getLiveCropHarvestPayout(inspectedCrop, activeSoilFatigue, settings, now);
+        const live = getLiveCropHarvestPayout(inspectedCrop, activeSoilFatigue, settings, now, villagePerks);
         const alreadyBoosted = (inspectedCrop.chemicalsApplied?.length || 0) >= MAX_TONICS_PER_CROP;
         return (
           <div className="crop-inspector-card" role="region" aria-label="Crop Inspector">
