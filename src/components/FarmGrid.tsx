@@ -73,6 +73,8 @@ interface FarmGridProps {
   onSelectSeedId: (seedId: string) => void;
   selectedChemicalId: string;
   onSelectChemicalId: (chemicalId: string) => void;
+  selectedFeedId: string;
+  onSelectFeedId: (feedId: string) => void;
   rotated: boolean;
   onToggleRotate: () => void;
   onPlant: (x: number, y: number, width: 1 | 2, height: 1 | 2, seedId: string) => void;
@@ -84,6 +86,7 @@ interface FarmGridProps {
   onClearAllWithered: () => void;
   onApplyChemical: (chemicalId: string, cropId?: string) => void;
   onCompostSoil: () => void;
+  onApplyFeed: (plotIndex: number, feedId: string, animalInstanceId?: string) => void;
   onSellAnimal: (plotIndex: number, animalInstanceId: string) => void;
   onSellAllMatureAnimals: (plotIndex: number) => void;
   onReleaseAnimal: (plotIndex: number, animalInstanceId: string) => void;
@@ -106,6 +109,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onSelectSeedId,
   selectedChemicalId,
   onSelectChemicalId,
+  selectedFeedId,
+  onSelectFeedId,
   rotated,
   onToggleRotate,
   onPlant,
@@ -117,6 +122,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onClearAllWithered,
   onApplyChemical,
   onCompostSoil,
+  onApplyFeed,
   onSellAnimal,
   onSellAllMatureAnimals,
   onReleaseAnimal,
@@ -2019,6 +2025,9 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         farm={farm}
         settings={settings}
         now={now}
+        selectedFeedId={selectedFeedId}
+        onSelectFeedId={onSelectFeedId}
+        onApplyFeed={onApplyFeed}
         onSellAnimal={onSellAnimal}
         onSellAllMatureAnimals={onSellAllMatureAnimals}
         onReleaseAnimal={onReleaseAnimal}

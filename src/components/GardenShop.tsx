@@ -14,6 +14,7 @@ import {
   TrendingDown,
   TrendingUp,
   Unlock,
+  Wheat,
 } from 'lucide-react';
 import {
   ANIMAL_CATALOG,
@@ -35,12 +36,14 @@ import {
   getEffectiveChemicals,
   getEffectiveExpansionCost,
   getEffectiveFarmUnlockCost,
+  getEffectiveFeeds,
   getEffectiveSeeds,
   getItemMarketInfo,
   getMinBarnForTier,
   getOwnedBarnPlots,
   hasAnyBarn,
   isChemicalUnlocked,
+  isFeedUnlocked,
   isSeedUnlocked,
 } from '../game/catalog';
 import {
@@ -54,6 +57,7 @@ import {
   AnimalArtwork,
   BarnArtwork,
   ChemicalArtwork,
+  FeedArtwork,
   PlantArtwork,
 } from './PlantArtwork';
 
@@ -66,6 +70,8 @@ interface GardenShopProps {
   onUnlockSeed: (seedId: string) => void;
   onBuyChemical: (chemicalId: string, quantity: number) => void;
   onUnlockChemical: (chemicalId: string) => void;
+  onBuyFeed: (feedId: string, quantity: number) => void;
+  onUnlockFeed: (feedId: string) => void;
   onExpandLand: () => void;
   onBuyFarm: (estateId: string) => void;
   onBuyBarn: (plotIndex: number, barnId: string) => void;
@@ -73,6 +79,7 @@ interface GardenShopProps {
   onSwitchFarm: (plotIndex: number, jumpToFarmTab?: boolean) => void;
   onJumpToPlant: (seedId: string) => void;
   onJumpToChemical: (chemicalId: string) => void;
+  onJumpToFeed: (feedId: string) => void;
 }
 
 export const GardenShop: React.FC<GardenShopProps> = ({
@@ -84,6 +91,8 @@ export const GardenShop: React.FC<GardenShopProps> = ({
   onUnlockSeed,
   onBuyChemical,
   onUnlockChemical,
+  onBuyFeed,
+  onUnlockFeed,
   onExpandLand,
   onBuyFarm,
   onBuyBarn,
@@ -91,6 +100,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
   onSwitchFarm,
   onJumpToPlant,
   onJumpToChemical,
+  onJumpToFeed,
 }) => {
   const [subTab, setSubTab] = useState<ShopSubTab>(initialSubTab);
   const [footprintFilter, setFootprintFilter] = useState<'all' | SeedFootprint>('all');
@@ -166,6 +176,12 @@ export const GardenShop: React.FC<GardenShopProps> = ({
     [chemicals, farm]
   );
 
+  const feeds = useMemo(() => getEffectiveFeeds(settings), [settings]);
+  const unlockedFeedCount = useMemo(
+    () => feeds.filter((f) => isFeedUnlocked(farm, f)).length,
+    [feeds, farm]
+  );
+
   const effectiveAnimals = useMemo(() => getEffectiveAnimals(settings), [settings]);
   const filteredAnimals = useMemo(
     () =>
@@ -199,8 +215,8 @@ export const GardenShop: React.FC<GardenShopProps> = ({
         <div>
           <h1 className="page-title">Garden Shop</h1>
           <p className="page-subtitle">
-            Stock seeds, unlock growth tonics, expand land, buy estates, build barns, and raise
-            livestock.
+            Stock seeds, unlock growth tonics, expand land, buy estates, build barns, and raise &amp;
+            feed livestock.
           </p>
         </div>
 
@@ -274,6 +290,19 @@ export const GardenShop: React.FC<GardenShopProps> = ({
           >
             {playerHasBarn ? <PawPrint size={16} /> : <Lock size={14} />}
             Animals
+          </button>
+          <button
+            id="shop-tab-feed"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'feed'}
+            className={`subtab-btn ${subTab === 'feed' ? 'active' : ''} ${
+              !playerHasBarn ? 'is-tab-locked' : ''
+            }`}
+            onClick={() => setSubTab('feed')}
+          >
+            {playerHasBarn ? <Wheat size={16} /> : <Lock size={14} />}
+            Feed
           </button>
         </div>
       </div>
@@ -1382,6 +1411,163 @@ export const GardenShop: React.FC<GardenShopProps> = ({
               </div>
             );
           })()}
+        </>
+      )}
+
+      {subTab === 'feed' && (
+        <>
+          {!playerHasBarn && (
+            <div className="barn-shop-lock-banner">
+              <div className="barn-shop-lock-left">
+                <Lock size={22} />
+                <div>
+                  <h3>
+                    {barnsUnlocked
+                      ? 'Build a Barn First to Buy Animal Feed'
+                      : `Animal Feed Unlocks Once You Own a Barn (${plots.length}/${BARN_UNLOCK_FARM_COUNT} Farms)`}
+                  </h3>
+                  <p>
+                    {barnsUnlocked
+                      ? 'Feed works just like tonics for plants — accelerating livestock growth and jumping maturity. Build a barn on any farm first to buy and serve feed!'
+                      : `Own ${BARN_UNLOCK_FARM_COUNT} farms to unlock barns, build a barn on any estate, and stock up on single-animal and barn-wide feed mixes.`}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setSubTab(barnsUnlocked ? 'barns' : 'farms')}
+              >
+                {barnsUnlocked ? 'Go to Barns' : 'View Farms'} <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
+
+          <div className="filter-row">
+            <span className="filter-label">
+              <Wheat size={15} /> Livestock Feed Mill
+            </span>
+            <span className="unlock-progress-pill">
+              Unlocked: {unlockedFeedCount}/{feeds.length}
+            </span>
+          </div>
+
+          <div className="catalog-grid">
+            {feeds.map((feed) => {
+              const unlocked = isFeedUnlocked(farm, feed);
+              const owned = farm.feedInventory?.[feed.id] || 0;
+              const canBuy1 = playerHasBarn && farm.money >= feed.price;
+              const canBuy3 = playerHasBarn && farm.money >= feed.price * 3;
+              const canUnlock = playerHasBarn && farm.money >= feed.unlockCost;
+              const isLockedCard = !playerHasBarn || !unlocked;
+
+              return (
+                <article
+                  key={feed.id}
+                  className={`catalog-card ${isLockedCard ? 'is-locked' : ''}`}
+                >
+                  <div className="catalog-card-top">
+                    <div className="catalog-art-box">
+                      <FeedArtwork feedId={feed.id} size={52} />
+                      {isLockedCard && (
+                        <span className="catalog-art-lock" aria-hidden="true">
+                          <Lock size={13} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="catalog-info">
+                      <div className="catalog-title-row">
+                        <h3>{feed.name}</h3>
+                        <span className="boost-tag">{feed.speedMultiplier}× Speed</span>
+                      </div>
+                      <p className="catalog-tagline">{feed.description}</p>
+                      <div className="catalog-metrics">
+                        {feed.instantBoostPct > 0 && (
+                          <span>+{feed.instantBoostPct}% instant growth</span>
+                        )}
+                        <span>
+                          {feed.appliesToAll
+                            ? 'Feeds all untreated animals in barn'
+                            : 'Single animal'}
+                        </span>
+                        {!unlocked && (
+                          <span>
+                            Sack: <strong>{formatCurrency(feed.price)}</strong>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="catalog-card-footer">
+                    {!playerHasBarn ? (
+                      <>
+                        <span className="locked-pill">
+                          <Lock size={12} /> Requires a Barn
+                        </span>
+                        <div className="catalog-actions">
+                          <button type="button" className="btn btn-soft btn-sm" disabled>
+                            Build Barn First
+                          </button>
+                        </div>
+                      </>
+                    ) : unlocked ? (
+                      <>
+                        <span className="owned-pill">Owned: {owned}</span>
+                        <div className="catalog-actions">
+                          {owned > 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-soft btn-sm"
+                              onClick={() => onJumpToFeed(feed.id)}
+                            >
+                              Use <ArrowRight size={13} />
+                            </button>
+                          )}
+                          <button
+                            id={`buy-feed-${feed.id}-1`}
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={!canBuy1}
+                            onClick={() => onBuyFeed(feed.id, 1)}
+                          >
+                            Buy 1 · {formatCurrency(feed.price)}
+                          </button>
+                          <button
+                            id={`buy-feed-${feed.id}-3`}
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={!canBuy3}
+                            onClick={() => onBuyFeed(feed.id, 3)}
+                          >
+                            ×3 · {formatCurrency(feed.price * 3)}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <span className="locked-pill">
+                          <Lock size={12} /> Unlockable Feed
+                        </span>
+                        <div className="catalog-actions">
+                          <button
+                            id={`unlock-feed-${feed.id}`}
+                            type="button"
+                            className={`btn btn-sm ${canUnlock ? 'btn-harvest' : 'btn-soft'}`}
+                            disabled={!canUnlock}
+                            onClick={() => onUnlockFeed(feed.id)}
+                          >
+                            {canUnlock ? <Unlock size={13} /> : <Lock size={13} />}
+                            Unlock · {formatCurrency(feed.unlockCost)}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </>
       )}
     </section>

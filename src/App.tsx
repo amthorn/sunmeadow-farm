@@ -54,10 +54,12 @@ import {
   ensureTodayAdventure,
   EXPANSION_TIERS,
   FARM_ESTATES,
+  FEED_CATALOG,
   formatCurrency,
   formatDuration,
   getAnimalGrowthState,
   getBarnById,
+  getBarnFeedCooldownRemainingMs,
   getCompostPlotInfo,
   getCropGrowthState,
   getDailyAdventureForDate,
@@ -66,15 +68,20 @@ import {
   getEffectiveChemical,
   getEffectiveExpansionCost,
   getEffectiveFarmUnlockCost,
+  getEffectiveFeed,
   getEffectiveSeedById,
   getFarmTonicCooldownRemainingMs,
   getFootprintSoilQuality,
   getLiveAnimalSellPayout,
   getLiveCropHarvestPayout,
   getMinBarnForTier,
+  getOwnedBarnPlots,
   getTodayDateKey,
+  hasAnyBarn,
   isChemicalUnlocked,
+  isFeedUnlocked,
   isSeedUnlocked,
+  MAX_FEEDS_PER_ANIMAL,
   MAX_TONICS_PER_CROP,
   normalizeFarmPlots,
   normalizeMastery,
@@ -138,6 +145,7 @@ export function App() {
   const [activeTool, setActiveTool] = useState<FarmTool>('plant');
   const [selectedSeedId, setSelectedSeedId] = useState<string>('radish');
   const [selectedChemicalId, setSelectedChemicalId] = useState<string>('rootboost');
+  const [selectedFeedId, setSelectedFeedId] = useState<string>('clover_pellets');
   const [rotated, setRotated] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
 
@@ -2137,6 +2145,205 @@ export function App() {
     [ensureSignedInAndPersist]
   );
 
+  const handleBuyFeed = useCallback(
+    (feedId: string, quantity: number) => {
+      const feedDef = FEED_CATALOG.find((f) => f.id === feedId);
+      if (!feedDef) return;
+      const feed = getEffectiveFeed(feedDef, settings);
+      const totalCost = feed.price * quantity;
+
+      void ensureSignedInAndPersist(`buy_feed:${feedId}x${quantity}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        if (!hasAnyBarn(synced)) {
+          return {
+            nextFarm: synced,
+            toast: { text: 'Build a barn first before buying animal feed.', tone: 'warning' },
+          };
+        }
+        if (!isFeedUnlocked(synced, feed)) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Unlock ${feed.name} first for ${formatCurrency(feed.unlockCost)}.`,
+              tone: 'warning',
+            },
+          };
+        }
+        if (synced.money < totalCost) {
+          return {
+            nextFarm: synced,
+            toast: { text: 'Save more coins to purchase this feed.', tone: 'warning' },
+          };
+        }
+        setSelectedFeedId(feedId);
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money - totalCost,
+            feedInventory: {
+              ...(synced.feedInventory || {}),
+              [feedId]: (synced.feedInventory?.[feedId] || 0) + quantity,
+            },
+          },
+          sound: 'buy',
+          toast: {
+            text: `Bought ${quantity}× ${feed.name} for ${formatCurrency(totalCost)}.`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleUnlockFeed = useCallback(
+    (feedId: string) => {
+      const feedDef = FEED_CATALOG.find((f) => f.id === feedId);
+      if (!feedDef) return;
+      const feed = getEffectiveFeed(feedDef, settings);
+      if (feed.unlockCost <= 0) return;
+
+      void ensureSignedInAndPersist(`unlock_feed:${feedId}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        if (!hasAnyBarn(synced)) {
+          return {
+            nextFarm: synced,
+            toast: { text: 'Build a barn first to unlock animal feed.', tone: 'warning' },
+          };
+        }
+        if (isFeedUnlocked(synced, feed)) return null;
+        if (synced.money < feed.unlockCost) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `Need ${formatCurrency(feed.unlockCost - synced.money)} more to unlock ${feed.name}.`,
+              tone: 'warning',
+            },
+          };
+        }
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money - feed.unlockCost,
+            unlockedFeeds: Array.from(new Set([...(synced.unlockedFeeds || []), feed.id])),
+          },
+          sound: 'reward',
+          toast: {
+            text: `Unlocked ${feed.name}! You can now purchase it in the Feed shop.`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleApplyFeed = useCallback(
+    (plotIndex: number, feedId: string, animalInstanceId?: string) => {
+      const feedDef = FEED_CATALOG.find((f) => f.id === feedId);
+      if (!feedDef) return;
+      const feed = getEffectiveFeed(feedDef, settings);
+
+      void ensureSignedInAndPersist(`apply_feed:${feedId}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const owned = synced.feedInventory?.[feedId] || 0;
+        if (owned <= 0) {
+          return {
+            nextFarm: synced,
+            toast: { text: `No ${feed.name} left — buy more in the Shop.`, tone: 'warning' },
+          };
+        }
+
+        const targetPlot = synced.farmPlots[plotIndex];
+        if (!targetPlot || !getBarnById(targetPlot.barnId)) {
+          return {
+            nextFarm: synced,
+            toast: { text: 'No barn on this farm to feed animals.', tone: 'warning' },
+          };
+        }
+
+        const nowTs = Date.now();
+        if (feed.appliesToAll) {
+          const cooldownMs = getBarnFeedCooldownRemainingMs(synced, nowTs);
+          if (cooldownMs > 0) {
+            return {
+              nextFarm: synced,
+              toast: {
+                text: `Barn-wide trough feeds are cooling down (${formatDuration(cooldownMs)} remaining).`,
+                tone: 'warning',
+              },
+            };
+          }
+        }
+
+        let affected = 0;
+        let blockedByCap = false;
+        const nextAnimals = (targetPlot.raisedAnimals || []).map((animal) => {
+          const isTarget = feed.appliesToAll || animal.id === animalInstanceId;
+          if (!isTarget) return animal;
+
+          const state = getAnimalGrowthState(animal, settings, nowTs);
+          if (state.isMature) return animal;
+
+          if ((animal.feedsApplied?.length || 0) >= MAX_FEEDS_PER_ANIMAL) {
+            blockedByCap = true;
+            return animal;
+          }
+
+          affected++;
+          const newSpeed = Math.min(10, Math.max(animal.speedMultiplier || 1, feed.speedMultiplier));
+          const boostedProgress = Math.min(1, state.progress + feed.instantBoostPct / 100);
+          return {
+            ...animal,
+            boughtAt: nowTs,
+            speedMultiplier: newSpeed,
+            bonusProgress: boostedProgress,
+            feedsApplied: Array.from(new Set([...(animal.feedsApplied || []), feed.id])),
+          };
+        });
+
+        if (affected === 0) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: blockedByCap
+                ? 'Those growing animals already have feed applied (max 1 feed per animal).'
+                : 'No untreated growing animals in this barn needed feed right now.',
+              tone: 'warning',
+            },
+          };
+        }
+
+        const nextPlots = synced.farmPlots.map((p, idx) =>
+          idx === plotIndex ? { ...p, raisedAnimals: nextAnimals } : p
+        );
+        const nextFeedInventory = { ...(synced.feedInventory || {}) };
+        if (owned - 1 > 0) {
+          nextFeedInventory[feedId] = owned - 1;
+        } else {
+          delete nextFeedInventory[feedId];
+        }
+
+        return {
+          nextFarm: {
+            ...synced,
+            feedInventory: nextFeedInventory,
+            farmPlots: nextPlots,
+            ...(feed.appliesToAll ? { lastBarnFeedAt: nowTs } : {}),
+          },
+          sound: 'chemical',
+          toast: {
+            text: `Fed ${feed.name} to ${affected} ${
+              affected === 1 ? 'animal' : 'animals'
+            } (${feed.speedMultiplier}× speed)!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
   const handleClaimDailyReward = useCallback(() => {
     const todayKey = getTodayDateKey();
     const adventure = getDailyAdventureForDate(todayKey);
@@ -2635,6 +2842,8 @@ export function App() {
               setSelectedChemicalId(id);
               setActiveTool('chemical');
             }}
+            selectedFeedId={selectedFeedId}
+            onSelectFeedId={setSelectedFeedId}
             rotated={rotated}
             onToggleRotate={() => setRotated((r) => !r)}
             onPlant={handlePlant}
@@ -2646,6 +2855,7 @@ export function App() {
             onClearAllWithered={handleClearAllWithered}
             onApplyChemical={handleApplyChemical}
             onCompostSoil={handleCompostSoil}
+            onApplyFeed={handleApplyFeed}
             onSellAnimal={handleSellAnimal}
             onSellAllMatureAnimals={handleSellAllMatureAnimals}
             onReleaseAnimal={handleReleaseAnimal}
@@ -2668,6 +2878,8 @@ export function App() {
             onUnlockSeed={handleUnlockSeed}
             onBuyChemical={handleBuyChemical}
             onUnlockChemical={handleUnlockChemical}
+            onBuyFeed={handleBuyFeed}
+            onUnlockFeed={handleUnlockFeed}
             onExpandLand={handleExpandLand}
             onBuyFarm={handleBuyFarm}
             onBuyBarn={handleBuyBarn}
@@ -2681,6 +2893,18 @@ export function App() {
             onJumpToChemical={(chemId) => {
               setSelectedChemicalId(chemId);
               setActiveTool('chemical');
+              setActiveTab('farm');
+            }}
+            onJumpToFeed={(feedId) => {
+              setSelectedFeedId(feedId);
+              const activePlot = farmRef.current.farmPlots?.[farmRef.current.activeFarmIndex || 0];
+              if (!activePlot?.barnId) {
+                const ownedBarns = getOwnedBarnPlots(farmRef.current);
+                if (ownedBarns.length > 0) {
+                  handleSwitchFarm(ownedBarns[0].plotIndex, true);
+                  return;
+                }
+              }
               setActiveTab('farm');
             }}
           />

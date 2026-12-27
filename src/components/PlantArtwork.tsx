@@ -3,6 +3,7 @@ import {
   getAnimalSpriteUrl,
   getBarnSpriteUrl,
   getChemicalSpriteUrl,
+  getFeedSpriteUrl,
   getPlantSpriteUrl,
 } from '../game/pixelSprites';
 
@@ -40,6 +41,26 @@ export const ChemicalArtwork: React.FC<{ chemicalId: string; size?: number }> = 
   size = 42,
 }) => {
   const src = useMemo(() => getChemicalSpriteUrl(chemicalId), [chemicalId]);
+
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      draggable={false}
+      aria-hidden="true"
+      className="pixel-sprite"
+      style={{ width: size, height: size }}
+    />
+  );
+};
+
+export const FeedArtwork: React.FC<{ feedId: string; size?: number }> = ({
+  feedId,
+  size = 42,
+}) => {
+  const src = useMemo(() => getFeedSpriteUrl(feedId), [feedId]);
 
   return (
     <img

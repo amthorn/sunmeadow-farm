@@ -83,6 +83,14 @@
           "type": "object",
           "description": "Map of chemicalId to owned quantity"
         },
+        "feedInventory": {
+          "type": "object",
+          "description": "Map of feedId to owned animal feed quantity"
+        },
+        "unlockedFeeds": {
+          "type": "array",
+          "description": "List of unlocked animal feed IDs"
+        },
         "plantedCrops": {
           "type": "array",
           "description": "List of crops currently planted on the active farm grid (max 64)"
@@ -93,7 +101,7 @@
         },
         "farmPlots": {
           "type": "array",
-          "description": "List of 1 to 10 owned farm estates; each plot may include soilFatigue (per-tile recovery timestamps) and, once 3+ farms are owned, barnId and raisedAnimals"
+          "description": "List of 1 to 10 owned farm estates; each plot may include soilFatigue (per-tile recovery timestamps) and, once 3+ farms are owned, barnId and raisedAnimals (with optional speedMultiplier, bonusProgress, and feedsApplied)"
         },
         "mastery": {
           "type": "object",
@@ -110,6 +118,10 @@
         "lastFarmTonicAt": {
           "type": "number",
           "description": "Epoch ms timestamp of the last farm-wide growth tonic used (5m cooldown)"
+        },
+        "lastBarnFeedAt": {
+          "type": "number",
+          "description": "Epoch ms timestamp of the last barn-wide trough feed used (5m cooldown)"
         },
         "dailyAdventure": {
           "type": "object",

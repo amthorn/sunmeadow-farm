@@ -111,10 +111,31 @@ export interface EffectiveAnimal extends AnimalDefinition {
   baseGrowSeconds: number;
 }
 
+export interface FeedDefinition {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  speedMultiplier: number;
+  instantBoostPct: number;
+  appliesToAll: boolean;
+  unlockCost?: number;
+  accentColor: string;
+}
+
+export interface EffectiveFeed extends FeedDefinition {
+  unlockCost: number;
+  basePrice: number;
+  baseSpeedMultiplier: number;
+}
+
 export interface RaisedAnimal {
   id: string;
   animalId: string;
   boughtAt: number;
+  speedMultiplier?: number;
+  bonusProgress?: number; // 0 to 1 banked progress from elapsed time + instant feed boost
+  feedsApplied?: string[];
 }
 
 export interface FarmPlot {
@@ -194,8 +215,10 @@ export interface PlayerFarm {
   gridHeight: number;
   seedInventory: Record<string, number>;
   chemicalInventory: Record<string, number>;
+  feedInventory?: Record<string, number>;
   unlockedSeeds: string[];
   unlockedChemicals: string[];
+  unlockedFeeds?: string[];
   plantedCrops: PlantedCrop[];
   activeFarmIndex: number;
   farmPlots: FarmPlot[];
@@ -203,6 +226,7 @@ export interface PlayerFarm {
   marketSales?: Record<string, number>;
   marketUpdatedAt?: number;
   lastFarmTonicAt?: number;
+  lastBarnFeedAt?: number;
   dailyAdventure: DailyAdventureProgress;
   adventureStreak: number;
   preferences: FarmPreferences;
@@ -250,5 +274,5 @@ export type GameActionEvent =
   | { type: 'harvest'; seedId: string; footprint: SeedFootprint; earned: number };
 
 export type ActiveTab = 'farm' | 'shop' | 'adventure' | 'settings';
-export type ShopSubTab = 'seeds' | 'chemicals' | 'land' | 'farms' | 'barns' | 'animals';
+export type ShopSubTab = 'seeds' | 'chemicals' | 'land' | 'farms' | 'barns' | 'animals' | 'feed';
 export type FarmTool = 'plant' | 'chemical';

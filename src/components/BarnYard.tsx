@@ -7,7 +7,9 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  Wheat,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   ANIMAL_CATALOG,
@@ -18,9 +20,12 @@ import {
   formatDuration,
   getAnimalGrowthState,
   getBarnById,
+  getBarnFeedCooldownRemainingMs,
   getEffectiveAnimalById,
+  getEffectiveFeeds,
   getLiveAnimalSellPayout,
   getOwnedBarnPlots,
+  MAX_FEEDS_PER_ANIMAL,
 } from '../game/catalog';
 import {
   GlobalGameSettings,
@@ -28,12 +33,15 @@ import {
   RaisedAnimal,
   ShopSubTab,
 } from '../game/types';
-import { AnimalArtwork, BarnArtwork } from './PlantArtwork';
+import { AnimalArtwork, BarnArtwork, FeedArtwork } from './PlantArtwork';
 
 interface BarnYardProps {
   farm: PlayerFarm;
   settings: GlobalGameSettings;
   now: number;
+  selectedFeedId: string;
+  onSelectFeedId: (feedId: string) => void;
+  onApplyFeed: (plotIndex: number, feedId: string, animalInstanceId?: string) => void;
   onSellAnimal: (plotIndex: number, animalInstanceId: string) => void;
   onSellAllMatureAnimals: (plotIndex: number) => void;
   onReleaseAnimal: (plotIndex: number, animalInstanceId: string) => void;
@@ -45,6 +53,9 @@ export const BarnYard: React.FC<BarnYardProps> = ({
   farm,
   settings,
   now,
+  selectedFeedId,
+  onSelectFeedId,
+  onApplyFeed,
   onSellAnimal,
   onSellAllMatureAnimals,
   onReleaseAnimal,
@@ -52,6 +63,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
   onOpenShop,
 }) => {
   const [inspectedAnimalId, setInspectedAnimalId] = useState<string | null>(null);
+  const [feedModeActive, setFeedModeActive] = useState(false);
 
   const plots = farm.farmPlots || [];
   const activeIdx = farm.activeFarmIndex || 0;
@@ -61,6 +73,25 @@ export const BarnYard: React.FC<BarnYardProps> = ({
   const barn = getBarnById(activePlot?.barnId);
   const raisedAnimals = activePlot?.raisedAnimals || [];
 
+  const effectiveFeeds = useMemo(() => getEffectiveFeeds(settings), [settings]);
+  const ownedFeeds = useMemo(
+    () => effectiveFeeds.filter((f) => (farm.feedInventory?.[f.id] || 0) > 0),
+    [effectiveFeeds, farm.feedInventory]
+  );
+  const ownedSingleFeeds = useMemo(
+    () => ownedFeeds.filter((f) => !f.appliesToAll),
+    [ownedFeeds]
+  );
+  const selectedFeed = useMemo(
+    () =>
+      effectiveFeeds.find((f) => f.id === selectedFeedId) ||
+      ownedFeeds[0] ||
+      effectiveFeeds[0],
+    [effectiveFeeds, ownedFeeds, selectedFeedId]
+  );
+  const selectedFeedOwned = selectedFeed ? farm.feedInventory?.[selectedFeed.id] || 0 : 0;
+  const barnFeedCooldownMs = getBarnFeedCooldownRemainingMs(farm, now);
+
   const animalStates = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getAnimalGrowthState>>();
     for (const animal of raisedAnimals) {
@@ -69,17 +100,20 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     return map;
   }, [raisedAnimals, settings, now]);
 
-  const { matureCount, maturePayout } = useMemo(() => {
+  const { matureCount, maturePayout, untreatedGrowingCount } = useMemo(() => {
     let count = 0;
     let payout = 0;
+    let untreated = 0;
     for (const animal of raisedAnimals) {
       const st = animalStates.get(animal.id);
       if (st?.isMature) {
         count++;
         payout += getLiveAnimalSellPayout(animal.animalId, farm, settings, now).payout;
+      } else if ((animal.feedsApplied?.length || 0) < MAX_FEEDS_PER_ANIMAL) {
+        untreated++;
       }
     }
-    return { matureCount: count, maturePayout: payout };
+    return { matureCount: count, maturePayout: payout, untreatedGrowingCount: untreated };
   }, [raisedAnimals, animalStates, farm, settings, now]);
 
   const inspectedAnimal: RaisedAnimal | null = useMemo(
@@ -175,6 +209,9 @@ export const BarnYard: React.FC<BarnYardProps> = ({
   }
 
   const openStalls = Math.max(0, barn.capacity - raisedAnimals.length);
+  const isSingleFeedTapActive =
+    feedModeActive &&
+    Boolean(selectedFeed && !selectedFeed.appliesToAll && selectedFeedOwned > 0);
 
   return (
     <section className="barn-yard-panel" aria-label={`${barn.name} Livestock Yard`}>
@@ -209,6 +246,15 @@ export const BarnYard: React.FC<BarnYardProps> = ({
             <Plus size={15} />
             {openStalls > 0 ? `Buy Animals (${openStalls} open)` : 'Barn Full'}
           </button>
+          <button
+            id="btn-barnyard-buy-feed"
+            type="button"
+            className="btn btn-soft btn-sm"
+            onClick={() => onOpenShop('feed')}
+          >
+            <Wheat size={14} />
+            Buy Feed
+          </button>
           {nextBarnTier && (
             <button
               id="btn-barnyard-upgrade"
@@ -218,6 +264,107 @@ export const BarnYard: React.FC<BarnYardProps> = ({
             >
               <Home size={14} />
               Upgrade Barn
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Barn Animal Feed Tray */}
+      <div className="barn-feed-tray" aria-label="Animal Feed Tray">
+        <div className="barn-feed-tray-header">
+          <span className="barn-feed-tray-title">
+            <Wheat size={14} /> Animal Feed
+          </span>
+          {isSingleFeedTapActive ? (
+            <span className="barn-feed-mode-hint active">
+              Tap any growing animal to give {selectedFeed.name} ({selectedFeed.speedMultiplier}×)
+            </span>
+          ) : ownedFeeds.length > 0 ? (
+            <span className="barn-feed-mode-hint">
+              Pick feed to boost growing animals (max {MAX_FEEDS_PER_ANIMAL} per animal)
+            </span>
+          ) : (
+            <span className="barn-feed-mode-hint">
+              Stock feed in the Shop to speed up livestock growth just like plant tonics
+            </span>
+          )}
+        </div>
+
+        <div className="barn-feed-tray-row">
+          {ownedFeeds.length > 0 ? (
+            <>
+              <div className="barn-feed-pills">
+                {ownedFeeds.map((feed) => {
+                  const qty = farm.feedInventory?.[feed.id] || 0;
+                  const isSelected = selectedFeed?.id === feed.id;
+                  return (
+                    <button
+                      key={feed.id}
+                      id={`barn-feed-pill-${feed.id}`}
+                      type="button"
+                      className={`tray-pill ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        onSelectFeedId(feed.id);
+                        if (!feed.appliesToAll) {
+                          setFeedModeActive((prev) => (isSelected ? !prev : true));
+                        } else {
+                          setFeedModeActive(false);
+                        }
+                      }}
+                    >
+                      <FeedArtwork feedId={feed.id} size={28} />
+                      <div className="tray-pill-text">
+                        <span className="tray-pill-name">{feed.name}</span>
+                        <span className="tray-pill-meta">
+                          {feed.speedMultiplier}× · {feed.appliesToAll ? 'All Barn' : '1 Animal'}
+                        </span>
+                      </div>
+                      <span className="tray-count">×{qty}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedFeed && selectedFeedOwned > 0 && (
+                <div className="barn-feed-action-wrap">
+                  {selectedFeed.appliesToAll ? (
+                    <button
+                      id="btn-barn-feed-all"
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={untreatedGrowingCount === 0 || barnFeedCooldownMs > 0}
+                      onClick={() => onApplyFeed(activeIdx, selectedFeed.id)}
+                    >
+                      <Zap size={14} />
+                      {barnFeedCooldownMs > 0
+                        ? `Cooldown (${formatDuration(barnFeedCooldownMs)})`
+                        : `Feed All Growing (${untreatedGrowingCount})`}
+                    </button>
+                  ) : (
+                    <button
+                      id="btn-barn-toggle-feed-mode"
+                      type="button"
+                      className={`btn btn-sm ${isSingleFeedTapActive ? 'btn-harvest' : 'btn-soft'}`}
+                      disabled={untreatedGrowingCount === 0}
+                      onClick={() => setFeedModeActive((v) => !v)}
+                    >
+                      <Wheat size={14} />
+                      {isSingleFeedTapActive
+                        ? `Tap Stall to Feed (Done)`
+                        : `Feed Mode (${untreatedGrowingCount} ready)`}
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              onClick={() => onOpenShop('feed')}
+            >
+              <Wheat size={14} />
+              Stock Animal Feed in Shop <ArrowRight size={13} />
             </button>
           )}
         </div>
@@ -254,6 +401,9 @@ export const BarnYard: React.FC<BarnYardProps> = ({
           const livePayout = getLiveAnimalSellPayout(animal.animalId, farm, settings, now);
           const pct = Math.round(state.progress * 100);
           const isInspected = inspectedAnimalId === animal.id;
+          const isFed = (animal.feedsApplied?.length || 0) >= MAX_FEEDS_PER_ANIMAL;
+          const speed = Math.max(1, animal.speedMultiplier || 1);
+          const canQuickFeed = isSingleFeedTapActive && !state.isMature && !isFed;
 
           return (
             <button
@@ -262,22 +412,32 @@ export const BarnYard: React.FC<BarnYardProps> = ({
               role="listitem"
               className={`barn-stall-card occupied ${state.isMature ? 'is-mature' : ''} ${
                 isInspected ? 'is-inspected' : ''
-              }`}
+              } ${canQuickFeed ? 'is-feed-target' : ''}`}
               onClick={() => {
                 if (state.isMature) {
                   setInspectedAnimalId(null);
                   onSellAnimal(activeIdx, animal.id);
+                } else if (canQuickFeed && selectedFeed) {
+                  onApplyFeed(activeIdx, selectedFeed.id, animal.id);
                 } else {
                   setInspectedAnimalId((prev) => (prev === animal.id ? null : animal.id));
                 }
               }}
             >
-              {state.isMature && (
+              {state.isMature ? (
                 <span className="barn-stall-payout-tag">
                   +{formatCurrency(livePayout.payout)}
-                  {livePayout.marketTrend === 'surge' ? ' ↑' : livePayout.marketTrend === 'oversupplied' ? ' ↓' : ''}
+                  {livePayout.marketTrend === 'surge'
+                    ? ' ↑'
+                    : livePayout.marketTrend === 'oversupplied'
+                      ? ' ↓'
+                      : ''}
                 </span>
-              )}
+              ) : speed > 1 ? (
+                <span className="barn-stall-boost-tag" title="Boosted with animal feed">
+                  ⚡ {speed}×
+                </span>
+              ) : null}
 
               <div className="barn-stall-sprite-wrap">
                 <AnimalArtwork
@@ -292,6 +452,8 @@ export const BarnYard: React.FC<BarnYardProps> = ({
 
               {state.isMature ? (
                 <span className="barn-stall-ready-hint">Tap to Sell</span>
+              ) : canQuickFeed ? (
+                <span className="barn-stall-feed-hint">Tap to Feed</span>
               ) : (
                 <div className="barn-stall-progress">
                   <div className="barn-stall-bar-track">
@@ -334,6 +496,9 @@ export const BarnYard: React.FC<BarnYardProps> = ({
         const state = animalStates.get(inspectedAnimal.id);
         if (!def || !state) return null;
         const livePayout = getLiveAnimalSellPayout(inspectedAnimal.animalId, farm, settings, now);
+        const alreadyFed = (inspectedAnimal.feedsApplied?.length || 0) >= MAX_FEEDS_PER_ANIMAL;
+        const speed = Math.max(1, inspectedAnimal.speedMultiplier || 1);
+
         return (
           <div className="crop-inspector-card barn-animal-inspector" role="region" aria-label="Animal Inspector">
             <div className="inspector-header">
@@ -366,6 +531,12 @@ export const BarnYard: React.FC<BarnYardProps> = ({
                 </strong>
               </div>
               <div>
+                <span className="label">Growth Speed</span>
+                <strong>
+                  {speed}× ({alreadyFed ? 'Fed 1/1' : '0/1 Feed'})
+                </strong>
+              </div>
+              <div>
                 <span className="label">Required Barn</span>
                 <strong>Tier {def.minBarnTier}+</strong>
               </div>
@@ -374,6 +545,38 @@ export const BarnYard: React.FC<BarnYardProps> = ({
                 <strong className="text-danger">$0 (immature)</strong>
               </div>
             </div>
+
+            {!state.isMature && (
+              <div className="inspector-feed-row">
+                {alreadyFed ? (
+                  <span className="barn-inspector-note">
+                    Feed cap reached (1/1 feed applied — {speed}× growth speed active).
+                  </span>
+                ) : ownedSingleFeeds.length > 0 ? (
+                  <div className="inspector-feed-buttons">
+                    <span className="inspector-feed-label">
+                      <Wheat size={13} /> Give Feed:
+                    </span>
+                    {ownedSingleFeeds.map((feed) => (
+                      <button
+                        key={feed.id}
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => onApplyFeed(activeIdx, feed.id, inspectedAnimal.id)}
+                      >
+                        <FeedArtwork feedId={feed.id} size={18} />
+                        {feed.name} ({feed.speedMultiplier}× · ×{farm.feedInventory?.[feed.id] || 0})
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="barn-inspector-note">
+                    Buy single-animal or barn-wide feed in <strong>Shop → Feed</strong> to speed up{' '}
+                    {def.name}.
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="inspector-actions">
               <span className="barn-inspector-note">
