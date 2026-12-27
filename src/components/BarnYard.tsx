@@ -19,7 +19,6 @@ import {
   formatDuration,
   getAnimalGrowthState,
   getBarnById,
-  getBarnFeedCooldownRemainingMs,
   getEffectiveAnimalById,
   getEffectiveFeeds,
   getLiveAnimalSellPayout,
@@ -151,8 +150,6 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     if (ownedBarnFeeds.length === 0) return null;
     return ownedBarnFeeds.find((f) => f.id === selectedFeedId) || ownedBarnFeeds[0];
   }, [ownedBarnFeeds, selectedFeedId]);
-
-  const barnFeedCooldownMs = getBarnFeedCooldownRemainingMs(farm, now);
 
   const raisedAnimals = activeEntry?.barn ? activeEntry.plot.raisedAnimals || [] : [];
 
@@ -584,7 +581,6 @@ export const BarnYard: React.FC<BarnYardProps> = ({
               <div className="barn-simple-feed-buttons">
                 {ownedBarnFeeds.map((feed) => {
                   const qty = farm.feedInventory?.[feed.id] || 0;
-                  const onCooldown = barnFeedCooldownMs > 0;
                   return (
                     <button
                       key={feed.id}
@@ -593,7 +589,6 @@ export const BarnYard: React.FC<BarnYardProps> = ({
                       className={`barn-feed-choice-btn is-whole-barn ${
                         selectedBarnFeed?.id === feed.id ? 'is-highlighted' : ''
                       }`}
-                      disabled={onCooldown}
                       onClick={() => {
                         setActiveSingleFeedId(null);
                         onSelectFeedId(feed.id);
@@ -606,9 +601,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
                           {feed.name} (×{qty})
                         </strong>
                         <span>
-                          {onCooldown
-                            ? `Ready in ${formatDuration(barnFeedCooldownMs)}`
-                            : `Feed All ${untreatedGrowingCount} Growing · ${feed.speedMultiplier}× Speed`}
+                          {`Feed All ${untreatedGrowingCount} Growing · ${feed.speedMultiplier}× Speed`}
                         </span>
                       </div>
                     </button>

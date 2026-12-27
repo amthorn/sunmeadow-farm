@@ -427,8 +427,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                     <strong>Meadow Hay Bale</strong>, <strong>Orchard Trough Feast</strong>,{' '}
                     <strong>Golden Alfalfa Feast</strong>) right inside the <strong>Barns</strong>{' '}
                     tab to multiply growth speed and jump maturity! Each animal accepts{' '}
-                    <strong>1 feed</strong>, and barn-wide troughs share a{' '}
-                    <strong>5-minute cooldown</strong>.
+                    <strong>1 feed</strong>, and both single sacks and barn-wide troughs can be
+                    used anytime with no cooldown.
                   </li>
                 </ul>
               </section>
