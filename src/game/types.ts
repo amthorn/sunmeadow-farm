@@ -237,6 +237,33 @@ export interface AchievementDefinition {
   isCurrencyTarget?: boolean;
 }
 
+export interface TownOrderRequirement {
+  kind: 'crop' | 'animal';
+  itemId: string;
+  target: number;
+  current: number;
+}
+
+export interface TownOrder {
+  id: string;
+  neighborId: string;
+  title: string;
+  quote: string;
+  requirements: TownOrderRequirement[];
+  rewardMoney: number;
+  rewardStars: number;
+  rewardItemKind?: 'chemical' | 'feed';
+  rewardItemId?: string;
+  rewardItemQty?: number;
+}
+
+export interface TownOrdersState {
+  stars: number;
+  completedCount: number;
+  nextSeq: number;
+  orders: TownOrder[];
+}
+
 export interface PlayerFarm {
   ownerId: string;
   farmName: string;
@@ -264,6 +291,7 @@ export interface PlayerFarm {
   adventureStreak: number;
   claimedAchievements?: string[];
   achievementStats?: AchievementStats;
+  townOrders?: TownOrdersState;
   preferences: FarmPreferences;
   updatedAt: number;
 }
@@ -308,6 +336,6 @@ export type GameActionEvent =
   | { type: 'apply_chemical'; chemicalId: string; cropsAffected: number }
   | { type: 'harvest'; seedId: string; footprint: SeedFootprint; earned: number };
 
-export type ActiveTab = 'farm' | 'barns' | 'shop' | 'adventure' | 'settings';
+export type ActiveTab = 'farm' | 'barns' | 'shop' | 'orders' | 'adventure' | 'settings';
 export type ShopSubTab = 'seeds' | 'chemicals' | 'land' | 'farms' | 'barns' | 'animals' | 'feed';
 export type FarmTool = 'plant' | 'chemical';

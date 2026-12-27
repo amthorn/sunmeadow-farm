@@ -451,6 +451,14 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   coins, seeds &amp; tonics, and grow your streak.
                 </li>
                 <li>
+                  <strong>Town Orders &amp; Village Perks:</strong> Visit the{' '}
+                  <strong>Orders</strong> page to fill relaxed requests from friendly village
+                  neighbors at your own pace (skip any order for free anytime). Completing orders
+                  earns bonus coins, supplies, and <strong>Village Stars</strong> that unlock 5
+                  permanent valley perks — including bonus harvest payouts, slower soil fatigue, and
+                  36-hour crop freshness!
+                </li>
+                <li>
                   <strong>60 Farm Achievements:</strong> Earn extra coin payouts as you plant
                   seeds, harvest crops, expand land, unlock all tonics and feeds, build barns, and
                   raise livestock. Harder achievements award bigger prizes — from Bronze starter

@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import {
   AlertTriangle,
+  ClipboardList,
   Compass,
   Download,
   ExternalLink,
@@ -41,6 +42,19 @@ import {
   evaluateAllAchievements,
   getClaimableAchievements,
 } from './game/achievements';
+import {
+  applyTownOrderDeliveries,
+  DeliveryCredit,
+  ensureTownOrders,
+  generateTownOrder,
+  getReadyTownOrdersCount,
+  getVillagePerkBonuses,
+  isOrderReadyToDeliver,
+  MAX_ACTIVE_TOWN_ORDERS,
+  skipTownOrderById,
+  TOWN_NEIGHBORS_BY_ID,
+  VILLAGE_PERKS,
+} from './game/townOrders';
 import {
   applyAdventureAction,
   applyHarvestSoilFatigue,
@@ -119,6 +133,7 @@ import { GardenShop } from './components/GardenShop';
 import { DailyAdventurePanel } from './components/DailyAdventurePanel';
 import { MimiArtwork } from './components/PlantArtwork';
 import { SettingsPage } from './components/SettingsPage';
+import { TownOrdersBoard } from './components/TownOrdersBoard';
 
 const APP_VERSION = `2.5.0-retro+${__BUILD_HASH__}`;
 
@@ -1146,13 +1161,14 @@ export function App() {
       const ts = Date.now();
       void ensureSignedInAndPersist(`harvest:${cropId}`, (current) => {
         const synced = syncActivePlotToFarm(current);
+        const perks = getVillagePerkBonuses(synced);
         const activeIdx = synced.activeFarmIndex;
         const activePlot = synced.farmPlots[activeIdx];
         const crop = synced.plantedCrops.find((c) => c.id === cropId);
         if (!crop) return null;
         const seed = getEffectiveSeedById(crop.seedId, settings);
         if (!seed) return null;
-        const state = getCropGrowthState(crop, settings, ts);
+        const state = getCropGrowthState(crop, settings, ts, perks.extraWitherMs);
         if (state.isWithered) {
           return {
             nextFarm: current,
@@ -1172,14 +1188,15 @@ export function App() {
           };
         }
 
-        const live = getLiveCropHarvestPayout(crop, activePlot?.soilFatigue, settings, ts);
+        const live = getLiveCropHarvestPayout(crop, activePlot?.soilFatigue, settings, ts, perks);
         const nextSoilFatigue = applyHarvestSoilFatigue(
           activePlot?.soilFatigue,
           crop.x,
           crop.y,
           crop.width,
           crop.height,
-          ts
+          ts,
+          perks.soilFatigueFactor
         );
         const nextPlots = synced.farmPlots.map((p, idx) =>
           idx === activeIdx
@@ -1195,6 +1212,17 @@ export function App() {
         else if (seed.footprint === '1x2') nextMastery.h1x2 += 1;
         else nextMastery.h2x2 += 1;
 
+        const orderRes = applyTownOrderDeliveries(synced, settings, [
+          { kind: 'crop', itemId: seed.id, count: 1 },
+        ]);
+        if (orderRes.newlyReadyOrders.length > 0) {
+          const neighbor = TOWN_NEIGHBORS_BY_ID.get(orderRes.newlyReadyOrders[0].neighborId);
+          pushToast(
+            `Town Order Ready for ${neighbor?.name || 'a neighbor'}! Open Orders to claim your bonus.`,
+            'success'
+          );
+        }
+
         spawnFloatingCoin(crop.x, crop.y, live.payout);
         return {
           nextFarm: {
@@ -1205,6 +1233,7 @@ export function App() {
             plantedCrops: synced.plantedCrops.filter((c) => c.id !== cropId),
             farmPlots: nextPlots,
             mastery: nextMastery,
+            ...(orderRes.changed ? { townOrders: orderRes.nextTownOrders } : {}),
             ...(live.marketTrend === 'surge'
               ? { achievementStats: bumpAchievementStats(synced, { surgeSales: 1 }) }
               : {}),
@@ -1226,19 +1255,21 @@ export function App() {
         };
       });
     },
-    [settings, ensureSignedInAndPersist, spawnFloatingCoin]
+    [settings, ensureSignedInAndPersist, spawnFloatingCoin, pushToast]
   );
 
   const handleHarvestAll = useCallback(() => {
     const ts = Date.now();
     void ensureSignedInAndPersist('harvest_all', (current) => {
       const synced = syncActivePlotToFarm(current);
+      const perks = getVillagePerkBonuses(synced);
       const activeIdx = synced.activeFarmIndex;
       const activePlot = synced.farmPlots[activeIdx];
 
       let earnedTotal = 0;
       let harvestedCount = 0;
       let surgeCount = 0;
+      const deliveries: DeliveryCredit[] = [];
       const remaining: PlantedCrop[] = [];
       let advProgress = synced.dailyAdventure;
       const nextMastery = normalizeMastery(synced.mastery);
@@ -1246,11 +1277,12 @@ export function App() {
 
       for (const crop of synced.plantedCrops) {
         const seed = getEffectiveSeedById(crop.seedId, settings);
-        const state = getCropGrowthState(crop, settings, ts);
+        const state = getCropGrowthState(crop, settings, ts, perks.extraWitherMs);
         if (seed && state.isMature && !state.isWithered) {
-          const live = getLiveCropHarvestPayout(crop, workingSoil, settings, ts);
+          const live = getLiveCropHarvestPayout(crop, workingSoil, settings, ts, perks);
           earnedTotal += live.payout;
           harvestedCount++;
+          deliveries.push({ kind: 'crop', itemId: seed.id, count: 1 });
           if (live.marketTrend === 'surge') surgeCount++;
           spawnFloatingCoin(crop.x, crop.y, live.payout);
 
@@ -1260,7 +1292,8 @@ export function App() {
             crop.y,
             crop.width,
             crop.height,
-            ts
+            ts,
+            perks.soilFatigueFactor
           );
 
           if (seed.footprint === '1x1') nextMastery.h1x1 += 1;
@@ -1281,6 +1314,20 @@ export function App() {
 
       if (harvestedCount === 0) return null;
 
+      const orderRes = applyTownOrderDeliveries(synced, settings, deliveries);
+      if (orderRes.newlyReadyOrders.length === 1) {
+        const neighbor = TOWN_NEIGHBORS_BY_ID.get(orderRes.newlyReadyOrders[0].neighborId);
+        pushToast(
+          `Town Order Ready for ${neighbor?.name || 'a neighbor'}! Open Orders to claim your bonus.`,
+          'success'
+        );
+      } else if (orderRes.newlyReadyOrders.length > 1) {
+        pushToast(
+          `${orderRes.newlyReadyOrders.length} Town Orders Ready! Open Orders to deliver & claim.`,
+          'success'
+        );
+      }
+
       const nextPlots = synced.farmPlots.map((p, idx) =>
         idx === activeIdx
           ? {
@@ -1300,6 +1347,7 @@ export function App() {
           farmPlots: nextPlots,
           mastery: nextMastery,
           dailyAdventure: advProgress,
+          ...(orderRes.changed ? { townOrders: orderRes.nextTownOrders } : {}),
           ...(surgeCount > 0
             ? { achievementStats: bumpAchievementStats(synced, { surgeSales: surgeCount }) }
             : {}),
@@ -1313,17 +1361,18 @@ export function App() {
         },
       };
     });
-  }, [settings, ensureSignedInAndPersist, spawnFloatingCoin]);
+  }, [settings, ensureSignedInAndPersist, spawnFloatingCoin, pushToast]);
 
   const handleCompostSoil = useCallback(() => {
     const ts = Date.now();
     void ensureSignedInAndPersist('compost_soil', (current) => {
       const synced = syncActivePlotToFarm(current);
+      const perks = getVillagePerkBonuses(synced);
       const activeIdx = synced.activeFarmIndex;
       const activePlot = synced.farmPlots[activeIdx];
       if (!activePlot) return null;
 
-      const info = getCompostPlotInfo(activePlot, ts);
+      const info = getCompostPlotInfo(activePlot, ts, perks.compostDiscountFactor);
       const totalFatigued = info.tiredTiles + info.depletedTiles;
       if (totalFatigued === 0) {
         return {
@@ -1387,9 +1436,10 @@ export function App() {
     (cropId: string) => {
       const ts = Date.now();
       void ensureSignedInAndPersist(`clear_withered:${cropId}`, (current) => {
+        const perks = getVillagePerkBonuses(current);
         const crop = current.plantedCrops.find((c) => c.id === cropId);
         if (!crop) return null;
-        const state = getCropGrowthState(crop, settings, ts);
+        const state = getCropGrowthState(crop, settings, ts, perks.extraWitherMs);
         if (!state.isWithered) return null;
         const seed = getEffectiveSeedById(crop.seedId, settings);
         return {
@@ -1398,7 +1448,7 @@ export function App() {
             plantedCrops: current.plantedCrops.filter((c) => c.id !== cropId),
           },
           toast: {
-            text: `Cleared withered ${seed?.name || 'plant'} ($0 — crops die 24h after maturing). Soil is ready to replant!`,
+            text: `Cleared withered ${seed?.name || 'plant'} ($0). Soil is ready to replant!`,
             tone: 'warning',
           },
         };
@@ -1410,10 +1460,11 @@ export function App() {
   const handleClearAllWithered = useCallback(() => {
     const ts = Date.now();
     void ensureSignedInAndPersist('clear_all_withered', (current) => {
+      const perks = getVillagePerkBonuses(current);
       let clearedCount = 0;
       const remaining: PlantedCrop[] = [];
       for (const crop of current.plantedCrops) {
-        if (getCropGrowthState(crop, settings, ts).isWithered) {
+        if (getCropGrowthState(crop, settings, ts, perks.extraWitherMs).isWithered) {
           clearedCount++;
         } else {
           remaining.push(crop);
@@ -1441,6 +1492,7 @@ export function App() {
       if (!chemDef) return;
       const chem = getEffectiveChemical(chemDef, settings);
       void ensureSignedInAndPersist(`apply_chemical:${chemicalId}`, (current) => {
+        const perks = getVillagePerkBonuses(current);
         const owned = current.chemicalInventory[chemicalId] || 0;
         if (owned <= 0) {
           return {
@@ -1457,7 +1509,7 @@ export function App() {
           const isTarget = chem.appliesToAll || crop.id === cropId;
           if (!isTarget) return crop;
 
-          const state = getCropGrowthState(crop, settings, nowTs);
+          const state = getCropGrowthState(crop, settings, nowTs, perks.extraWitherMs);
           if (state.isMature || state.isWithered) return crop;
 
           if ((crop.chemicalsApplied?.length || 0) >= MAX_TONICS_PER_CROP) {
@@ -2015,6 +2067,7 @@ export function App() {
       const ts = Date.now();
       void ensureSignedInAndPersist(`sell_animal:${animalInstanceId}`, (current) => {
         const synced = syncActivePlotToFarm(current);
+        const perks = getVillagePerkBonuses(synced);
         const targetPlot = synced.farmPlots[plotIndex];
         if (!targetPlot || !Array.isArray(targetPlot.raisedAnimals)) return null;
 
@@ -2034,12 +2087,23 @@ export function App() {
           };
         }
 
-        const live = getLiveAnimalSellPayout(def.id, settings, ts);
+        const live = getLiveAnimalSellPayout(def.id, settings, ts, perks);
         const nextMastery = normalizeMastery(synced.mastery);
         if (def.minBarnTier === 1) nextMastery.a1 += 1;
         else if (def.minBarnTier === 2) nextMastery.a2 += 1;
         else if (def.minBarnTier === 3) nextMastery.a3 += 1;
         else nextMastery.a4 += 1;
+
+        const orderRes = applyTownOrderDeliveries(synced, settings, [
+          { kind: 'animal', itemId: def.id, count: 1 },
+        ]);
+        if (orderRes.newlyReadyOrders.length > 0) {
+          const neighbor = TOWN_NEIGHBORS_BY_ID.get(orderRes.newlyReadyOrders[0].neighborId);
+          pushToast(
+            `Town Order Ready for ${neighbor?.name || 'a neighbor'}! Open Orders to claim your bonus.`,
+            'success'
+          );
+        }
 
         const nextPlots = synced.farmPlots.map((p, idx) =>
           idx === plotIndex
@@ -2058,6 +2122,7 @@ export function App() {
             totalHarvests: synced.totalHarvests + 1,
             farmPlots: nextPlots,
             mastery: nextMastery,
+            ...(orderRes.changed ? { townOrders: orderRes.nextTownOrders } : {}),
             ...(live.marketTrend === 'surge'
               ? { achievementStats: bumpAchievementStats(synced, { surgeSales: 1 }) }
               : {}),
@@ -2073,7 +2138,7 @@ export function App() {
         };
       });
     },
-    [settings, ensureSignedInAndPersist]
+    [settings, ensureSignedInAndPersist, pushToast]
   );
 
   const handleSellAllMatureAnimals = useCallback(
@@ -2081,12 +2146,14 @@ export function App() {
       const ts = Date.now();
       void ensureSignedInAndPersist(`sell_all_animals@plot${plotIndex}`, (current) => {
         const synced = syncActivePlotToFarm(current);
+        const perks = getVillagePerkBonuses(synced);
         const targetPlot = synced.farmPlots[plotIndex];
         if (!targetPlot || !Array.isArray(targetPlot.raisedAnimals)) return null;
 
         let earnedTotal = 0;
         let soldCount = 0;
         let surgeCount = 0;
+        const deliveries: DeliveryCredit[] = [];
         const remaining: RaisedAnimal[] = [];
         const nextMastery = normalizeMastery(synced.mastery);
 
@@ -2094,9 +2161,10 @@ export function App() {
           const def = getEffectiveAnimalById(animal.animalId, settings);
           const state = getAnimalGrowthState(animal, settings, ts);
           if (def && state.isMature) {
-            const live = getLiveAnimalSellPayout(def.id, settings, ts);
+            const live = getLiveAnimalSellPayout(def.id, settings, ts, perks);
             earnedTotal += live.payout;
             soldCount++;
+            deliveries.push({ kind: 'animal', itemId: def.id, count: 1 });
             if (live.marketTrend === 'surge') surgeCount++;
             if (def.minBarnTier === 1) nextMastery.a1 += 1;
             else if (def.minBarnTier === 2) nextMastery.a2 += 1;
@@ -2108,6 +2176,20 @@ export function App() {
         }
 
         if (soldCount === 0) return null;
+
+        const orderRes = applyTownOrderDeliveries(synced, settings, deliveries);
+        if (orderRes.newlyReadyOrders.length === 1) {
+          const neighbor = TOWN_NEIGHBORS_BY_ID.get(orderRes.newlyReadyOrders[0].neighborId);
+          pushToast(
+            `Town Order Ready for ${neighbor?.name || 'a neighbor'}! Open Orders to claim your bonus.`,
+            'success'
+          );
+        } else if (orderRes.newlyReadyOrders.length > 1) {
+          pushToast(
+            `${orderRes.newlyReadyOrders.length} Town Orders Ready! Open Orders to deliver & claim.`,
+            'success'
+          );
+        }
 
         const nextPlots = synced.farmPlots.map((p, idx) =>
           idx === plotIndex
@@ -2126,6 +2208,7 @@ export function App() {
             totalHarvests: synced.totalHarvests + soldCount,
             farmPlots: nextPlots,
             mastery: nextMastery,
+            ...(orderRes.changed ? { townOrders: orderRes.nextTownOrders } : {}),
             ...(surgeCount > 0
               ? { achievementStats: bumpAchievementStats(synced, { surgeSales: surgeCount }) }
               : {}),
@@ -2140,7 +2223,7 @@ export function App() {
         };
       });
     },
-    [settings, ensureSignedInAndPersist]
+    [settings, ensureSignedInAndPersist, pushToast]
   );
 
   const handleReleaseAnimal = useCallback(
@@ -2463,6 +2546,115 @@ export function App() {
     });
   }, [ensureSignedInAndPersist]);
 
+  const handleDeliverTownOrder = useCallback(
+    (orderId: string) => {
+      void ensureSignedInAndPersist(`deliver_order:${orderId}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const base = ensureTownOrders(synced, settings);
+        const idx = base.orders.findIndex((o) => o.id === orderId);
+        if (idx === -1) return null;
+
+        const order = base.orders[idx];
+        if (!isOrderReadyToDeliver(order)) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: 'Harvest or sell the remaining items first to complete this order.',
+              tone: 'warning',
+            },
+          };
+        }
+
+        const prevStars = base.stars;
+        const nextStars = prevStars + order.rewardStars;
+        const newlyUnlockedPerk = VILLAGE_PERKS.find(
+          (p) => prevStars < p.requiredStars && nextStars >= p.requiredStars
+        );
+
+        const nextChems = { ...synced.chemicalInventory };
+        const nextFeeds = { ...(synced.feedInventory || {}) };
+        let bonusItemText = '';
+        if (order.rewardItemKind === 'chemical' && order.rewardItemId && order.rewardItemQty) {
+          nextChems[order.rewardItemId] =
+            (nextChems[order.rewardItemId] || 0) + order.rewardItemQty;
+          const chemName =
+            CHEMICAL_CATALOG.find((c) => c.id === order.rewardItemId)?.name || order.rewardItemId;
+          bonusItemText = ` + ${order.rewardItemQty}× ${chemName}`;
+        } else if (order.rewardItemKind === 'feed' && order.rewardItemId && order.rewardItemQty) {
+          nextFeeds[order.rewardItemId] =
+            (nextFeeds[order.rewardItemId] || 0) + order.rewardItemQty;
+          const feedName =
+            FEED_CATALOG.find((f) => f.id === order.rewardItemId)?.name || order.rewardItemId;
+          bonusItemText = ` + ${order.rewardItemQty}× ${feedName}`;
+        }
+
+        const excludedNeighbors = new Set(base.orders.map((o) => o.neighborId));
+        const replacement = generateTownOrder(
+          synced,
+          settings,
+          base.nextSeq,
+          excludedNeighbors,
+          hasAnyBarn(synced) && idx === MAX_ACTIVE_TOWN_ORDERS - 1
+        );
+        const nextOrders = base.orders.map((o, i) => (i === idx ? replacement : o));
+        const neighbor = TOWN_NEIGHBORS_BY_ID.get(order.neighborId);
+
+        if (newlyUnlockedPerk) {
+          pushToast(
+            `Village Perk Unlocked: ${newlyUnlockedPerk.title}! ${newlyUnlockedPerk.description}`,
+            'success'
+          );
+        }
+
+        return {
+          nextFarm: {
+            ...synced,
+            money: synced.money + order.rewardMoney,
+            totalEarned: synced.totalEarned + order.rewardMoney,
+            chemicalInventory: nextChems,
+            ...(Object.keys(nextFeeds).length > 0 ? { feedInventory: nextFeeds } : {}),
+            townOrders: {
+              stars: nextStars,
+              completedCount: base.completedCount + 1,
+              nextSeq: base.nextSeq + 1,
+              orders: nextOrders,
+            },
+          },
+          sound: 'reward',
+          toast: {
+            text: `Delivered to ${neighbor?.name || 'Neighbor'}! +${formatCurrency(
+              order.rewardMoney
+            )}${bonusItemText} & +${order.rewardStars}★`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist, pushToast]
+  );
+
+  const handleSkipTownOrder = useCallback(
+    (orderId: string) => {
+      void ensureSignedInAndPersist(`skip_order:${orderId}`, (current) => {
+        const synced = syncActivePlotToFarm(current);
+        const nextTownOrders = skipTownOrderById(synced, settings, orderId);
+        if (!nextTownOrders) return null;
+        return {
+          nextFarm: {
+            ...synced,
+            townOrders: nextTownOrders,
+          },
+          sound: 'plant',
+          toast: {
+            text: 'Swapped in a fresh neighbor request!',
+            tone: 'default',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
   const handleSaveFarmPreferences = useCallback(
     async (farmName: string, soundEnabled: boolean, showTimers: boolean) => {
       await ensureSignedInAndPersist('save_preferences', (current) => ({
@@ -2703,6 +2895,11 @@ export function App() {
   const achievementsReadyCount =
     claimableAchievementsCount + (adventureReadyToClaim ? 1 : 0);
 
+  const readyTownOrdersCount = useMemo(
+    () => getReadyTownOrdersCount(farm, settings),
+    [farm, settings]
+  );
+
   const totalReadyAnimals = useMemo(() => {
     let ready = 0;
     for (const plot of farm.farmPlots || []) {
@@ -2758,6 +2955,22 @@ export function App() {
             onClick={() => setActiveTab('shop')}
           >
             <ShoppingBag size={17} /> Garden Shop
+          </button>
+          <button
+            id="nav-orders"
+            type="button"
+            className={`nav-link ${activeTab === 'orders' ? 'active' : ''}`}
+            onClick={() => setActiveTab('orders')}
+          >
+            <ClipboardList size={17} /> Orders
+            {readyTownOrdersCount > 0 && (
+              <span
+                className="nav-count-badge"
+                aria-label={`${readyTownOrdersCount} orders ready to deliver`}
+              >
+                {readyTownOrdersCount}
+              </span>
+            )}
           </button>
           <button
             id="nav-adventure"
@@ -2822,9 +3035,10 @@ export function App() {
             (user ? (
               <button
                 type="button"
-                className="account-chip"
+                className={`account-chip ${activeTab === 'settings' ? 'active' : ''}`}
                 onClick={() => setActiveTab('settings')}
-                title={user.email || 'Account'}
+                title="Account & Settings"
+                aria-label="Open Account and Settings"
               >
                 <span className="avatar-mini">
                   {(user.displayName || user.email || 'F').charAt(0).toUpperCase()}
@@ -2834,14 +3048,25 @@ export function App() {
                 </span>
               </button>
             ) : (
-              <button
-                id="btn-header-sign-in"
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={handleSignIn}
-              >
-                <LogIn size={15} /> Sign in
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`header-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('settings')}
+                  title="Settings"
+                  aria-label="Open Settings"
+                >
+                  <SettingsIcon size={17} />
+                </button>
+                <button
+                  id="btn-header-sign-in"
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleSignIn}
+                >
+                  <LogIn size={15} /> Sign in
+                </button>
+              </>
             ))}
         </div>
       </header>
@@ -3066,6 +3291,29 @@ export function App() {
           />
         )}
 
+        {activeTab === 'orders' && (
+          <TownOrdersBoard
+            farm={farm}
+            settings={settings}
+            onDeliverOrder={handleDeliverTownOrder}
+            onSkipOrder={handleSkipTownOrder}
+            onGoToSeed={(seedId, hasInBag) => {
+              if (hasInBag) {
+                setSelectedSeedId(seedId);
+                setActiveTool('plant');
+                setActiveTab('farm');
+              } else {
+                setShopSubTab('seeds');
+                setActiveTab('shop');
+              }
+            }}
+            onGoToAnimal={() => {
+              setShopSubTab('animals');
+              setActiveTab('shop');
+            }}
+          />
+        )}
+
         {activeTab === 'adventure' && (
           <DailyAdventurePanel
             farm={farm}
@@ -3120,7 +3368,7 @@ export function App() {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation (5 clean tabs: Farm, Barns, Shop, Orders, Achievements; Settings in header) */}
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <button
           type="button"
@@ -3149,6 +3397,22 @@ export function App() {
         </button>
         <button
           type="button"
+          className={`mobile-nav-item ${activeTab === 'orders' ? 'active' : ''}`}
+          onClick={() => setActiveTab('orders')}
+        >
+          <ClipboardList size={20} />
+          <span>Orders</span>
+          {readyTownOrdersCount > 0 && (
+            <span
+              className="mobile-nav-count-badge"
+              aria-label={`${readyTownOrdersCount} orders ready`}
+            >
+              {readyTownOrdersCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
           className={`mobile-nav-item mobile-nav-achievements ${
             activeTab === 'adventure' ? 'active' : ''
           }`}
@@ -3164,14 +3428,6 @@ export function App() {
               {achievementsReadyCount > 99 ? '99+' : achievementsReadyCount}
             </span>
           )}
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
-          onClick={() => setActiveTab('settings')}
-        >
-          <SettingsIcon size={20} />
-          <span>Settings</span>
         </button>
       </nav>
 

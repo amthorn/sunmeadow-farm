@@ -25,6 +25,7 @@ import {
   getOwnedBarnPlots,
   MAX_FEEDS_PER_ANIMAL,
 } from '../game/catalog';
+import { getVillagePerkBonuses } from '../game/townOrders';
 import {
   GlobalGameSettings,
   PlayerFarm,
@@ -173,6 +174,8 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     });
   }, [raisedAnimals, animalStates]);
 
+  const villagePerks = useMemo(() => getVillagePerkBonuses(farm), [farm]);
+
   const { matureCount, maturePayout, untreatedGrowingCount, nextHarvestAnimal } = useMemo(() => {
     let count = 0;
     let payout = 0;
@@ -186,7 +189,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
       const st = animalStates.get(animal.id);
       if (st?.isMature) {
         count++;
-        payout += getLiveAnimalSellPayout(animal.animalId, settings, now).payout;
+        payout += getLiveAnimalSellPayout(animal.animalId, settings, now, villagePerks).payout;
       } else {
         if ((animal.feedsApplied?.length || 0) < MAX_FEEDS_PER_ANIMAL) {
           untreated++;
@@ -207,7 +210,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
       untreatedGrowingCount: untreated,
       nextHarvestAnimal: soonest,
     };
-  }, [raisedAnimals, animalStates, settings, now]);
+  }, [raisedAnimals, animalStates, settings, now, villagePerks]);
 
   const nextOtherBarnAnimal = useMemo(() => {
     if (plots.length <= 1) return null;
@@ -672,7 +675,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
               const state = animalStates.get(animal.id);
               if (!def || !state) return null;
 
-              const livePayout = getLiveAnimalSellPayout(animal.animalId, settings, now);
+              const livePayout = getLiveAnimalSellPayout(animal.animalId, settings, now, villagePerks);
               const pct = Math.round(state.progress * 100);
               const isInspected = inspectedAnimalId === animal.id;
               const isFed = (animal.feedsApplied?.length || 0) >= MAX_FEEDS_PER_ANIMAL;
@@ -769,7 +772,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
           const def = getEffectiveAnimalById(inspectedAnimal.animalId, settings);
           const state = animalStates.get(inspectedAnimal.id);
           if (!def || !state) return null;
-          const livePayout = getLiveAnimalSellPayout(inspectedAnimal.animalId, settings, now);
+          const livePayout = getLiveAnimalSellPayout(inspectedAnimal.animalId, settings, now, villagePerks);
           const alreadyFed = (inspectedAnimal.feedsApplied?.length || 0) >= MAX_FEEDS_PER_ANIMAL;
           const speed = Math.max(1, inspectedAnimal.speedMultiplier || 1);
 

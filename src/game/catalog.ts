@@ -2124,7 +2124,8 @@ export function applyHarvestSoilFatigue(
   y: number,
   width: number,
   height: number,
-  now: number
+  now: number,
+  fatigueFactor = 1
 ): Record<string, number> {
   const next: Record<string, number> = {};
   if (currentFatigue) {
@@ -2133,11 +2134,12 @@ export function applyHarvestSoilFatigue(
     }
   }
   const maxRecoverAt = now + SOIL_FULL_RECOVERY_MS;
+  const addedFatigueMs = Math.round(SOIL_HARVEST_FATIGUE_MS * Math.max(0.25, Math.min(1, fatigueFactor)));
   for (let dy = 0; dy < height; dy++) {
     for (let dx = 0; dx < width; dx++) {
       const key = `${x + dx},${y + dy}`;
       const base = Math.max(now, next[key] || now);
-      next[key] = Math.min(maxRecoverAt, base + SOIL_HARVEST_FATIGUE_MS);
+      next[key] = Math.min(maxRecoverAt, base + addedFatigueMs);
     }
   }
   return next;
@@ -2145,7 +2147,8 @@ export function applyHarvestSoilFatigue(
 
 export function getCompostPlotInfo(
   plot: Pick<FarmPlot, 'gridWidth' | 'gridHeight' | 'expansionLevel' | 'soilFatigue'>,
-  now: number
+  now: number,
+  discountFactor = 1
 ): { tiredTiles: number; depletedTiles: number; totalCost: number } {
   let tiredTiles = 0;
   let depletedTiles = 0;
@@ -2157,7 +2160,9 @@ export function getCompostPlotInfo(
     }
   }
   const costPerTile = 25 * (plot.expansionLevel + 1);
-  const totalCost = tiredTiles * costPerTile + depletedTiles * costPerTile * 2;
+  const rawCost = tiredTiles * costPerTile + depletedTiles * costPerTile * 2;
+  const totalCost =
+    rawCost > 0 ? Math.max(1, Math.round(rawCost * Math.max(0.25, Math.min(1, discountFactor)))) : 0;
   return { tiredTiles, depletedTiles, totalCost };
 }
 
@@ -2165,7 +2170,8 @@ export function getLiveCropHarvestPayout(
   crop: Pick<PlantedCrop, 'seedId' | 'x' | 'y' | 'width' | 'height'>,
   soilFatigue: Record<string, number> | undefined,
   settings: GlobalGameSettings,
-  now: number
+  now: number,
+  perkBonuses?: { payoutMultiplier?: number; extraSurgeBonus?: number }
 ): {
   payout: number;
   basePayout: number;
@@ -2178,11 +2184,19 @@ export function getLiveCropHarvestPayout(
   const basePayout = seed ? seed.harvestValue : 0;
   const market = getItemMarketInfo(crop.seedId, now);
   const soil = getFootprintSoilQuality(soilFatigue, crop.x, crop.y, crop.width, crop.height, now);
-  const payout = Math.max(1, Math.round(basePayout * market.multiplier * soil.yieldFactor));
+  const effectiveMarketMult =
+    market.trend === 'surge'
+      ? market.multiplier + Math.max(0, perkBonuses?.extraSurgeBonus || 0)
+      : market.multiplier;
+  const villageMult = Math.max(1, perkBonuses?.payoutMultiplier || 1);
+  const payout = Math.max(
+    1,
+    Math.round(basePayout * effectiveMarketMult * soil.yieldFactor * villageMult)
+  );
   return {
     payout,
     basePayout,
-    marketPct: market.pct,
+    marketPct: Math.round(effectiveMarketMult * 100),
     marketTrend: market.trend,
     soilState: soil.state,
     soilYieldFactor: soil.yieldFactor,
@@ -2192,7 +2206,8 @@ export function getLiveCropHarvestPayout(
 export function getLiveAnimalSellPayout(
   animalId: string,
   settings: GlobalGameSettings,
-  now: number
+  now: number,
+  perkBonuses?: { payoutMultiplier?: number; extraSurgeBonus?: number }
 ): {
   payout: number;
   basePayout: number;
@@ -2202,11 +2217,16 @@ export function getLiveAnimalSellPayout(
   const animal = getEffectiveAnimalById(animalId, settings);
   const basePayout = animal ? animal.sellValue : 0;
   const market = getItemMarketInfo(animalId, now);
-  const payout = Math.max(1, Math.round(basePayout * market.multiplier));
+  const effectiveMarketMult =
+    market.trend === 'surge'
+      ? market.multiplier + Math.max(0, perkBonuses?.extraSurgeBonus || 0)
+      : market.multiplier;
+  const villageMult = Math.max(1, perkBonuses?.payoutMultiplier || 1);
+  const payout = Math.max(1, Math.round(basePayout * effectiveMarketMult * villageMult));
   return {
     payout,
     basePayout,
-    marketPct: market.pct,
+    marketPct: Math.round(effectiveMarketMult * 100),
     marketTrend: market.trend,
   };
 }
@@ -2490,7 +2510,8 @@ export const CROP_WITHER_AFTER_MATURE_MS = 24 * 60 * 60 * 1000; // Crops wither 
 export function getCropGrowthState(
   crop: PlantedCrop,
   settings: GlobalGameSettings,
-  now: number
+  now: number,
+  extraWitherMs = 0
 ): {
   progress: number;
   isMature: boolean;
@@ -2513,12 +2534,13 @@ export function getCropGrowthState(
   const elapsedMs = Math.max(0, now - crop.plantedAt);
   const rawProgress = Math.min(1, bankedProgress + elapsedMs / effectiveTotalMs);
   const hasReachedMaturity = rawProgress >= 1 || now >= maturedAt;
+  const witherLimitMs = CROP_WITHER_AFTER_MATURE_MS + Math.max(0, extraWitherMs);
   const msPastMaturity = hasReachedMaturity ? Math.max(0, now - maturedAt) : 0;
-  const isWithered = hasReachedMaturity && msPastMaturity >= CROP_WITHER_AFTER_MATURE_MS;
+  const isWithered = hasReachedMaturity && msPastMaturity >= witherLimitMs;
   const isMature = hasReachedMaturity && !isWithered;
   const remainingMs = hasReachedMaturity ? 0 : Math.max(0, Math.ceil(maturedAt - now));
   const witherRemainingMs = isMature
-    ? Math.max(0, Math.ceil(maturedAt + CROP_WITHER_AFTER_MATURE_MS - now))
+    ? Math.max(0, Math.ceil(maturedAt + witherLimitMs - now))
     : 0;
 
   let stage: 'seed' | 'sprout' | 'growing' | 'mature' | 'withered' = 'seed';
@@ -3060,6 +3082,75 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
     ) {
       result.achievementStats = safeStats;
     }
+  }
+
+  if (synced.townOrders && typeof synced.townOrders === 'object') {
+    const rawTo = synced.townOrders;
+    const safeOrders = (Array.isArray(rawTo.orders) ? rawTo.orders : [])
+      .filter((o) => o && typeof o === 'object' && Array.isArray(o.requirements))
+      .slice(0, 3)
+      .map((o, idx) => {
+        const safeReqs = o.requirements
+          .filter(
+            (r) =>
+              r &&
+              typeof r === 'object' &&
+              (r.kind === 'crop' || r.kind === 'animal') &&
+              typeof r.itemId === 'string' &&
+              (r.kind === 'crop' ? VALID_SEED_IDS.has(r.itemId) : VALID_ANIMAL_IDS.has(r.itemId))
+          )
+          .slice(0, 2)
+          .map((r) => {
+            const target = Math.max(1, Math.min(50, Math.trunc(Number(r.target) || 1)));
+            const current = Math.max(0, Math.min(target, Math.trunc(Number(r.current) || 0)));
+            return {
+              kind: r.kind,
+              itemId: r.itemId,
+              target,
+              current,
+            };
+          });
+
+        const safeOrder: PlayerFarm['townOrders'] extends infer T
+          ? T extends { orders: (infer O)[] }
+            ? O
+            : never
+          : never = {
+          id: String(o.id || `ord_${idx + 1}`).slice(0, 40),
+          neighborId: String(o.neighborId || 'baker_betty').slice(0, 30),
+          title: String(o.title || 'Village Order').slice(0, 80),
+          quote: String(o.quote || 'Fresh valley goods needed!').slice(0, 200),
+          requirements: safeReqs,
+          rewardMoney: Math.max(0, Math.min(50000000, Math.trunc(Number(o.rewardMoney) || 0))),
+          rewardStars: Math.max(1, Math.min(10, Math.trunc(Number(o.rewardStars) || 1))),
+        };
+
+        if (
+          (o.rewardItemKind === 'chemical' &&
+            typeof o.rewardItemId === 'string' &&
+            VALID_CHEMICAL_IDS.has(o.rewardItemId)) ||
+          (o.rewardItemKind === 'feed' &&
+            typeof o.rewardItemId === 'string' &&
+            VALID_FEED_IDS.has(o.rewardItemId))
+        ) {
+          safeOrder.rewardItemKind = o.rewardItemKind;
+          safeOrder.rewardItemId = o.rewardItemId;
+          safeOrder.rewardItemQty = Math.max(
+            1,
+            Math.min(10, Math.trunc(Number(o.rewardItemQty) || 1))
+          );
+        }
+
+        return safeOrder;
+      })
+      .filter((o) => o.requirements.length >= 1);
+
+    result.townOrders = {
+      stars: Math.max(0, Math.min(100000, Math.trunc(Number(rawTo.stars) || 0))),
+      completedCount: Math.max(0, Math.min(100000, Math.trunc(Number(rawTo.completedCount) || 0))),
+      nextSeq: Math.max(1, Math.min(1000000, Math.trunc(Number(rawTo.nextSeq) || 1))),
+      orders: safeOrders,
+    };
   }
 
   return result;
