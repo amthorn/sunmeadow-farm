@@ -275,6 +275,6 @@ export type GameActionEvent =
   | { type: 'apply_chemical'; chemicalId: string; cropsAffected: number }
   | { type: 'harvest'; seedId: string; footprint: SeedFootprint; earned: number };
 
-export type ActiveTab = 'farm' | 'shop' | 'adventure' | 'settings';
+export type ActiveTab = 'farm' | 'barns' | 'shop' | 'adventure' | 'settings';
 export type ShopSubTab = 'seeds' | 'chemicals' | 'land' | 'farms' | 'barns' | 'animals' | 'feed';
 export type FarmTool = 'plant' | 'chemical';

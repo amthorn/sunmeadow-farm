@@ -2561,12 +2561,12 @@ input {
     right: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
     background: linear-gradient(180deg, #b87c44 0%, #945d2e 100%);
     border-top: 4px solid var(--border-pixel);
     box-shadow: inset 0 2px 0 rgba(255, 232, 190, 0.5);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   }
 
   .mobile-nav-item {
@@ -2579,9 +2579,9 @@ input {
     background: transparent;
     color: #f6e3c6;
     font-family: var(--font-sans);
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 700;
-    padding: 6px 4px;
+    padding: 6px 2px;
     border-radius: var(--radius-xs);
     cursor: pointer;
   }
@@ -4004,6 +4004,520 @@ input {
   .mimi-hint-guide-btn {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* =========================================================
+   DEDICATED BARNS PAGE (CALM, SPACIOUS, SENIOR-FRIENDLY UI)
+   ========================================================= */
+.barns-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.barns-page-header {
+  margin-bottom: 0;
+}
+
+.barn-header-add-btn {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 0.94rem;
+}
+
+/* Locked / First-Barn Welcome Card */
+.barn-welcome-card {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 26px 28px;
+  background-color: var(--bg-card);
+  background-image: var(--parchment-grain);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pixel-md), var(--retro-bevel);
+}
+
+.barn-welcome-visual {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.barn-welcome-mimi {
+  width: 72px;
+  height: 72px;
+}
+
+.barn-welcome-art {
+  width: 84px;
+  height: 84px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #98d463 0%, #6eb03e 100%);
+  border: 3px solid var(--border-pixel);
+  box-shadow: 0 3px 0 var(--border-pixel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.barn-welcome-copy {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.barn-welcome-copy h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+}
+
+.barn-welcome-copy p {
+  margin: 0 0 16px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.barn-unlock-progress {
+  max-width: 340px;
+  margin-bottom: 18px;
+}
+
+.barn-unlock-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.92rem;
+  margin-bottom: 6px;
+  color: var(--ink-secondary);
+}
+
+/* Big, Non-Scrolling Barn Selector Grid */
+.barn-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.barn-selector-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  text-align: left;
+  background: linear-gradient(180deg, #efe2c4 0%, #dfd0a8 100%);
+  color: var(--ink-primary);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: 0 3px 0 var(--border-pixel), inset 2px 2px 0 rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: transform 0.08s steps(2, end), filter 0.1s ease;
+}
+
+.barn-selector-card:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.barn-selector-card.active {
+  background: linear-gradient(180deg, #fffdf5 0%, #f5e6bf 100%);
+  box-shadow: 0 3px 0 var(--border-pixel), inset 0 0 0 3px #3f9c45;
+}
+
+.barn-selector-art {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(180deg, #98d463 0%, #6eb03e 100%);
+  border: 2px solid var(--border-pixel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.barn-selector-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.barn-selector-farm {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barn-selector-meta {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.barn-selector-ready-pill {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border-pixel);
+  background: #f7be2d;
+  color: #2b1a04;
+}
+
+/* Main Selected Barn Stage */
+.barn-stage-card {
+  padding: 20px 22px 22px;
+  background-color: var(--bg-card);
+  background-image: var(--parchment-grain);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pixel-md), var(--retro-bevel);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.barn-stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.barn-stage-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.barn-stage-art {
+  width: 74px;
+  height: 74px;
+}
+
+.barn-stage-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+
+.barn-stage-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.98rem;
+  color: var(--ink-secondary);
+}
+
+.barn-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.barn-big-btn {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+/* Simple, High-Clarity Feed Bar */
+.barn-simple-feed-bar {
+  background: #f4e6c6;
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.barn-simple-feed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.barn-simple-feed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.barn-simple-feed-note {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.barn-feed-active-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  background: #dff2d8;
+  border: 2px solid #2e7d32;
+  color: #184a1c;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.barn-simple-feed-buttons {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.barn-feed-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 14px;
+  text-align: left;
+  background: linear-gradient(180deg, #fffdf5 0%, #efe1bc 100%);
+  color: var(--ink-primary);
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--border-pixel);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: transform 0.08s steps(2, end), filter 0.1s ease;
+}
+
+.barn-feed-choice-btn:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.barn-feed-choice-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.barn-feed-choice-btn.is-whole-barn {
+  background: linear-gradient(180deg, #e7f6df 0%, #c8e8b8 100%);
+}
+
+.barn-feed-choice-btn.is-selected {
+  background: linear-gradient(180deg, #fff3b8 0%, #f5d263 100%);
+  box-shadow: 0 3px 0 var(--border-pixel), inset 0 0 0 2px #2e7d32;
+}
+
+.barn-feed-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.barn-feed-choice-text strong {
+  font-size: 0.92rem;
+  line-height: 1.2;
+}
+
+.barn-feed-choice-text span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+/* Empty Pasture Welcome State */
+.barn-empty-pasture {
+  padding: 28px 20px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, #74b046 0%, #5c9434 100%);
+  border: 3px solid var(--border-pixel);
+  box-shadow: inset 0 0 0 3px #a87243, inset 0 0 0 5px #5c361a;
+  display: flex;
+  justify-content: center;
+}
+
+.barn-empty-pasture-inner {
+  max-width: 440px;
+  text-align: center;
+  padding: 22px 24px;
+  background: linear-gradient(180deg, #fffaf0 0%, #efe0bb 100%);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 0 var(--border-pixel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.barn-empty-pasture-inner h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.barn-empty-pasture-inner p {
+  margin: 0 0 6px;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+/* Spacious, Easy-to-Read Paddock Grid */
+.barn-stalls-spacious {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+
+.barn-stall-large {
+  min-height: 152px;
+  padding: 14px 10px 12px;
+  gap: 6px;
+}
+
+.barn-payout-large {
+  font-size: 0.84rem;
+  padding: 2px 9px;
+}
+
+.barn-name-large {
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.barn-stall-ready-cta {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 4px 12px;
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border-pixel);
+  background: #2f8537;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.barn-bar-thick {
+  height: 10px;
+}
+
+.barn-timer-large {
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.barn-plus-large {
+  width: 44px;
+  height: 44px;
+}
+
+.barn-add-animal-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #2b1809;
+}
+
+.barn-add-animal-sub {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #4a2d16;
+}
+
+/* Calm Animal Details Card */
+.barn-detail-card {
+  margin-top: 0;
+  padding: 16px 18px;
+}
+
+.barn-detail-status {
+  font-size: 0.96rem;
+}
+
+.barn-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.barn-detail-pill {
+  padding: 10px 14px;
+  background: #f5e9cb;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.barn-detail-pill .label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.barn-detail-pill strong {
+  font-size: 1.05rem;
+  color: var(--ink-primary);
+}
+
+@media (max-width: 640px) {
+  .barn-welcome-card {
+    padding: 18px 16px;
+    gap: 16px;
+  }
+
+  .barn-selector-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .barn-stage-card {
+    padding: 14px 12px 16px;
+  }
+
+  .barn-stage-actions {
+    width: 100%;
+  }
+
+  .barn-stage-actions .barn-big-btn {
+    flex: 1 1 130px;
+    justify-content: center;
+  }
+
+  .barn-stalls-spacious {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .barn-stall-large {
+    min-height: 144px;
+    padding: 12px 8px 10px;
+  }
+
+  .barn-feed-choice-btn {
+    width: 100%;
   }
 }
 

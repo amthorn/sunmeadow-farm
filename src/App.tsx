@@ -15,6 +15,7 @@ import {
   Compass,
   Download,
   ExternalLink,
+  Home,
   LogIn,
   Settings as SettingsIcon,
   Shield,
@@ -107,6 +108,7 @@ import {
   streamDiagnosticSnapshot,
   triggerDebugFileDownload,
 } from './debug/debugLogger';
+import { BarnYard } from './components/BarnYard';
 import { FarmGrid } from './components/FarmGrid';
 import { GameGuideModal } from './components/GameGuideModal';
 import { GardenShop } from './components/GardenShop';
@@ -140,6 +142,7 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('farm');
   const [shopSubTab, setShopSubTab] = useState<ShopSubTab>('seeds');
+  const [selectedBarnPlotIdx, setSelectedBarnPlotIdx] = useState<number>(0);
   const [activeTool, setActiveTool] = useState<FarmTool>('plant');
   const [selectedSeedId, setSelectedSeedId] = useState<string>('radish');
   const [selectedChemicalId, setSelectedChemicalId] = useState<string>('rootboost');
@@ -2591,6 +2594,19 @@ export function App() {
   const allStepsDone = activeStepIdx === -1;
   const adventureReadyToClaim = allStepsDone && !todayProgress.rewardClaimed;
 
+  const totalReadyAnimals = useMemo(() => {
+    let ready = 0;
+    for (const plot of farm.farmPlots || []) {
+      if (!plot.barnId || !Array.isArray(plot.raisedAnimals)) continue;
+      for (const animal of plot.raisedAnimals) {
+        if (getAnimalGrowthState(animal, settings, now).isMature) {
+          ready++;
+        }
+      }
+    }
+    return ready;
+  }, [farm.farmPlots, settings, now]);
+
   return (
     <div className="app-shell">
       <header className="top-bar">
@@ -2614,6 +2630,17 @@ export function App() {
             onClick={() => setActiveTab('farm')}
           >
             <Sprout size={17} /> Farm
+          </button>
+          <button
+            id="nav-barns"
+            type="button"
+            className={`nav-link ${activeTab === 'barns' ? 'active' : ''}`}
+            onClick={() => setActiveTab('barns')}
+          >
+            <Home size={17} /> Barns
+            {totalReadyAnimals > 0 && (
+              <span className="nav-dot" aria-label={`${totalReadyAnimals} animals ready`} />
+            )}
           </button>
           <button
             id="nav-shop"
@@ -2827,8 +2854,6 @@ export function App() {
               setSelectedChemicalId(id);
               setActiveTool('chemical');
             }}
-            selectedFeedId={selectedFeedId}
-            onSelectFeedId={setSelectedFeedId}
             rotated={rotated}
             onToggleRotate={() => setRotated((r) => !r)}
             onPlant={handlePlant}
@@ -2840,10 +2865,6 @@ export function App() {
             onClearAllWithered={handleClearAllWithered}
             onApplyChemical={handleApplyChemical}
             onCompostSoil={handleCompostSoil}
-            onApplyFeed={handleApplyFeed}
-            onSellAnimal={handleSellAnimal}
-            onSellAllMatureAnimals={handleSellAllMatureAnimals}
-            onReleaseAnimal={handleReleaseAnimal}
             onSwitchFarm={(idx) => handleSwitchFarm(idx, false)}
             onOpenShop={(sub) => {
               if (sub) setShopSubTab(sub);
@@ -2854,12 +2875,36 @@ export function App() {
           />
         )}
 
+        {activeTab === 'barns' && (
+          <BarnYard
+            farm={farm}
+            settings={settings}
+            now={now}
+            selectedPlotIndex={selectedBarnPlotIdx}
+            onSelectPlotIndex={setSelectedBarnPlotIdx}
+            selectedFeedId={selectedFeedId}
+            onSelectFeedId={setSelectedFeedId}
+            onApplyFeed={handleApplyFeed}
+            onSellAnimal={handleSellAnimal}
+            onSellAllMatureAnimals={handleSellAllMatureAnimals}
+            onReleaseAnimal={handleReleaseAnimal}
+            onOpenShop={(sub, targetPlotIndex) => {
+              if (typeof targetPlotIndex === 'number') {
+                setSelectedBarnPlotIdx(targetPlotIndex);
+              }
+              setShopSubTab(sub);
+              setActiveTab('shop');
+            }}
+          />
+        )}
+
         {activeTab === 'shop' && (
           <GardenShop
             farm={farm}
             settings={settings}
             now={now}
             initialSubTab={shopSubTab}
+            preferredBarnPlotIdx={selectedBarnPlotIdx}
             onBuySeed={handleBuySeed}
             onUnlockSeed={handleUnlockSeed}
             onBuyChemical={handleBuyChemical}
@@ -2868,9 +2913,19 @@ export function App() {
             onUnlockFeed={handleUnlockFeed}
             onExpandLand={handleExpandLand}
             onBuyFarm={handleBuyFarm}
-            onBuyBarn={handleBuyBarn}
-            onBuyAnimal={handleBuyAnimal}
+            onBuyBarn={(plotIndex, barnId) => {
+              setSelectedBarnPlotIdx(plotIndex);
+              handleBuyBarn(plotIndex, barnId);
+            }}
+            onBuyAnimal={(plotIndex, animalId, quantity) => {
+              setSelectedBarnPlotIdx(plotIndex);
+              handleBuyAnimal(plotIndex, animalId, quantity);
+            }}
             onSwitchFarm={handleSwitchFarm}
+            onOpenBarn={(plotIndex) => {
+              setSelectedBarnPlotIdx(plotIndex);
+              setActiveTab('barns');
+            }}
             onJumpToPlant={(seedId) => {
               setSelectedSeedId(seedId);
               setActiveTool('plant');
@@ -2883,15 +2938,14 @@ export function App() {
             }}
             onJumpToFeed={(feedId) => {
               setSelectedFeedId(feedId);
-              const activePlot = farmRef.current.farmPlots?.[farmRef.current.activeFarmIndex || 0];
-              if (!activePlot?.barnId) {
-                const ownedBarns = getOwnedBarnPlots(farmRef.current);
-                if (ownedBarns.length > 0) {
-                  handleSwitchFarm(ownedBarns[0].plotIndex, true);
-                  return;
-                }
+              const ownedBarns = getOwnedBarnPlots(farmRef.current);
+              if (
+                ownedBarns.length > 0 &&
+                !ownedBarns.some((entry) => entry.plotIndex === selectedBarnPlotIdx)
+              ) {
+                setSelectedBarnPlotIdx(ownedBarns[0].plotIndex);
               }
-              setActiveTab('farm');
+              setActiveTab('barns');
             }}
           />
         )}
@@ -2957,6 +3011,15 @@ export function App() {
         >
           <Sprout size={20} />
           <span>Farm</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'barns' ? 'active' : ''}`}
+          onClick={() => setActiveTab('barns')}
+        >
+          <Home size={20} />
+          <span>Barns</span>
+          {totalReadyAnimals > 0 && <span className="nav-dot" />}
         </button>
         <button
           type="button"

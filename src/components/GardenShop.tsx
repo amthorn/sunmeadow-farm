@@ -68,6 +68,7 @@ interface GardenShopProps {
   settings: GlobalGameSettings;
   now: number;
   initialSubTab?: ShopSubTab;
+  preferredBarnPlotIdx?: number;
   onBuySeed: (seedId: string, quantity: number) => void;
   onUnlockSeed: (seedId: string) => void;
   onBuyChemical: (chemicalId: string, quantity: number) => void;
@@ -79,6 +80,7 @@ interface GardenShopProps {
   onBuyBarn: (plotIndex: number, barnId: string) => void;
   onBuyAnimal: (plotIndex: number, animalId: string, quantity: number) => void;
   onSwitchFarm: (plotIndex: number, jumpToFarmTab?: boolean) => void;
+  onOpenBarn: (plotIndex: number) => void;
   onJumpToPlant: (seedId: string) => void;
   onJumpToChemical: (chemicalId: string) => void;
   onJumpToFeed: (feedId: string) => void;
@@ -89,6 +91,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
   settings,
   now,
   initialSubTab = 'seeds',
+  preferredBarnPlotIdx,
   onBuySeed,
   onUnlockSeed,
   onBuyChemical,
@@ -100,18 +103,19 @@ export const GardenShop: React.FC<GardenShopProps> = ({
   onBuyBarn,
   onBuyAnimal,
   onSwitchFarm,
+  onOpenBarn,
   onJumpToPlant,
   onJumpToChemical,
   onJumpToFeed,
 }) => {
+  const defaultBarnPlot =
+    typeof preferredBarnPlotIdx === 'number' ? preferredBarnPlotIdx : farm.activeFarmIndex || 0;
   const [subTab, setSubTab] = useState<ShopSubTab>(initialSubTab);
   const [footprintFilter, setFootprintFilter] = useState<'all' | SeedFootprint>('all');
   const [unlockFilter, setUnlockFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
   const [animalTierFilter, setAnimalTierFilter] = useState<'all' | BarnTier>('all');
-  const [barnTargetPlotIdx, setBarnTargetPlotIdx] = useState<number>(farm.activeFarmIndex || 0);
-  const [animalTargetPlotIdx, setAnimalTargetPlotIdx] = useState<number>(
-    farm.activeFarmIndex || 0
-  );
+  const [barnTargetPlotIdx, setBarnTargetPlotIdx] = useState<number>(defaultBarnPlot);
+  const [animalTargetPlotIdx, setAnimalTargetPlotIdx] = useState<number>(defaultBarnPlot);
 
   useEffect(() => {
     setSubTab(initialSubTab);
@@ -125,31 +129,33 @@ export const GardenShop: React.FC<GardenShopProps> = ({
   // Keep barn target plot valid
   useEffect(() => {
     if (barnTargetPlotIdx < 0 || barnTargetPlotIdx >= plots.length) {
-      setBarnTargetPlotIdx(farm.activeFarmIndex || 0);
+      setBarnTargetPlotIdx(defaultBarnPlot < plots.length ? defaultBarnPlot : 0);
     }
-  }, [barnTargetPlotIdx, plots.length, farm.activeFarmIndex]);
+  }, [barnTargetPlotIdx, plots.length, defaultBarnPlot]);
 
-  // Keep animal target plot pointing to an owned barn (preferring active farm if it has one)
+  // Keep animal target plot pointing to an owned barn (preferring the barn the user came from)
   useEffect(() => {
     if (ownedBarnPlots.length === 0) return;
     const stillValid = ownedBarnPlots.some((e) => e.plotIndex === animalTargetPlotIdx);
     if (!stillValid) {
-      const activeHasBarn = ownedBarnPlots.find((e) => e.plotIndex === farm.activeFarmIndex);
-      setAnimalTargetPlotIdx(activeHasBarn ? activeHasBarn.plotIndex : ownedBarnPlots[0].plotIndex);
+      const preferredHasBarn = ownedBarnPlots.find((e) => e.plotIndex === defaultBarnPlot);
+      setAnimalTargetPlotIdx(
+        preferredHasBarn ? preferredHasBarn.plotIndex : ownedBarnPlots[0].plotIndex
+      );
     }
-  }, [ownedBarnPlots, animalTargetPlotIdx, farm.activeFarmIndex]);
+  }, [ownedBarnPlots, animalTargetPlotIdx, defaultBarnPlot]);
 
-  // When switching into Animals or Barns tab from a specific farm, default to active farm
+  // When switching into Animals or Barns tab from the Barns page, target that barn
   useEffect(() => {
     if (subTab === 'barns') {
-      setBarnTargetPlotIdx(farm.activeFarmIndex || 0);
+      setBarnTargetPlotIdx(defaultBarnPlot < plots.length ? defaultBarnPlot : 0);
     } else if (subTab === 'animals' && ownedBarnPlots.length > 0) {
-      const activeHasBarn = ownedBarnPlots.find((e) => e.plotIndex === farm.activeFarmIndex);
-      if (activeHasBarn) {
-        setAnimalTargetPlotIdx(activeHasBarn.plotIndex);
+      const preferredHasBarn = ownedBarnPlots.find((e) => e.plotIndex === defaultBarnPlot);
+      if (preferredHasBarn) {
+        setAnimalTargetPlotIdx(preferredHasBarn.plotIndex);
       }
     }
-  }, [subTab, farm.activeFarmIndex, ownedBarnPlots]);
+  }, [subTab, defaultBarnPlot, plots.length, ownedBarnPlots]);
 
   const seeds = useMemo(
     () => getEffectiveSeeds(settings).filter((s) => s.enabled),
@@ -1168,7 +1174,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                               <button
                                 type="button"
                                 className="btn btn-soft btn-sm"
-                                onClick={() => onSwitchFarm(barnTargetPlotIdx, true)}
+                                onClick={() => onOpenBarn(barnTargetPlotIdx)}
                               >
                                 Open Barn <ArrowRight size={13} />
                               </button>
