@@ -7,11 +7,13 @@ import {
   DailyAdventureProgress,
   EffectiveAnimal,
   EffectiveChemical,
+  EffectiveFeed,
   EffectiveSeed,
   ExpansionTier,
   FarmEstateDefinition,
   FarmMastery,
   FarmPlot,
+  FeedDefinition,
   GameActionEvent,
   GlobalGameSettings,
   PlantedCrop,
@@ -1477,8 +1479,126 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
 ];
 
+export const MAX_FEEDS_PER_ANIMAL = 1;
+export const BARN_FEED_COOLDOWN_MS = 5 * 60 * 1000; // 5-minute cooldown between barn-wide trough feeds
+
+export const FEED_CATALOG: FeedDefinition[] = [
+  {
+    id: 'clover_pellets',
+    name: 'Clover Pellets',
+    description: 'Boosts one untreated animal to 1.35× growth speed (max 1 feed per animal).',
+    price: 1200,
+    speedMultiplier: 1.35,
+    instantBoostPct: 0,
+    appliesToAll: false,
+    accentColor: '#439649',
+  },
+  {
+    id: 'sweet_oats',
+    name: 'Sweet Oat Mash',
+    description: 'Accelerates one untreated animal to 1.75× speed with +5% instant growth.',
+    price: 4800,
+    speedMultiplier: 1.75,
+    instantBoostPct: 5,
+    appliesToAll: false,
+    accentColor: '#D68923',
+  },
+  {
+    id: 'meadow_hay_bale',
+    name: 'Meadow Hay Bale',
+    description: 'Feeds all untreated animals in this barn: 1.5× speed (+5% instant, 5m cooldown).',
+    price: 18000,
+    speedMultiplier: 1.5,
+    instantBoostPct: 5,
+    appliesToAll: true,
+    accentColor: '#C99B2E',
+  },
+  {
+    id: 'honey_grain',
+    name: 'Honeyed Grain Mix',
+    description: 'Boosts one untreated animal to 2.4× speed and leaps maturity by +12%.',
+    price: 22000,
+    speedMultiplier: 2.4,
+    instantBoostPct: 12,
+    appliesToAll: false,
+    unlockCost: 35000,
+    accentColor: '#E0921B',
+  },
+  {
+    id: 'orchard_feast',
+    name: 'Orchard Trough Feast',
+    description: 'Treats all untreated animals in this barn: 2.0× speed and +10% instant (5m cooldown).',
+    price: 65000,
+    speedMultiplier: 2.0,
+    instantBoostPct: 10,
+    appliesToAll: true,
+    unlockCost: 95000,
+    accentColor: '#C44536',
+  },
+  {
+    id: 'golden_alfalfa',
+    name: 'Golden Alfalfa Feast',
+    description: 'Premium feast for all untreated barn animals: 2.8× speed and +15% instant (5m cooldown).',
+    price: 180000,
+    speedMultiplier: 2.8,
+    instantBoostPct: 15,
+    appliesToAll: true,
+    unlockCost: 280000,
+    accentColor: '#D4A017',
+  },
+];
+
 export const VALID_BARN_IDS = new Set(BARN_CATALOG.map((b) => b.id));
 export const VALID_ANIMAL_IDS = new Set(ANIMAL_CATALOG.map((a) => a.id));
+export const VALID_FEED_IDS = new Set(FEED_CATALOG.map((f) => f.id));
+
+export function isFeedUnlocked(
+  farm: Pick<PlayerFarm, 'unlockedFeeds' | 'feedInventory'>,
+  feed: Pick<FeedDefinition, 'id' | 'unlockCost'>
+): boolean {
+  if (!feed.unlockCost || feed.unlockCost <= 0) return true;
+  if (Array.isArray(farm.unlockedFeeds) && farm.unlockedFeeds.includes(feed.id)) return true;
+  if ((farm.feedInventory?.[feed.id] || 0) > 0) return true;
+  return false;
+}
+
+export function getEffectiveFeed(
+  feed: FeedDefinition,
+  settings: GlobalGameSettings
+): EffectiveFeed {
+  const price = Math.max(1, Math.round(feed.price * settings.globalSeedPriceMultiplier));
+  const unlockCost = feed.unlockCost
+    ? Math.max(1, Math.round(feed.unlockCost * settings.globalSeedPriceMultiplier))
+    : 0;
+  return {
+    ...feed,
+    price,
+    unlockCost,
+    basePrice: feed.price,
+    baseSpeedMultiplier: feed.speedMultiplier,
+  };
+}
+
+export function getEffectiveFeeds(settings: GlobalGameSettings): EffectiveFeed[] {
+  return FEED_CATALOG.map((f) => getEffectiveFeed(f, settings));
+}
+
+export function getEffectiveFeedById(
+  feedId: string,
+  settings: GlobalGameSettings
+): EffectiveFeed | undefined {
+  const found = FEED_CATALOG.find((f) => f.id === feedId);
+  return found ? getEffectiveFeed(found, settings) : undefined;
+}
+
+export function getBarnFeedCooldownRemainingMs(
+  farm: Pick<PlayerFarm, 'lastBarnFeedAt'>,
+  now: number
+): number {
+  const lastAt = Number(farm.lastBarnFeedAt) || 0;
+  if (lastAt <= 0) return 0;
+  return Math.max(0, lastAt + BARN_FEED_COOLDOWN_MS - now);
+}
 
 export function getBarnById(barnId: string | null | undefined): BarnDefinition | undefined {
   if (!barnId) return undefined;
@@ -1545,11 +1665,15 @@ export function getAnimalGrowthState(
 } {
   const def = getEffectiveAnimalById(animal.animalId, settings);
   const effectiveGrowSeconds = def ? def.growSeconds : 1800;
-  const effectiveTotalMs = Math.max(1000, effectiveGrowSeconds * 1000);
+  const speed = Math.max(1, Math.min(10, Number(animal.speedMultiplier) || 1));
+  const effectiveTotalMs = Math.max(1000, (effectiveGrowSeconds * 1000) / speed);
+  const bankedProgress = Math.max(0, Math.min(1, Number(animal.bonusProgress) || 0));
+  const remainingToMature = (1 - bankedProgress) * effectiveTotalMs;
+  const maturedAt = animal.boughtAt + remainingToMature;
   const elapsedMs = Math.max(0, now - animal.boughtAt);
-  const progress = Math.min(1, elapsedMs / effectiveTotalMs);
-  const isMature = progress >= 1;
-  const remainingMs = isMature ? 0 : Math.max(0, Math.ceil((1 - progress) * effectiveTotalMs));
+  const progress = Math.min(1, bankedProgress + elapsedMs / effectiveTotalMs);
+  const isMature = progress >= 1 || now >= maturedAt;
+  const remainingMs = isMature ? 0 : Math.max(0, Math.ceil(maturedAt - now));
 
   let stage: 'baby' | 'growing' | 'mature' = 'baby';
   if (isMature) {
@@ -2691,11 +2815,22 @@ function sanitizeRaisedAnimalsList(
     .slice(0, barn.capacity)
     .map((raw) => {
       const a = raw as RaisedAnimal;
-      return {
+      const speed = Math.max(1, Math.min(10, Number(a.speedMultiplier) || 1));
+      const bonus = Math.max(0, Math.min(1, Number(a.bonusProgress) || 0));
+      const feedsApplied = (Array.isArray(a.feedsApplied) ? a.feedsApplied : [])
+        .filter((fid) => VALID_FEED_IDS.has(fid))
+        .slice(0, 6);
+      const out: RaisedAnimal = {
         id: String(a.id || `animal_${Date.now()}`).slice(0, 64),
         animalId: a.animalId,
         boughtAt: Math.max(1, Math.trunc(Number(a.boughtAt) || Date.now())),
       };
+      if (speed > 1 || bonus > 0 || feedsApplied.length > 0) {
+        out.speedMultiplier = speed;
+        out.bonusProgress = bonus;
+        out.feedsApplied = feedsApplied;
+      }
+      return out;
     });
 }
 
@@ -2745,6 +2880,18 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
     }
   }
 
+  const safeFeedInventory: Record<string, number> = {};
+  let feedInvCount = 0;
+  for (const [key, val] of Object.entries(synced.feedInventory || {})) {
+    if (VALID_FEED_IDS.has(key)) {
+      const n = Math.max(0, Math.min(100000, Math.trunc(Number(val) || 0)));
+      if (n > 0) {
+        safeFeedInventory[key] = n;
+        feedInvCount++;
+      }
+    }
+  }
+
   const safeUnlockedSeeds = Array.from(
     new Set(
       (Array.isArray(synced.unlockedSeeds) ? synced.unlockedSeeds : []).filter((id) =>
@@ -2760,6 +2907,14 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
       )
     )
   ).slice(0, VALID_CHEMICAL_IDS.size);
+
+  const safeUnlockedFeeds = Array.from(
+    new Set(
+      (Array.isArray(synced.unlockedFeeds) ? synced.unlockedFeeds : []).filter((id) =>
+        VALID_FEED_IDS.has(id)
+      )
+    )
+  ).slice(0, VALID_FEED_IDS.size);
 
   const seenPlotIds = new Set<string>();
   const rawUniquePlots: FarmPlot[] = [];
@@ -2866,6 +3021,14 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
     updatedAt: Math.max(1, Math.trunc(now)),
   };
 
+  if (feedInvCount > 0) {
+    result.feedInventory = safeFeedInventory;
+  }
+
+  if (safeUnlockedFeeds.length > 0) {
+    result.unlockedFeeds = safeUnlockedFeeds;
+  }
+
   if (marketSalesCount > 0) {
     result.marketSales = safeMarketSales;
     result.marketUpdatedAt = Math.max(1, Math.trunc(Number(synced.marketUpdatedAt) || now));
@@ -2874,6 +3037,11 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
   const lastTonic = Math.trunc(Number(synced.lastFarmTonicAt) || 0);
   if (lastTonic > 0) {
     result.lastFarmTonicAt = lastTonic;
+  }
+
+  const lastFeed = Math.trunc(Number(synced.lastBarnFeedAt) || 0);
+  if (lastFeed > 0) {
+    result.lastBarnFeedAt = lastFeed;
   }
 
   return result;

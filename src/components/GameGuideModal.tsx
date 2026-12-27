@@ -359,6 +359,18 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                     </div>
                   ))}
                 </div>
+                <ul className="guide-list" style={{ marginTop: 10 }}>
+                  <li>
+                    <strong>Animal Feed (Just Like Plant Tonics!):</strong> Once you build a barn,
+                    unlock and buy feed in <strong>Garden Shop → Feed</strong>. Serve single-animal
+                    sacks (<strong>Clover Pellets</strong>, <strong>Sweet Oat Mash</strong>,{' '}
+                    <strong>Honeyed Grain Mix</strong>) or barn-wide troughs (
+                    <strong>Meadow Hay Bale</strong>, <strong>Orchard Trough Feast</strong>,{' '}
+                    <strong>Golden Alfalfa Feast</strong>) right inside your Barn Yard to multiply
+                    growth speed and jump maturity! Each animal accepts <strong>1 feed</strong>, and
+                    barn-wide troughs share a <strong>5-minute cooldown</strong>.
+                  </li>
+                </ul>
               </section>
             </>
           )}

@@ -1385,6 +1385,135 @@ export function getChemicalSpriteUrl(chemicalId: string): string {
   return url;
 }
 
+export function getFeedSpriteUrl(feedId: string): string {
+  const key = `feed:${feedId}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  const palettes: Record<
+    string,
+    {
+      sack: string;
+      sackShadow: string;
+      sackHi: string;
+      fillDark: string;
+      fillMid: string;
+      fillHi: string;
+      ribbon: string;
+      isTrough: boolean;
+    }
+  > = {
+    clover_pellets: {
+      sack: '#c9a675',
+      sackShadow: '#9e7a4c',
+      sackHi: '#e3c798',
+      fillDark: '#266931',
+      fillMid: '#43a04b',
+      fillHi: '#8ee37d',
+      ribbon: '#3b8c42',
+      isTrough: false,
+    },
+    sweet_oats: {
+      sack: '#d4b27d',
+      sackShadow: '#a6824e',
+      sackHi: '#edd3a4',
+      fillDark: '#9e6314',
+      fillMid: '#de9a2e',
+      fillHi: '#ffe082',
+      ribbon: '#c96f18',
+      isTrough: false,
+    },
+    meadow_hay_bale: {
+      sack: '#8f5932',
+      sackShadow: '#61381c',
+      sackHi: '#b87c4b',
+      fillDark: '#a67b14',
+      fillMid: '#dfb335',
+      fillHi: '#fff08c',
+      ribbon: '#734423',
+      isTrough: true,
+    },
+    honey_grain: {
+      sack: '#d9ae6c',
+      sackShadow: '#ab7f3f',
+      sackHi: '#f5d499',
+      fillDark: '#b85c0b',
+      fillMid: '#f29e1d',
+      fillHi: '#ffea75',
+      ribbon: '#e07a14',
+      isTrough: false,
+    },
+    orchard_feast: {
+      sack: '#7d4b2a',
+      sackShadow: '#543018',
+      sackHi: '#a66b41',
+      fillDark: '#8f241e',
+      fillMid: '#d64538',
+      fillHi: '#ff967d',
+      ribbon: '#3c8f43',
+      isTrough: true,
+    },
+    golden_alfalfa: {
+      sack: '#915726',
+      sackShadow: '#613614',
+      sackHi: '#bd7c3e',
+      fillDark: '#a37108',
+      fillMid: '#edb921',
+      fillHi: '#fff7a8',
+      ribbon: '#fff280',
+      isTrough: true,
+    },
+  };
+
+  const pal = palettes[feedId] || palettes.clover_pellets;
+  const p = createPainter(28, 28);
+
+  if (pal.isTrough) {
+    // Barn-wide overflowing wooden feed trough
+    drawGroundShadow(p, 14, 24, 10, 2.4);
+    // Piled hay / orchard feast / golden alfalfa mound
+    p.ellipse(14, 13, 9, 5, pal.fillDark);
+    p.ellipse(14, 11.5, 8.2, 4.4, pal.fillMid);
+    p.ellipse(13, 10, 5.5, 2.5, pal.fillHi);
+    p.px(8, 12, pal.fillHi);
+    p.px(19, 11, pal.fillHi);
+    p.px(15, 8, '#ffffff');
+    // Trough wooden front & side legs
+    p.rect(5, 14, 18, 7, pal.sack);
+    p.rect(5, 19, 18, 2, pal.sackShadow);
+    p.rect(6, 15, 16, 1, pal.sackHi);
+    p.rect(6, 21, 3, 3, pal.sackShadow);
+    p.rect(19, 21, 3, 3, pal.sackShadow);
+    // Iron/accent straps on trough
+    p.rect(9, 14, 2, 7, pal.ribbon);
+    p.rect(17, 14, 2, 7, pal.ribbon);
+    p.outline('#231d21');
+  } else {
+    // Single-animal burlap feed sack with overflowing grain/pellets
+    drawGroundShadow(p, 14, 24, 7.5, 2.2);
+    // Overflowing pellets/oats/grain at sack mouth
+    p.ellipse(14, 8, 5.5, 3.2, pal.fillDark);
+    p.ellipse(14, 7.2, 4.8, 2.6, pal.fillMid);
+    p.rect(11, 6, 5, 2, pal.fillHi);
+    // Burlap sack body
+    p.rect(8, 9, 12, 3, pal.sackHi);
+    p.ellipse(14, 17, 7.2, 6.8, pal.sack);
+    p.ellipse(15.5, 18.5, 5.5, 5, pal.sackShadow);
+    p.ellipse(12.5, 16, 4.2, 4.6, pal.sack);
+    p.rect(9, 13, 2, 5, pal.sackHi);
+    // Tied rope ribbon around neck
+    p.rect(8, 11, 12, 2, pal.ribbon);
+    // Front emblem dot showing feed color
+    p.ellipse(14, 18, 3, 2.5, pal.fillMid);
+    p.px(13, 17, pal.fillHi);
+    p.outline('#231d21');
+  }
+
+  const url = p.toDataURL();
+  if (url) spriteCache.set(key, url);
+  return url;
+}
+
 export function getBarnSpriteUrl(barnId: string): string {
   const key = `barn:${barnId}`;
   const cached = spriteCache.get(key);
