@@ -317,7 +317,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
           },
           chemicals: {
             mood: 'guide',
-            text: 'My herbal tonics help slow crops sprout in a hurry! Each crop takes 1 tonic, and farm-wide mists need a short breather between uses.',
+            text: 'My herbal tonics help slow crops sprout in a hurry! Each crop takes 1 tonic, and farm-wide mists treat every untreated plant on your plot at once.',
           },
           land: {
             mood: 'wave',

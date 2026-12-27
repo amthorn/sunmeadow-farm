@@ -30,7 +30,6 @@ import {
   getEffectiveExpansionCost,
   getEffectiveSeedById,
   getEffectiveSeeds,
-  getFarmTonicCooldownRemainingMs,
   getFootprintSoilQuality,
   getItemMarketInfo,
   getLiveCropHarvestPayout,
@@ -260,7 +259,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     return soonest;
   }, [plots, farm.activeFarmIndex, settings, now]);
 
-  const farmTonicCooldownMs = getFarmTonicCooldownRemainingMs(farm, now);
   const compostInfo = useMemo(
     () =>
       getCompostPlotInfo(
@@ -805,18 +803,12 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               id="btn-apply-all-mist"
               type="button"
               className="btn btn-primary btn-sm"
-              disabled={
-                selectedChemOwned <= 0 ||
-                untreatedGrowingCount <= 0 ||
-                farmTonicCooldownMs > 0
-              }
+              disabled={selectedChemOwned <= 0 || untreatedGrowingCount <= 0}
               onClick={() => onApplyChemical(selectedChemical.id)}
             >
               <FlaskConical size={15} />
               <span>
-                {farmTonicCooldownMs > 0
-                  ? `Cooldown ${formatDuration(farmTonicCooldownMs)}`
-                  : `Mist Untreated (${untreatedGrowingCount}) · ×${selectedChemOwned}`}
+                {`Mist Untreated (${untreatedGrowingCount}) · ×${selectedChemOwned}`}
               </span>
             </button>
           )}
@@ -1889,7 +1881,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
           ) : activeTool === 'chemical' && selectedChemical ? (
             <span>
               {selectedChemical.appliesToAll
-                ? `Use "${selectedChemical.name}" to boost untreated crops (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop, 5m cooldown).`
+                ? `Use "${selectedChemical.name}" to boost untreated crops (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop).`
                 : `Tap any untreated growing crop to apply ${selectedChemical.name} (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop).`}
             </span>
           ) : (
@@ -2006,22 +1998,17 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                     <div className="inspector-tonics">
                       <span className="label">Apply a Tonic (1 per crop):</span>
                       <div className="inspector-tonic-buttons">
-                        {ownedChemicals.map((chem) => {
-                          const onCooldown = chem.appliesToAll && farmTonicCooldownMs > 0;
-                          return (
-                            <button
-                              key={chem.id}
-                              type="button"
-                              className="btn btn-soft btn-sm"
-                              disabled={onCooldown}
-                              onClick={() => onApplyChemical(chem.id, inspectedCrop.id)}
-                            >
-                              <FlaskConical size={14} />
-                              {chem.name} (×{farm.chemicalInventory[chem.id]})
-                              {onCooldown ? ` · ${formatDuration(farmTonicCooldownMs)}` : ''}
-                            </button>
-                          );
-                        })}
+                        {ownedChemicals.map((chem) => (
+                          <button
+                            key={chem.id}
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            onClick={() => onApplyChemical(chem.id, inspectedCrop.id)}
+                          >
+                            <FlaskConical size={14} />
+                            {chem.name} (×{farm.chemicalInventory[chem.id]})
+                          </button>
+                        ))}
                       </div>
                     </div>
                   ) : (

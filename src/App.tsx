@@ -68,7 +68,6 @@ import {
   getEffectiveFarmUnlockCost,
   getEffectiveFeed,
   getEffectiveSeedById,
-  getFarmTonicCooldownRemainingMs,
   getFootprintSoilQuality,
   getLiveAnimalSellPayout,
   getLiveCropHarvestPayout,
@@ -1406,18 +1405,6 @@ export function App() {
         }
 
         const nowTs = Date.now();
-        if (chem.appliesToAll) {
-          const cooldownMs = getFarmTonicCooldownRemainingMs(current, nowTs);
-          if (cooldownMs > 0) {
-            return {
-              nextFarm: current,
-              toast: {
-                text: `Farm-wide tonics are cooling down (${formatDuration(cooldownMs)} remaining).`,
-                tone: 'warning',
-              },
-            };
-          }
-        }
 
         let affected = 0;
         let blockedByCap = false;
@@ -1465,7 +1452,6 @@ export function App() {
               [chemicalId]: owned - 1,
             },
             plantedCrops: nextCrops,
-            ...(chem.appliesToAll ? { lastFarmTonicAt: nowTs } : {}),
           },
           action: { type: 'apply_chemical', chemicalId, cropsAffected: affected },
           sound: 'chemical',

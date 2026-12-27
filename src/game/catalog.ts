@@ -739,7 +739,6 @@ export const SEED_CATALOG: SeedDefinition[] = [
 ];
 
 export const MAX_TONICS_PER_CROP = 1;
-export const FARM_TONIC_COOLDOWN_MS = 5 * 60 * 1000; // 5-minute cooldown between farm-wide tonics
 
 export const CHEMICAL_CATALOG: ChemicalDefinition[] = [
   {
@@ -775,7 +774,7 @@ export const CHEMICAL_CATALOG: ChemicalDefinition[] = [
   {
     id: 'cloudmist',
     name: 'Meadow Cloud Mist',
-    description: 'Boosts all untreated crops on this farm to 1.5× speed (+5% instant, 5m cooldown).',
+    description: 'Boosts all untreated crops on this farm to 1.5× speed (+5% instant).',
     price: 4500,
     speedMultiplier: 1.5,
     instantBoostPct: 5,
@@ -785,7 +784,7 @@ export const CHEMICAL_CATALOG: ChemicalDefinition[] = [
   {
     id: 'sunburst',
     name: 'Sunburst Elixir',
-    description: 'Bathes untreated crops in golden light: 2.0× speed and +10% instant (5m cooldown).',
+    description: 'Bathes untreated crops in golden light: 2.0× speed and +10% instant.',
     price: 18000,
     speedMultiplier: 2.0,
     instantBoostPct: 10,
@@ -807,7 +806,7 @@ export const CHEMICAL_CATALOG: ChemicalDefinition[] = [
   {
     id: 'harvestrain',
     name: 'Golden Harvest Rain',
-    description: 'Cloudburst over all untreated crops: 2.8× speed and +15% instant (5m cooldown).',
+    description: 'Cloudburst over all untreated crops: 2.8× speed and +15% instant.',
     price: 75000,
     speedMultiplier: 2.8,
     instantBoostPct: 15,
@@ -2172,15 +2171,6 @@ export function getCompostPlotInfo(
   return { tiredTiles, depletedTiles, totalCost };
 }
 
-export function getFarmTonicCooldownRemainingMs(
-  farm: Pick<PlayerFarm, 'lastFarmTonicAt'>,
-  now: number
-): number {
-  const lastAt = Number(farm.lastFarmTonicAt) || 0;
-  if (lastAt <= 0) return 0;
-  return Math.max(0, lastAt + FARM_TONIC_COOLDOWN_MS - now);
-}
-
 export function getLiveCropHarvestPayout(
   crop: Pick<PlantedCrop, 'seedId' | 'x' | 'y' | 'width' | 'height'>,
   soilFatigue: Record<string, number> | undefined,
@@ -3047,11 +3037,6 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
 
   if (safeUnlockedFeeds.length > 0) {
     result.unlockedFeeds = safeUnlockedFeeds;
-  }
-
-  const lastTonic = Math.trunc(Number(synced.lastFarmTonicAt) || 0);
-  if (lastTonic > 0) {
-    result.lastFarmTonicAt = lastTonic;
   }
 
   const lastFeed = Math.trunc(Number(synced.lastBarnFeedAt) || 0);
