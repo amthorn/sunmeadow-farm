@@ -77,6 +77,8 @@ interface FarmGridProps {
   onHarvest: (cropId: string) => void;
   onHarvestAll: () => void;
   onUproot: (cropId: string) => void;
+  onClearWithered: (cropId: string) => void;
+  onClearAllWithered: () => void;
   onApplyChemical: (chemicalId: string, cropId?: string) => void;
   onCompostSoil: () => void;
   onSellAnimal: (plotIndex: number, animalInstanceId: string) => void;
@@ -107,6 +109,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onHarvest,
   onHarvestAll,
   onUproot,
+  onClearWithered,
+  onClearAllWithered,
   onApplyChemical,
   onCompostSoil,
   onSellAnimal,
@@ -163,9 +167,18 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     return map;
   }, [farm.plantedCrops, settings, now]);
 
-  const { matureCount, maturePayout, untreatedGrowingCount, nextHarvestCrop } = useMemo(() => {
+  const {
+    matureCount,
+    maturePayout,
+    witheredCount,
+    growingCount,
+    untreatedGrowingCount,
+    nextHarvestCrop,
+  } = useMemo(() => {
     let count = 0;
     let payout = 0;
+    let withered = 0;
+    let growing = 0;
     let untreated = 0;
     let soonest: {
       crop: PlantedCrop;
@@ -174,10 +187,13 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     } | null = null;
     for (const crop of farm.plantedCrops) {
       const st = cropStates.get(crop.id);
-      if (st?.isMature) {
+      if (st?.isWithered) {
+        withered++;
+      } else if (st?.isMature) {
         count++;
         payout += getLiveCropHarvestPayout(crop, activeSoilFatigue, farm, settings, now).payout;
       } else {
+        growing++;
         if ((crop.chemicalsApplied?.length || 0) < MAX_TONICS_PER_CROP) {
           untreated++;
         }
@@ -194,6 +210,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     return {
       matureCount: count,
       maturePayout: payout,
+      witheredCount: withered,
+      growingCount: growing,
       untreatedGrowingCount: untreated,
       nextHarvestCrop: soonest,
     };
@@ -213,7 +231,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       const plot = plots[idx];
       for (const crop of plot.plantedCrops) {
         const st = getCropGrowthState(crop, settings, now);
-        if (!st.isMature && st.remainingMs > 0) {
+        if (!st.isMature && !st.isWithered && st.remainingMs > 0) {
           if (!soonest || st.remainingMs < soonest.remainingMs) {
             const seed = getEffectiveSeedById(crop.seedId, settings);
             soonest = {
@@ -338,6 +356,11 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
 
   const handleCropClick = (crop: PlantedCrop) => {
     const state = cropStates.get(crop.id);
+    if (state?.isWithered) {
+      setInspectedCropId(null);
+      onClearWithered(crop.id);
+      return;
+    }
     if (state?.isMature) {
       setInspectedCropId(null);
       onHarvest(crop.id);
@@ -413,9 +436,12 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   const plotSummaries = useMemo(() => {
     return plots.map((plot) => {
       let ready = 0;
+      let withered = 0;
       let growing = 0;
       for (const c of plot.plantedCrops) {
-        if (getCropGrowthState(c, settings, now).isMature) ready++;
+        const st = getCropGrowthState(c, settings, now);
+        if (st.isWithered) withered++;
+        else if (st.isMature) ready++;
         else growing++;
       }
       const barn = getBarnById(plot.barnId);
@@ -428,7 +454,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         }
       }
       const estate = FARM_ESTATES.find((e) => e.id === plot.id) || FARM_ESTATES[0];
-      return { plot, ready, growing, barn, animalsReady, animalsGrowing, estate };
+      return { plot, ready, withered, growing, barn, animalsReady, animalsGrowing, estate };
     });
   }, [plots, settings, now]);
 
@@ -441,7 +467,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       {/* Multi-Farm Switcher Strip */}
       <div className="farm-switcher-bar" role="tablist" aria-label="Your Farms">
         {plotSummaries.map(
-          ({ plot, ready, growing, barn, animalsReady, animalsGrowing, estate }, idx) => {
+          ({ plot, ready, withered, growing, barn, animalsReady, animalsGrowing, estate }, idx) => {
             const isActive = idx === farm.activeFarmIndex;
             const totalReady = ready + animalsReady;
             const totalActive = growing + animalsGrowing;
@@ -477,6 +503,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                 )}
                 {totalReady > 0 ? (
                   <span className="farm-plot-badge ready">{totalReady} ready</span>
+                ) : withered > 0 ? (
+                  <span className="farm-plot-badge withered">{withered} dead</span>
                 ) : totalActive > 0 ? (
                   <span className="farm-plot-badge">{totalActive}</span>
                 ) : null}
@@ -553,8 +581,9 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
           <h1 className="farm-title">{farm.farmName}</h1>
           <p className="farm-subtitle">
             Farm #{activeEstate.index + 1} · {farm.gridWidth}×{farm.gridHeight} Plot ·{' '}
-            {farm.plantedCrops.length} growing
+            {growingCount} growing
             {matureCount > 0 ? ` · ${matureCount} ready to harvest` : ''}
+            {witheredCount > 0 ? ` · ${witheredCount} withered` : ''}
             {activeBarn ? ` · ${activeBarn.name} (${activeAnimalCount}/${activeBarn.capacity})` : ''}
             {fatiguedTileCount > 0 ? ` · ${fatiguedTileCount} resting soil` : ''}
           </p>
@@ -756,6 +785,24 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
             <span className="harvest-hero-payout">
               +{formatCurrency(maturePayout)}
             </span>
+          </button>
+        </div>
+      )}
+
+      {/* Clear Withered / Dead Plants Bar */}
+      {witheredCount > 0 && (
+        <div className="clear-withered-bar">
+          <button
+            id="btn-clear-withered"
+            type="button"
+            className="btn btn-clear-withered-hero"
+            onClick={onClearAllWithered}
+          >
+            <Trash2 size={18} />
+            <span>
+              Clear Withered ({witheredCount})
+            </span>
+            <span className="withered-hero-tag">$0 · Free soil</span>
           </button>
         </div>
       )}
@@ -1277,12 +1324,14 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               const isTall = crop.width === 1 && crop.height === 2;
               const spriteW = is2x2 ? 138 : isWide ? 104 : isTall ? 84 : 70;
               const spriteH = is2x2 ? 138 : isWide ? 80 : isTall ? 108 : 70;
-              const spriteY = state.isMature ? cy - spriteH / 2 + 5 : cy - spriteH / 2 - 4;
+              const spriteY = state.isMature || state.isWithered ? cy - spriteH / 2 + 4 : cy - spriteH / 2 - 4;
 
               return (
                 <g
                   key={crop.id}
-                  className={`topdown-crop-entity ${state.isMature ? 'is-mature' : ''}`}
+                  className={`topdown-crop-entity ${
+                    state.isWithered ? 'is-withered' : state.isMature ? 'is-mature' : ''
+                  }`}
                   onMouseEnter={() => setHoverCell(null)}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1297,7 +1346,9 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                     height={boxH}
                     rx="5"
                     fill={
-                      state.isMature
+                      state.isWithered
+                        ? 'rgba(66, 48, 38, 0.64)'
+                        : state.isMature
                         ? 'rgba(247, 206, 70, 0.30)'
                         : crop.speedMultiplier > 1
                         ? 'rgba(92, 224, 178, 0.24)'
@@ -1306,13 +1357,15 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                     stroke={
                       isInspected
                         ? '#ffffff'
+                        : state.isWithered
+                        ? '#b86c58'
                         : state.isMature
                         ? '#ffd447'
                         : crop.speedMultiplier > 1
                         ? '#6ee7b7'
                         : '#b37d4f'
                     }
-                    strokeWidth={isInspected ? 3.5 : state.isMature ? 3 : 2.2}
+                    strokeWidth={isInspected ? 3.5 : state.isMature || state.isWithered ? 3 : 2.2}
                   />
 
                   {/* Crisp 32-Bit Pixel Art Plant Sprite */}
@@ -1327,7 +1380,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                   />
 
                   {/* Chemical Speed Badge (top-right corner) */}
-                  {crop.speedMultiplier > 1 && !state.isMature && (
+                  {crop.speedMultiplier > 1 && !state.isMature && !state.isWithered && (
                     <g
                       transform={`translate(${boxX + boxW - 18}, ${boxY + 11})`}
                       pointerEvents="none"
@@ -1356,42 +1409,122 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                     </g>
                   )}
 
-                  {/* Mature Pixel Coin Tag (top-center) */}
+                  {/* Withered / Dead Plant Tag (top-center + tap-to-clear bottom hint) */}
+                  {state.isWithered && (
+                    <>
+                      <g transform={`translate(${cx}, ${boxY + 13})`} pointerEvents="none">
+                        <rect
+                          x="-34"
+                          y="-10"
+                          width="68"
+                          height="19"
+                          rx="3"
+                          fill="#471d14"
+                          stroke="#d9826c"
+                          strokeWidth="1.8"
+                        />
+                        <text
+                          x="0"
+                          y="3.5"
+                          textAnchor="middle"
+                          fill="#ffd9cc"
+                          fontSize="9.5"
+                          fontWeight="700"
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          WITHERED
+                        </text>
+                      </g>
+                      <g transform={`translate(${cx}, ${boxY + boxH - 11})`} pointerEvents="none">
+                        <rect
+                          x="-32"
+                          y="-7"
+                          width="64"
+                          height="14"
+                          rx="2"
+                          fill="rgba(42, 18, 12, 0.9)"
+                        />
+                        <text
+                          x="0"
+                          y="3"
+                          textAnchor="middle"
+                          fill="#f7c8b8"
+                          fontSize="8.5"
+                          fontWeight="700"
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          Tap to clear
+                        </text>
+                      </g>
+                    </>
+                  )}
+
+                  {/* Mature Pixel Coin Tag (top-center) + optional Wilt Warning (bottom-center) */}
                   {state.isMature && (() => {
                     const live = getLiveCropHarvestPayout(crop, activeSoilFatigue, farm, settings, now);
                     const tagText = `+${formatCurrency(live.payout)}${
                       live.marketTrend === 'surge' ? '↑' : live.marketTrend === 'oversupplied' ? '↓' : ''
                     }`;
                     const tagW = Math.max(66, tagText.length * 7.6 + 10);
+                    const showWiltSoon = state.witherRemainingMs <= 4 * 60 * 60 * 1000;
+                    const wiltLabel = `Wilts ${formatDuration(state.witherRemainingMs)}`;
+                    const wiltW = Math.max(64, wiltLabel.length * 5.8 + 10);
                     return (
-                      <g transform={`translate(${cx}, ${boxY + 13})`} pointerEvents="none">
-                        <rect
-                          x={-tagW / 2}
-                          y="-10"
-                          width={tagW}
-                          height="19"
-                          rx="3"
-                          fill={live.marketTrend === 'surge' ? '#ffe052' : '#f7be2d'}
-                          stroke="#382307"
-                          strokeWidth="2"
-                        />
-                        <text
-                          x="0"
-                          y="3.5"
-                          textAnchor="middle"
-                          fill="#2d1b04"
-                          fontSize="10.5"
-                          fontWeight="700"
-                          fontFamily="JetBrains Mono, monospace"
-                        >
-                          {tagText}
-                        </text>
-                      </g>
+                      <>
+                        <g transform={`translate(${cx}, ${boxY + 13})`} pointerEvents="none">
+                          <rect
+                            x={-tagW / 2}
+                            y="-10"
+                            width={tagW}
+                            height="19"
+                            rx="3"
+                            fill={live.marketTrend === 'surge' ? '#ffe052' : '#f7be2d'}
+                            stroke="#382307"
+                            strokeWidth="2"
+                          />
+                          <text
+                            x="0"
+                            y="3.5"
+                            textAnchor="middle"
+                            fill="#2d1b04"
+                            fontSize="10.5"
+                            fontWeight="700"
+                            fontFamily="JetBrains Mono, monospace"
+                          >
+                            {tagText}
+                          </text>
+                        </g>
+                        {showWiltSoon && (
+                          <g transform={`translate(${cx}, ${boxY + boxH - 11})`} pointerEvents="none">
+                            <rect
+                              x={-wiltW / 2}
+                              y="-7"
+                              width={wiltW}
+                              height="14"
+                              rx="2"
+                              fill="rgba(128, 36, 16, 0.92)"
+                              stroke="#ffba9c"
+                              strokeWidth="1"
+                            />
+                            <text
+                              x="0"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#fff0e6"
+                              fontSize="8.5"
+                              fontWeight="700"
+                              fontFamily="JetBrains Mono, monospace"
+                            >
+                              {wiltLabel}
+                            </text>
+                          </g>
+                        )}
+                      </>
                     );
                   })()}
 
                   {/* Pixel Progress Bar & Countdown Timer for Growing Crops (bottom-center) */}
-                  {!state.isMature && (
+                  {!state.isMature && !state.isWithered && (
                     <g
                       transform={`translate(${cx}, ${
                         boxY + boxH - (farm.preferences.showTimers ? 22 : 10)
@@ -1555,8 +1688,13 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                   <h3>{seed.name}</h3>
                   <p>
                     Footprint {inspectedCrop.width}×{inspectedCrop.height} ·{' '}
-                    {Math.round(state.progress * 100)}% grown ·{' '}
-                    {formatDuration(state.remainingMs)} left
+                    {state.isWithered
+                      ? 'Withered — died 24h after maturing ($0)'
+                      : state.isMature
+                      ? `Ready to harvest · Wilts in ${formatDuration(state.witherRemainingMs)}`
+                      : `${Math.round(state.progress * 100)}% grown · ${formatDuration(
+                          state.remainingMs
+                        )} left`}
                   </p>
                 </div>
               </div>
@@ -1574,7 +1712,9 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               <div>
                 <span className="label">Live Market Payout</span>
                 <strong>
-                  {formatCurrency(live.payout)} ({live.marketPct}%)
+                  {state.isWithered
+                    ? '$0 (Withered)'
+                    : `${formatCurrency(live.payout)} (${live.marketPct}%)`}
                 </strong>
               </div>
               <div>
@@ -1596,52 +1736,80 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
             </div>
 
             <div className="inspector-actions">
-              {alreadyBoosted ? (
-                <span className="owned-pill">Tonic Applied (max 1 per crop)</span>
-              ) : ownedChemicals.length > 0 ? (
-                <div className="inspector-tonics">
-                  <span className="label">Apply a Tonic (1 per crop):</span>
-                  <div className="inspector-tonic-buttons">
-                    {ownedChemicals.map((chem) => {
-                      const onCooldown = chem.appliesToAll && farmTonicCooldownMs > 0;
-                      return (
-                        <button
-                          key={chem.id}
-                          type="button"
-                          className="btn btn-soft btn-sm"
-                          disabled={onCooldown}
-                          onClick={() => onApplyChemical(chem.id, inspectedCrop.id)}
-                        >
-                          <FlaskConical size={14} />
-                          {chem.name} (×{farm.chemicalInventory[chem.id]})
-                          {onCooldown ? ` · ${formatDuration(farmTonicCooldownMs)}` : ''}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
+              {state.isWithered ? (
                 <button
                   type="button"
-                  className="btn btn-soft btn-sm"
-                  onClick={() => onOpenShop('chemicals')}
+                  className="btn btn-danger-outline btn-sm"
+                  onClick={() => {
+                    onClearWithered(inspectedCrop.id);
+                    setInspectedCropId(null);
+                  }}
                 >
-                  <FlaskConical size={14} />
-                  Buy Growth Tonics in Shop
+                  <Trash2 size={14} />
+                  Clear Withered Plant ($0)
                 </button>
-              )}
+              ) : state.isMature ? (
+                <button
+                  type="button"
+                  className="btn btn-harvest btn-sm"
+                  onClick={() => {
+                    onHarvest(inspectedCrop.id);
+                    setInspectedCropId(null);
+                  }}
+                >
+                  <Sparkles size={14} />
+                  Harvest Now (+{formatCurrency(live.payout)})
+                </button>
+              ) : (
+                <>
+                  {alreadyBoosted ? (
+                    <span className="owned-pill">Tonic Applied (max 1 per crop)</span>
+                  ) : ownedChemicals.length > 0 ? (
+                    <div className="inspector-tonics">
+                      <span className="label">Apply a Tonic (1 per crop):</span>
+                      <div className="inspector-tonic-buttons">
+                        {ownedChemicals.map((chem) => {
+                          const onCooldown = chem.appliesToAll && farmTonicCooldownMs > 0;
+                          return (
+                            <button
+                              key={chem.id}
+                              type="button"
+                              className="btn btn-soft btn-sm"
+                              disabled={onCooldown}
+                              onClick={() => onApplyChemical(chem.id, inspectedCrop.id)}
+                            >
+                              <FlaskConical size={14} />
+                              {chem.name} (×{farm.chemicalInventory[chem.id]})
+                              {onCooldown ? ` · ${formatDuration(farmTonicCooldownMs)}` : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      onClick={() => onOpenShop('chemicals')}
+                    >
+                      <FlaskConical size={14} />
+                      Buy Growth Tonics in Shop
+                    </button>
+                  )}
 
-              <button
-                type="button"
-                className="btn btn-danger-outline btn-sm"
-                onClick={() => {
-                  onUproot(inspectedCrop.id);
-                  setInspectedCropId(null);
-                }}
-              >
-                <Trash2 size={14} />
-                Uproot Early ($0)
-              </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger-outline btn-sm"
+                    onClick={() => {
+                      onUproot(inspectedCrop.id);
+                      setInspectedCropId(null);
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    Uproot Early ($0)
+                  </button>
+                </>
+              )}
             </div>
           </div>
         );

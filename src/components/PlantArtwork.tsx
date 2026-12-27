@@ -8,7 +8,7 @@ import {
 
 interface PlantArtworkProps {
   seedId: string;
-  stage?: 'seed' | 'sprout' | 'growing' | 'mature';
+  stage?: 'seed' | 'sprout' | 'growing' | 'mature' | 'withered';
   size?: number;
   className?: string;
 }

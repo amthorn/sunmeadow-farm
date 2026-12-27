@@ -720,9 +720,13 @@ export const GardenShop: React.FC<GardenShopProps> = ({
 
               let readyCount = 0;
               let growingCount = 0;
+              let witheredCount = 0;
               if (ownedEntry) {
                 for (const crop of ownedEntry.plot.plantedCrops) {
-                  if (getCropGrowthState(crop, settings, now).isMature) {
+                  const st = getCropGrowthState(crop, settings, now);
+                  if (st.isWithered) {
+                    witheredCount++;
+                  } else if (st.isMature) {
                     readyCount++;
                   } else {
                     growingCount++;
@@ -777,6 +781,11 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                             {readyCount > 0 && (
                               <span className="metric-profit">
                                 {readyCount} ready to harvest!
+                              </span>
+                            )}
+                            {witheredCount > 0 && (
+                              <span className="metric-withered">
+                                {witheredCount} withered
                               </span>
                             )}
                           </>

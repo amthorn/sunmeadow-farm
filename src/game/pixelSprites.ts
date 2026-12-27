@@ -164,6 +164,44 @@ function drawSproutStage(p: PixelPainter) {
   p.outline('#1f2a1d');
 }
 
+function drawWitheredStage(p: PixelPainter) {
+  drawGroundShadow(p, 16, 26, 9.5, 3.2);
+  // Dry dusty soil mound & fallen brittle twigs
+  p.ellipse(16, 25, 8.5, 2.8, '#543c2c');
+  p.ellipse(16, 24, 6.8, 1.9, '#735742');
+  p.line(8, 25, 12, 24, '#8f7254');
+  p.line(20, 24, 24, 26, '#8f7254');
+
+  // Bent, drooping main withered stalk
+  p.line(16, 24, 15, 18, '#6e5038');
+  p.line(15, 18, 18, 13, '#5c412d');
+  p.line(18, 13, 22, 15, '#5c412d');
+  p.line(22, 15, 23, 19, '#4a3322');
+
+  // Secondary drooping dry stem leaning left
+  p.line(15, 22, 11, 16, '#6e5038');
+  p.line(11, 16, 8, 19, '#543b28');
+  p.line(8, 19, 7, 22, '#4a3322');
+
+  // Shriveled, curled brown & ochre dead leaves
+  p.ellipse(22, 20, 3.4, 2.1, '#856542');
+  p.ellipse(22, 19, 2.1, 1.1, '#a6845c');
+  p.px(21, 19, '#c4a47a');
+
+  p.ellipse(8, 21, 3.2, 1.9, '#785a3a');
+  p.ellipse(8, 20, 1.9, 1.0, '#9c7b54');
+
+  p.ellipse(14, 14, 2.8, 1.7, '#7a5c3c');
+  p.px(13, 13, '#ad8c63');
+
+  // Fallen crispy dried leaves on soil
+  p.rect(12, 24, 3, 2, '#9c7a52');
+  p.rect(18, 25, 3, 2, '#856440');
+  p.px(19, 25, '#b59369');
+
+  p.outline('#261812');
+}
+
 function drawLeafCluster(
   p: PixelPainter,
   cx: number,
@@ -1278,7 +1316,7 @@ function drawPlantMature(seedId: string, stage: 'growing' | 'mature'): string {
 
 export function getPlantSpriteUrl(
   seedId: string,
-  stage: 'seed' | 'sprout' | 'growing' | 'mature'
+  stage: 'seed' | 'sprout' | 'growing' | 'mature' | 'withered'
 ): string {
   const key = `plant:${seedId}:${stage}`;
   const cached = spriteCache.get(key);
@@ -1292,6 +1330,10 @@ export function getPlantSpriteUrl(
   } else if (stage === 'sprout') {
     const p = createPainter(32, 32);
     drawSproutStage(p);
+    url = p.toDataURL();
+  } else if (stage === 'withered') {
+    const p = createPainter(32, 32);
+    drawWitheredStage(p);
     url = p.toDataURL();
   } else {
     url = drawPlantMature(seedId, stage);

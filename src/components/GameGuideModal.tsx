@@ -179,6 +179,12 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   reap all ready crops in one click, or tap any mature crop directly.
                 </li>
                 <li>
+                  <strong>24-Hour Withering:</strong> Harvest mature crops within{' '}
+                  <strong>24 hours</strong> of ripening or they will wither and die ($0 value). Tap
+                  any withered plant or use <strong>Clear Withered</strong> above the board to free
+                  the soil for replanting.
+                </li>
+                <li>
                   <strong>Inspect &amp; Clear:</strong> Tap any growing crop to inspect its live
                   payout, soil fertility, active tonics, or uproot it (clearing an immature plant
                   pays $0).
