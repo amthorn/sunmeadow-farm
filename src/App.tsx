@@ -1546,7 +1546,16 @@ export function App() {
       void ensureSignedInAndPersist(`unlock_seed:${seedId}`, (current) => {
         if (isSeedUnlocked(current, seed)) return null;
         const masteryCheck = checkSeedUnlockMilestones(current, seed);
-        if (!masteryCheck.met) {
+        if (!masteryCheck.farmsMet) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `Own ${masteryCheck.requiredFarms} farms (${masteryCheck.requiredFarmName}) first to unlock ${seed.name} (${masteryCheck.ownedFarms}/${masteryCheck.requiredFarms} farms).`,
+              tone: 'warning',
+            },
+          };
+        }
+        if (!masteryCheck.harvestsMet) {
           return {
             nextFarm: current,
             toast: {

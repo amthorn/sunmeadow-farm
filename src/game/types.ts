@@ -11,6 +11,7 @@ export interface SeedDefinition {
   harvestValue: number;
   growSeconds: number;
   unlockCost?: number;
+  requiredFarms?: number;
   accentColor: string;
   category: 'root' | 'berry' | 'vine' | 'orchard';
 }
@@ -18,6 +19,7 @@ export interface SeedDefinition {
 export interface EffectiveSeed extends SeedDefinition {
   enabled: boolean;
   unlockCost: number;
+  requiredFarms: number;
   baseSeedCost: number;
   baseHarvestValue: number;
   baseGrowSeconds: number;

@@ -171,10 +171,12 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   squares.
                 </li>
                 <li>
-                  <strong>{SEED_CATALOG.length} Total Crops:</strong> Start with{' '}
+                  <strong>{SEED_CATALOG.length} Total Crops &amp; Bigger Yields:</strong> Start with{' '}
                   <strong>{starterSeedCount} free starter seeds</strong> and unlock{' '}
-                  <strong>{lockedSeedCount} specialty crops</strong> ranging from quick 15-minute
-                  beds up to high-value 24-hour harvests.
+                  <strong>{lockedSeedCount} specialty crops</strong> (15 minutes up to 24 hours) as
+                  you buy more farms. Larger footprints pay out more net profit per square for the
+                  same grow time — <strong>1×2</strong> crops earn ~2.3× and <strong>2×2</strong>{' '}
+                  crops earn <strong>4.5×–5×</strong> the net yield of a same-time 1×1 crop!
                 </li>
                 <li>
                   <strong>Mature Harvest Only:</strong> Plants pay out <em>only</em> once they reach
@@ -320,10 +322,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                     using the <strong>Farm Switcher bar</strong> above the grid.
                   </li>
                   <li>
-                    <strong>Mastery Milestones:</strong> Higher-tier seeds, barns, and estates also
-                    check mastery milestones (like expanding your previous farm, total harvests, or
-                    animals sold). Every locked card shows your exact progress toward each
-                    milestone.
+                    <strong>Farm &amp; Mastery Unlocks:</strong> Higher-tier seeds unlock as you
+                    purchase more farms (Farms #2 through #10 each open a new wave of crops) along
+                    with footprint harvest mastery. Estates and barns also track expansion, harvest,
+                    and animal milestones right on each locked shop card.
                   </li>
                 </ul>
               </section>
