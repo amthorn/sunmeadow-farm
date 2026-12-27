@@ -40,7 +40,7 @@ const GUIDE_TABS: { id: GuideSection; label: string }[] = [
   { id: 'soil-tonics', label: 'Soil & Tonics' },
   { id: 'market', label: 'Market' },
   { id: 'estates-barns', label: 'Farms & Barns' },
-  { id: 'adventures', label: 'Adventures' },
+  { id: 'adventures', label: 'Achievements' },
 ];
 
 const MIMI_SECTION_NOTES: Record<
@@ -70,7 +70,7 @@ const MIMI_SECTION_NOTES: Record<
   adventures: {
     mood: 'cheer',
     quote:
-      'Every morning I jot down 4 little chores for us. Check them off in order and I’ll always tuck a basket of coins and seeds aside for you!',
+      'Every morning I jot down 4 little chores for us — and every big milestone you reach across the valley earns a prize in the Achievements page!',
   },
 };
 
@@ -439,16 +439,22 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
             <section className="guide-card">
               <div className="guide-card-head">
                 <span className="guide-card-badge purple">
-                  <Compass size={16} />
+                  <Trophy size={16} />
                 </span>
-                <h3>Daily Adventures, Cloud Save &amp; Tips</h3>
+                <h3>Achievements, Daily Tasks &amp; Cloud Save</h3>
               </div>
               <ul className="guide-list">
                 <li>
-                  <strong>Strict In-Order Quests:</strong> Every day brings a fresh 4-step{' '}
-                  <strong>Daily Adventure</strong>. Complete the steps <strong>in order</strong>{' '}
-                  (Step 1 → Step 2 → Step 3 → Step 4) to check off each task, claim bonus coins,
-                  seeds &amp; tonics, and grow your streak.
+                  <strong>Daily Tasks (In-Order Chores):</strong> Every day brings a fresh 4-step
+                  chore list at the top of the <strong>Achievements</strong> page. Complete the
+                  steps <strong>in order</strong> (Step 1 → Step 2 → Step 3 → Step 4) to claim bonus
+                  coins, seeds &amp; tonics, and grow your streak.
+                </li>
+                <li>
+                  <strong>60 Farm Achievements:</strong> Earn extra coin payouts as you plant
+                  seeds, harvest crops, expand land, unlock all tonics and feeds, build barns, and
+                  raise livestock. Harder achievements award bigger prizes — from Bronze starter
+                  bonuses up to Legendary valley jackpots!
                 </li>
                 <li>
                   <strong>Cloud Save &amp; Home Screen App:</strong> Sign in with Google to sync
@@ -456,9 +462,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   for full-screen play.
                 </li>
                 <li>
-                  <Trophy size={13} className="guide-inline-icon" /> <strong>Pro Tip:</strong> Plant
-                  long-grow 8h–24h crops before bed, rotate across multiple farms to keep soil rich,
-                  and save mature crops or livestock for High Demand windows!
+                  <Compass size={13} className="guide-inline-icon" /> <strong>Pro Tip:</strong>{' '}
+                  Plant long-grow 8h–24h crops before bed, rotate across multiple farms to keep soil
+                  rich, and save mature crops or livestock for High Demand windows!
                 </li>
               </ul>
             </section>

@@ -206,6 +206,37 @@ export interface FarmPreferences {
   showTimers: boolean;
 }
 
+export interface AchievementStats {
+  seedsPlanted: number;
+  seedsBought: number;
+  tonicsUsed: number;
+  feedsUsed: number;
+  compostsUsed: number;
+  surgeSales: number;
+}
+
+export type AchievementCategory =
+  | 'planting'
+  | 'harvesting'
+  | 'estates'
+  | 'livestock'
+  | 'care'
+  | 'wealth';
+
+export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'legendary';
+
+export interface AchievementDefinition {
+  id: string;
+  title: string;
+  description: string;
+  category: AchievementCategory;
+  tier: AchievementTier;
+  target: number;
+  rewardMoney: number;
+  unitLabel?: string;
+  isCurrencyTarget?: boolean;
+}
+
 export interface PlayerFarm {
   ownerId: string;
   farmName: string;
@@ -231,6 +262,8 @@ export interface PlayerFarm {
   lastBarnFeedAt?: number;
   dailyAdventure: DailyAdventureProgress;
   adventureStreak: number;
+  claimedAchievements?: string[];
+  achievementStats?: AchievementStats;
   preferences: FarmPreferences;
   updatedAt: number;
 }

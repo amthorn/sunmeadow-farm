@@ -3044,6 +3044,39 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
     result.lastBarnFeedAt = lastFeed;
   }
 
+  const safeClaimedAchievements = Array.from(
+    new Set(
+      (Array.isArray(synced.claimedAchievements) ? synced.claimedAchievements : []).filter(
+        (id): id is string => typeof id === 'string' && /^[a-z0-9_]{1,40}$/.test(id)
+      )
+    )
+  ).slice(0, 80);
+  if (safeClaimedAchievements.length > 0) {
+    result.claimedAchievements = safeClaimedAchievements;
+  }
+
+  if (synced.achievementStats && typeof synced.achievementStats === 'object') {
+    const clampStat = (v: unknown) => Math.max(0, Math.min(10000000, Math.trunc(Number(v) || 0)));
+    const safeStats = {
+      seedsPlanted: clampStat(synced.achievementStats.seedsPlanted),
+      seedsBought: clampStat(synced.achievementStats.seedsBought),
+      tonicsUsed: clampStat(synced.achievementStats.tonicsUsed),
+      feedsUsed: clampStat(synced.achievementStats.feedsUsed),
+      compostsUsed: clampStat(synced.achievementStats.compostsUsed),
+      surgeSales: clampStat(synced.achievementStats.surgeSales),
+    };
+    if (
+      safeStats.seedsPlanted > 0 ||
+      safeStats.seedsBought > 0 ||
+      safeStats.tonicsUsed > 0 ||
+      safeStats.feedsUsed > 0 ||
+      safeStats.compostsUsed > 0 ||
+      safeStats.surgeSales > 0
+    ) {
+      result.achievementStats = safeStats;
+    }
+  }
+
   return result;
 }
 
