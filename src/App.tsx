@@ -2750,7 +2750,7 @@ export function App() {
               <MimiArtwork variant="portrait" mood="wave" size={32} />
             </span>
             <span>
-              <strong>Mimi:</strong> &ldquo;Hi dear! Feel free to try out my starter plot — sign in
+              <strong>Mimi:</strong> &ldquo;Hi there! Feel free to try out my starter plot — sign in
               with Google whenever you&apos;re ready to save our farm together!&rdquo;
             </span>
           </div>

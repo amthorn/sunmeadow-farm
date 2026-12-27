@@ -28,3 +28,7 @@ description: Project rules for Sunmeadow Farm — all changes require a pull req
 
 - Stay strictly scoped to `sunmeadow-farm` (Cloud Run) and `sunmeadow-farm-db` (Firestore) inside `brickvault-lego-2026`. Never modify or interfere with other services, databases, or Workload Identity providers in the shared GCP project.
 - Always audit `firestore.rules` before releasing changes to `sunmeadow-farm-db`.
+
+## Character Voice Guidelines (Mimi)
+
+- **Mimi should never say the word "dear"** anywhere in UI copy, dialogue, guide text, or notifications. Keep her voice warm and friendly without using "dear".

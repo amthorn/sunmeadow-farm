@@ -313,7 +313,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
         const shopTips: Record<ShopSubTab, { mood: MimiMood; text: string }> = {
           seeds: {
             mood: 'happy',
-            text: 'Larger 1×2 and 2×2 seeds bring in a much bigger net yield per square, dear — and every new estate we open unlocks fresh specialty seeds!',
+            text: 'Larger 1×2 and 2×2 seeds bring in a much bigger net yield per square — and every new estate we open unlocks fresh specialty seeds!',
           },
           chemicals: {
             mood: 'guide',
@@ -337,7 +337,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
             mood: playerHasBarn ? 'happy' : 'guide',
             text: playerHasBarn
               ? 'Each little critter grows steadily in its stall — keep an eye on the market ticker to sell mature livestock at peak prices!'
-              : 'Build our first barn in the Barns tab, dear, and we’ll bring home some lively chicks and piglets right away.',
+              : 'Build our first barn in the Barns tab, and we’ll bring home some lively chicks and piglets right away.',
           },
           feed: {
             mood: 'happy',
