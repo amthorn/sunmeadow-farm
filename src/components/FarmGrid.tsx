@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Clock,
   FlaskConical,
   Home,
   Leaf,
   Maximize2,
+  Paintbrush,
   Plus,
   RotateCw,
   Sparkles,
@@ -16,9 +17,10 @@ import {
 } from 'lucide-react';
 import {
   ANIMAL_CATALOG,
-  canPlaceCrop,
+  computeAutoPlantPlacements,
   EXPANSION_TIERS,
   FARM_ESTATES,
+  findSmartCropPlacement,
   formatCountdown,
   formatCurrency,
   formatDuration,
@@ -74,6 +76,7 @@ interface FarmGridProps {
   rotated: boolean;
   onToggleRotate: () => void;
   onPlant: (x: number, y: number, width: 1 | 2, height: 1 | 2, seedId: string) => void;
+  onPlantAll: (seedId: string, width: 1 | 2, height: 1 | 2) => void;
   onHarvest: (cropId: string) => void;
   onHarvestAll: () => void;
   onUproot: (cropId: string) => void;
@@ -91,7 +94,7 @@ interface FarmGridProps {
 
 // Crisp 32-bit retro top-down farm grid constants
 const TILE_SIZE = 96;
-const GRASS_PAD = 46;
+const GRASS_PAD = 38;
 
 export const FarmGrid: React.FC<FarmGridProps> = ({
   farm,
@@ -106,6 +109,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   rotated,
   onToggleRotate,
   onPlant,
+  onPlantAll,
   onHarvest,
   onHarvestAll,
   onUproot,
@@ -122,6 +126,13 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
 }) => {
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
   const [inspectedCropId, setInspectedCropId] = useState<string | null>(null);
+  const [swipePlantMode, setSwipePlantMode] = useState(false);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const isPointerPlantingRef = useRef(false);
+  const suppressNextClickRef = useRef(false);
+  const strokeRemainingSeedsRef = useRef(0);
+  const strokeOccupiedRef = useRef<PlantedCrop[]>([]);
 
   const effectiveSeeds = useMemo(() => getEffectiveSeeds(settings), [settings]);
   const effectiveChemicals = useMemo(() => getEffectiveChemicals(settings), [settings]);
@@ -297,29 +308,72 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   const nextTier = EXPANSION_TIERS[farm.expansionLevel + 1] || null;
   const nextTierCost = nextTier ? getEffectiveExpansionCost(nextTier, settings) : 0;
 
+  const selectedSeedOwned = selectedSeed ? farm.seedInventory[selectedSeed.id] || 0 : 0;
+  const selectedChemOwned = selectedChemical
+    ? farm.chemicalInventory[selectedChemical.id] || 0
+    : 0;
+
+  // Top-down farm board geometry bounds
+  const gw = farm.gridWidth;
+  const gh = farm.gridHeight;
+  const boardW = gw * TILE_SIZE;
+  const boardH = gh * TILE_SIZE;
+  const minX = -GRASS_PAD;
+  const minY = -GRASS_PAD;
+  const vbWidth = boardW + GRASS_PAD * 2;
+  const vbHeight = boardH + GRASS_PAD * 2;
+
+  const autoPlantCount = useMemo(() => {
+    if (activeTool !== 'plant' || !selectedSeed || selectedSeedOwned <= 0) return 0;
+    return computeAutoPlantPlacements(
+      farm.gridWidth,
+      farm.gridHeight,
+      farm.plantedCrops,
+      placementDims.width,
+      placementDims.height,
+      selectedSeedOwned,
+      selectedSeed.footprint === '1x2'
+    ).length;
+  }, [
+    activeTool,
+    selectedSeed,
+    selectedSeedOwned,
+    farm.gridWidth,
+    farm.gridHeight,
+    farm.plantedCrops,
+    placementDims,
+  ]);
+
   const previewInfo = useMemo(() => {
     if (activeTool !== 'plant' || !hoverCell || !selectedSeed) return null;
     const qty = farm.seedInventory[selectedSeed.id] || 0;
-    const fits = canPlaceCrop(
+    const snapped = findSmartCropPlacement(
       farm.gridWidth,
       farm.gridHeight,
       farm.plantedCrops,
       hoverCell.x,
       hoverCell.y,
       placementDims.width,
-      placementDims.height
+      placementDims.height,
+      selectedSeed.footprint === '1x2'
     );
+    const slot = snapped || {
+      x: hoverCell.x,
+      y: hoverCell.y,
+      width: placementDims.width,
+      height: placementDims.height,
+    };
     const cells = new Set<string>();
-    for (let dy = 0; dy < placementDims.height; dy++) {
-      for (let dx = 0; dx < placementDims.width; dx++) {
-        const cx = hoverCell.x + dx;
-        const cy = hoverCell.y + dy;
+    for (let dy = 0; dy < slot.height; dy++) {
+      for (let dx = 0; dx < slot.width; dx++) {
+        const cx = slot.x + dx;
+        const cy = slot.y + dy;
         if (cx >= 0 && cy >= 0 && cx < farm.gridWidth && cy < farm.gridHeight) {
           cells.add(`${cx},${cy}`);
         }
       }
     }
-    return { cells, valid: fits && qty > 0 };
+    return { cells, slot, valid: Boolean(snapped) && qty > 0 };
   }, [
     activeTool,
     hoverCell,
@@ -331,7 +385,105 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     placementDims,
   ]);
 
+  const getCellFromClientPoint = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const svgX = minX + ((clientX - rect.left) / rect.width) * vbWidth;
+    const svgY = minY + ((clientY - rect.top) / rect.height) * vbHeight;
+    const gx = Math.floor(svgX / TILE_SIZE);
+    const gy = Math.floor(svgY / TILE_SIZE);
+    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return null;
+    return { x: gx, y: gy };
+  };
+
+  const plantAtCellDuringStroke = (x: number, y: number): boolean => {
+    if (activeTool !== 'plant' || !selectedSeed) return false;
+    if (strokeRemainingSeedsRef.current <= 0) return false;
+    const slot = findSmartCropPlacement(
+      farm.gridWidth,
+      farm.gridHeight,
+      strokeOccupiedRef.current,
+      x,
+      y,
+      placementDims.width,
+      placementDims.height,
+      selectedSeed.footprint === '1x2'
+    );
+    if (!slot) return false;
+
+    strokeOccupiedRef.current = [
+      ...strokeOccupiedRef.current,
+      {
+        id: `stroke_${slot.x}_${slot.y}`,
+        seedId: selectedSeed.id,
+        x: slot.x,
+        y: slot.y,
+        width: slot.width,
+        height: slot.height,
+        plantedAt: 0,
+        speedMultiplier: 1,
+        bonusProgress: 0,
+        chemicalsApplied: [],
+      },
+    ];
+    strokeRemainingSeedsRef.current -= 1;
+    onPlant(slot.x, slot.y, slot.width, slot.height, selectedSeed.id);
+    return true;
+  };
+
+  const handleBoardPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (activeTool !== 'plant' || !selectedSeed) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const canDragPlant = e.pointerType === 'mouse' || swipePlantMode;
+    if (!canDragPlant) return;
+
+    const cell = getCellFromClientPoint(e.clientX, e.clientY);
+    if (!cell) return;
+
+    const qty = farm.seedInventory[selectedSeed.id] || 0;
+    if (qty <= 0) return;
+
+    setInspectedCropId(null);
+    isPointerPlantingRef.current = true;
+    strokeRemainingSeedsRef.current = qty;
+    strokeOccupiedRef.current = [...farm.plantedCrops];
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic events
+    }
+
+    const planted = plantAtCellDuringStroke(cell.x, cell.y);
+    if (planted) {
+      suppressNextClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 250);
+    }
+  };
+
+  const handleBoardPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!isPointerPlantingRef.current) return;
+    const cell = getCellFromClientPoint(e.clientX, e.clientY);
+    if (!cell) return;
+    setHoverCell(cell);
+    if (plantAtCellDuringStroke(cell.x, cell.y)) {
+      suppressNextClickRef.current = true;
+    }
+  };
+
+  const handleBoardPointerEnd = () => {
+    isPointerPlantingRef.current = false;
+    strokeOccupiedRef.current = [];
+  };
+
   const handleEmptyTileClick = (x: number, y: number) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
     setInspectedCropId(null);
     if (activeTool !== 'plant' || !selectedSeed) return;
     const qty = farm.seedInventory[selectedSeed.id] || 0;
@@ -339,18 +491,18 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       onOpenShop('seeds');
       return;
     }
-    if (
-      canPlaceCrop(
-        farm.gridWidth,
-        farm.gridHeight,
-        farm.plantedCrops,
-        x,
-        y,
-        placementDims.width,
-        placementDims.height
-      )
-    ) {
-      onPlant(x, y, placementDims.width, placementDims.height, selectedSeed.id);
+    const slot = findSmartCropPlacement(
+      farm.gridWidth,
+      farm.gridHeight,
+      farm.plantedCrops,
+      x,
+      y,
+      placementDims.width,
+      placementDims.height,
+      selectedSeed.footprint === '1x2'
+    );
+    if (slot) {
+      onPlant(slot.x, slot.y, slot.width, slot.height, selectedSeed.id);
     }
   };
 
@@ -375,21 +527,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     }
     setInspectedCropId((prev) => (prev === crop.id ? null : crop.id));
   };
-
-  const selectedSeedOwned = selectedSeed ? farm.seedInventory[selectedSeed.id] || 0 : 0;
-  const selectedChemOwned = selectedChemical
-    ? farm.chemicalInventory[selectedChemical.id] || 0
-    : 0;
-
-  // Top-down farm board geometry bounds
-  const gw = farm.gridWidth;
-  const gh = farm.gridHeight;
-  const boardW = gw * TILE_SIZE;
-  const boardH = gh * TILE_SIZE;
-  const minX = -GRASS_PAD;
-  const minY = -GRASS_PAD;
-  const vbWidth = boardW + GRASS_PAD * 2;
-  const vbHeight = boardH + GRASS_PAD * 2;
 
   // Deterministic meadow wildflowers & pebbles outside the perimeter fence
   const grassDecor = useMemo(() => {
@@ -648,6 +785,37 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
             </button>
           )}
 
+          {activeTool === 'plant' && selectedSeed && autoPlantCount > 0 && (
+            <button
+              id="btn-plant-all"
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() =>
+                onPlantAll(selectedSeed.id, placementDims.width, placementDims.height)
+              }
+              title={`Fill all open spots on ${farm.farmName} with ${selectedSeed.name}`}
+            >
+              <Sprout size={15} />
+              <span>
+                Plant All ({autoPlantCount})
+              </span>
+            </button>
+          )}
+
+          {activeTool === 'plant' && selectedSeedOwned > 0 && (
+            <button
+              id="btn-swipe-plant"
+              type="button"
+              className={`btn btn-soft btn-sm btn-swipe-toggle ${swipePlantMode ? 'active' : ''}`}
+              aria-pressed={swipePlantMode}
+              onClick={() => setSwipePlantMode((prev) => !prev)}
+              title="Toggle Swipe Plant mode to drag across squares on touchscreens without scrolling"
+            >
+              <Paintbrush size={15} />
+              <span>{swipePlantMode ? 'Swipe Plant: ON' : 'Swipe Plant'}</span>
+            </button>
+          )}
+
           {activeTool === 'plant' && selectedSeed?.footprint === '1x2' && (
             <button
               id="btn-rotate-seed"
@@ -861,9 +1029,14 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
       )}
 
       {/* 32-Bit Retro Top-Down Farm Board */}
-      <div className="farm-stage-frame">
+      <div
+        className={`farm-stage-frame ${
+          activeTool === 'plant' && swipePlantMode && selectedSeedOwned > 0 ? 'is-swipe-plant' : ''
+        }`}
+      >
         <div className="farm-viewport-scroll">
           <svg
+            ref={svgRef}
             className="topdown-svg"
             viewBox={`${minX} ${minY} ${vbWidth} ${vbHeight}`}
             style={{
@@ -871,7 +1044,15 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               maxWidth: '100%',
             }}
             shapeRendering="crispEdges"
-            onMouseLeave={() => setHoverCell(null)}
+            onPointerDown={handleBoardPointerDown}
+            onPointerMove={handleBoardPointerMove}
+            onPointerUp={handleBoardPointerEnd}
+            onPointerCancel={handleBoardPointerEnd}
+            onLostPointerCapture={handleBoardPointerEnd}
+            onMouseLeave={() => {
+              setHoverCell(null);
+              handleBoardPointerEnd();
+            }}
             role="img"
             aria-label={`${farm.gridWidth} by ${farm.gridHeight} top-down farm plot`}
           >
@@ -1267,10 +1448,10 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
             {activeTool === 'plant' && hoverCell && previewInfo && selectedSeed && (
               <g pointerEvents="none">
                 {(() => {
-                  const px = hoverCell.x * TILE_SIZE + 3;
-                  const py = hoverCell.y * TILE_SIZE + 3;
-                  const pw = placementDims.width * TILE_SIZE - 6;
-                  const ph = placementDims.height * TILE_SIZE - 6;
+                  const px = previewInfo.slot.x * TILE_SIZE + 3;
+                  const py = previewInfo.slot.y * TILE_SIZE + 3;
+                  const pw = previewInfo.slot.width * TILE_SIZE - 6;
+                  const ph = previewInfo.slot.height * TILE_SIZE - 6;
                   const ghostSize = Math.min(pw, ph) * 0.78;
                   return (
                     <>
@@ -1333,6 +1514,9 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                     state.isWithered ? 'is-withered' : state.isMature ? 'is-mature' : ''
                   }`}
                   onMouseEnter={() => setHoverCell(null)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleCropClick(crop);
@@ -1639,17 +1823,28 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
             );
             return (
               <span>
-                Tap soil to plant <strong>{selectedSeed.name}</strong> ({placementDims.width}×
-                {placementDims.height}) · Live payout{' '}
-                <strong>{formatCurrency(estPayout)}</strong> ({market.pct}% market)
-                {hoverSoil && hoverSoil.state !== 'rich'
-                  ? ` · ${
-                      hoverSoil.state === 'depleted' ? 'Depleted' : 'Tired'
-                    } soil (${hoverSoil.avgPct}% — ${hoverSoil.speedFactor}× speed, ${Math.round(
-                      hoverSoil.yieldFactor * 100
-                    )}% yield)`
-                  : ''}
-                .
+                {swipePlantMode ? (
+                  <>
+                    <strong>Swipe Plant ON:</strong> Drag across empty soil to plant{' '}
+                    <strong>{selectedSeed.name}</strong> ({placementDims.width}×
+                    {placementDims.height}) — tap <strong>Swipe Plant</strong> again to scroll.
+                  </>
+                ) : (
+                  <>
+                    Tap or drag soil to plant <strong>{selectedSeed.name}</strong> (
+                    {placementDims.width}×{placementDims.height}) · Live payout{' '}
+                    <strong>{formatCurrency(estPayout)}</strong> ({market.pct}% market)
+                    {autoPlantCount > 1 ? ` · or tap Plant All (${autoPlantCount})` : ''}
+                    {hoverSoil && hoverSoil.state !== 'rich'
+                      ? ` · ${
+                          hoverSoil.state === 'depleted' ? 'Depleted' : 'Tired'
+                        } soil (${hoverSoil.avgPct}% — ${hoverSoil.speedFactor}× speed, ${Math.round(
+                          hoverSoil.yieldFactor * 100
+                        )}% yield)`
+                      : ''}
+                    .
+                  </>
+                )}
               </span>
             );
           })() : (

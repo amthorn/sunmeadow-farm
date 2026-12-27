@@ -2432,6 +2432,104 @@ export function canPlaceCrop(
   return true;
 }
 
+export interface CropPlacementSlot {
+  x: number;
+  y: number;
+  width: 1 | 2;
+  height: 1 | 2;
+}
+
+/**
+ * Finds the best valid placement containing (tapX, tapY).
+ * For 1x2 and 2x2 crops, automatically snaps inward from edges/obstacles
+ * (and tries the rotated orientation for 1x2 when allowRotate is true).
+ */
+export function findSmartCropPlacement(
+  gridWidth: number,
+  gridHeight: number,
+  plantedCrops: PlantedCrop[],
+  tapX: number,
+  tapY: number,
+  width: 1 | 2,
+  height: 1 | 2,
+  allowRotate = false
+): CropPlacementSlot | null {
+  if (tapX < 0 || tapY < 0 || tapX >= gridWidth || tapY >= gridHeight) {
+    return null;
+  }
+
+  const tryOrientation = (w: 1 | 2, h: 1 | 2): CropPlacementSlot | null => {
+    const candidates: [number, number][] = [[tapX, tapY]];
+    if (w === 2) candidates.push([tapX - 1, tapY]);
+    if (h === 2) candidates.push([tapX, tapY - 1]);
+    if (w === 2 && h === 2) candidates.push([tapX - 1, tapY - 1]);
+
+    for (const [cx, cy] of candidates) {
+      if (canPlaceCrop(gridWidth, gridHeight, plantedCrops, cx, cy, w, h)) {
+        return { x: cx, y: cy, width: w, height: h };
+      }
+    }
+    return null;
+  };
+
+  const primary = tryOrientation(width, height);
+  if (primary) return primary;
+
+  if (allowRotate && width !== height) {
+    return tryOrientation(height, width);
+  }
+  return null;
+}
+
+/**
+ * Computes up to maxCount non-overlapping open slots across the grid for one-tap Plant All.
+ */
+export function computeAutoPlantPlacements(
+  gridWidth: number,
+  gridHeight: number,
+  plantedCrops: PlantedCrop[],
+  width: 1 | 2,
+  height: 1 | 2,
+  maxCount: number,
+  allowRotate = false
+): CropPlacementSlot[] {
+  const limit = Math.max(0, Math.min(maxCount, 64 - plantedCrops.length));
+  if (limit === 0) return [];
+
+  const placements: CropPlacementSlot[] = [];
+  const occupied: PlantedCrop[] = [...plantedCrops];
+
+  const fillOrientation = (w: 1 | 2, h: 1 | 2) => {
+    for (let y = 0; y <= gridHeight - h && placements.length < limit; y++) {
+      for (let x = 0; x <= gridWidth - w && placements.length < limit; x++) {
+        if (canPlaceCrop(gridWidth, gridHeight, occupied, x, y, w, h)) {
+          const slot: CropPlacementSlot = { x, y, width: w, height: h };
+          placements.push(slot);
+          occupied.push({
+            id: `tmp_${placements.length}`,
+            seedId: 'tmp',
+            x,
+            y,
+            width: w,
+            height: h,
+            plantedAt: 0,
+            speedMultiplier: 1,
+            bonusProgress: 0,
+            chemicalsApplied: [],
+          });
+        }
+      }
+    }
+  };
+
+  fillOrientation(width, height);
+  if (allowRotate && width !== height && placements.length < limit) {
+    fillOrientation(height, width);
+  }
+
+  return placements;
+}
+
 export function applyAdventureAction(
   currentProgress: DailyAdventureProgress,
   action: GameActionEvent

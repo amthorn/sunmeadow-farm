@@ -162,10 +162,13 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
               </div>
               <ul className="guide-list">
                 <li>
-                  <strong>Crop Footprints:</strong> Seeds need <strong>1×1</strong> (1 square),{' '}
-                  <strong>1×2</strong> (2 squares), or <strong>2×2</strong> (4 squares) of clear
-                  soil. Tap <strong>Rotate</strong> when holding a 1×2 seed to switch between
-                  horizontal and vertical placement.
+                  <strong>Crop Footprints &amp; Fast Planting:</strong> Seeds need{' '}
+                  <strong>1×1</strong> (1 square), <strong>1×2</strong> (2 squares), or{' '}
+                  <strong>2×2</strong> (4 squares) of clear soil — tapping near an edge or open
+                  pocket automatically snaps multi-tile seeds into place. Use{' '}
+                  <strong>Plant All</strong> to fill every open spot in one tap, drag with your
+                  mouse, or toggle <strong>Swipe Plant</strong> on mobile to paint seeds across
+                  squares.
                 </li>
                 <li>
                   <strong>{SEED_CATALOG.length} Total Crops:</strong> Start with{' '}

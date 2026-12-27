@@ -1030,6 +1030,11 @@ input {
   padding: 14px 12px;
 }
 
+.farm-stage-frame.is-swipe-plant {
+  box-shadow: 0 6px 0 var(--border-pixel), inset 0 0 0 4px #68c958,
+    inset 0 0 0 7px #2d6625;
+}
+
 .farm-viewport-scroll {
   position: relative;
   z-index: 2;
@@ -1045,8 +1050,33 @@ input {
   display: block;
   height: auto;
   user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   filter: drop-shadow(0 4px 0 rgba(28, 52, 18, 0.35));
+}
+
+.farm-stage-frame.is-swipe-plant .topdown-svg {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.btn-swipe-toggle.active {
+  background: linear-gradient(180deg, #56b848 0%, #38882e 100%);
+  color: #ffffff;
+  border-color: var(--border-pixel);
+  box-shadow: 0 3px 0 var(--border-pixel), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+@media (max-width: 640px) {
+  .farm-stage-frame {
+    padding: 6px 4px;
+    border-width: 3px;
+  }
+
+  .farm-viewport-scroll {
+    padding: 0;
+  }
 }
 
 .topdown-soil-tile-group {
