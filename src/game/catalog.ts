@@ -1182,7 +1182,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 1,
     id: 'clover-creek',
-    name: 'Clover Creek',
+    name: "Chris's Clover",
     description: 'Lush creekside loam where spring sprouts and twin vines thrive.',
     unlockCost: 50000,
     requiredPrevExpansionLevel: 3, // 6x5 Sunlit Terrace
@@ -1193,7 +1193,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 2,
     id: 'willow-hollow',
-    name: 'Willow Hollow',
+    name: "Gracie's Grove",
     description: 'Sheltered valley earth bordered by whispering willow groves.',
     unlockCost: 200000,
     requiredPrevExpansionLevel: 4, // 6x6 Orchard Square
@@ -1204,7 +1204,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 3,
     id: 'amber-ridge',
-    name: 'Amber Ridge',
+    name: "Ava's Amber Ridge",
     description: 'Warm hillside terrace bathed in golden afternoon sunlight.',
     unlockCost: 700000,
     requiredPrevExpansionLevel: 5, // 7x6 Riverbend Strip
@@ -1215,7 +1215,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 4,
     id: 'applewood-orchard',
-    name: 'Applewood Orchard',
+    name: "Kody's Orchard",
     description: 'Deep orchard soil tailored for sprawling 2×2 fruit trees.',
     unlockCost: 2200000,
     requiredPrevExpansionLevel: 6, // 7x7 Golden Acre
@@ -1226,7 +1226,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 5,
     id: 'misty-glen',
-    name: 'Misty Glen',
+    name: "Kennedy's Glen",
     description: 'Cool highland meadow watered by soft morning valley mist.',
     unlockCost: 6000000,
     requiredPrevExpansionLevel: 7, // 8x8 Grand Estate
@@ -1237,7 +1237,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 6,
     id: 'honeycomb-meadow',
-    name: 'Honeycomb Meadow',
+    name: "Katie's Honeycomb",
     description: 'Pollinator haven humming with wild golden clover blooms.',
     unlockCost: 15000000,
     requiredPrevExpansionLevel: 7,
@@ -1248,7 +1248,7 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 7,
     id: 'starlight-terrace',
-    name: 'Starlight Terrace',
+    name: "Seaver's Starlight",
     description: 'Elevated plateau glowing beneath crisp twilight skies.',
     unlockCost: 32000000,
     requiredPrevExpansionLevel: 7,
@@ -1259,8 +1259,8 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 8,
     id: 'emerald-basin',
-    name: 'Emerald Basin',
-    description: 'Fertile volcanic river basin overflowing with rich nutrients.',
+    name: "Fayza's Fields",
+    description: 'Fertile emerald river basin overflowing with rich nutrients.',
     unlockCost: 64000000,
     requiredPrevExpansionLevel: 7,
     requiredHarvests: 1000,
@@ -1270,8 +1270,8 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
   {
     index: 9,
     id: 'golden-crown-estate',
-    name: 'Golden Crown Estate',
-    description: 'The legendary tenth estate overlooking all of Sunmeadow Valley.',
+    name: "Kelson's Crown",
+    description: "The legendary tenth estate overlooking all of Mimi's Farm Valley.",
     unlockCost: 120000000,
     requiredPrevExpansionLevel: 7,
     requiredHarvests: 1350,
@@ -1279,6 +1279,26 @@ export const FARM_ESTATES: FarmEstateDefinition[] = [
     grassTheme: { base: '#a6ba41', light: '#c2d656', dark: '#8a9e2e', hi: '#d9eb6c', border: '#4a4f16' },
   },
 ];
+
+const LEGACY_ESTATE_NAMES: Record<string, string> = {
+  'clover-creek': 'Clover Creek',
+  'willow-hollow': 'Willow Hollow',
+  'amber-ridge': 'Amber Ridge',
+  'applewood-orchard': 'Applewood Orchard',
+  'misty-glen': 'Misty Glen',
+  'honeycomb-meadow': 'Honeycomb Meadow',
+  'starlight-terrace': 'Starlight Terrace',
+  'emerald-basin': 'Emerald Basin',
+  'golden-crown-estate': 'Golden Crown Estate',
+};
+
+function resolvePlotName(rawName: unknown, estate: FarmEstateDefinition): string {
+  const trimmed = String(rawName || '').trim();
+  if (!trimmed || trimmed === LEGACY_ESTATE_NAMES[estate.id]) {
+    return estate.name.slice(0, 60);
+  }
+  return trimmed.slice(0, 60);
+}
 
 export const VALID_FARM_ESTATE_IDS = new Set(FARM_ESTATES.map((f) => f.id));
 
@@ -2094,7 +2114,7 @@ export function normalizeFarmPlots(farm: PlayerFarm): PlayerFarm {
       const basePlot: FarmPlot = {
         id: estate.id,
         index: estate.index,
-        name: (String(p.name || estate.name).trim() || estate.name).slice(0, 60),
+        name: resolvePlotName(p.name, estate),
         expansionLevel: Math.max(
           0,
           Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(p.expansionLevel) || 0))
@@ -2119,10 +2139,7 @@ export function normalizeFarmPlots(farm: PlayerFarm): PlayerFarm {
       {
         id: FARM_ESTATES[0].id,
         index: 0,
-        name: (String(farm.farmName || FARM_ESTATES[0].name).trim() || FARM_ESTATES[0].name).slice(
-          0,
-          60
-        ),
+        name: resolvePlotName(farm.farmName, FARM_ESTATES[0]),
         expansionLevel: Math.max(
           0,
           Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(farm.expansionLevel) || 0))
@@ -2161,9 +2178,13 @@ export function syncActivePlotToFarm(farm: PlayerFarm): PlayerFarm {
   const base = normalizeFarmPlots(farm);
   const activeIdx = base.activeFarmIndex;
   const currentPlot = base.farmPlots[activeIdx];
+  const currentEstate =
+    FARM_ESTATES.find((e) => e.id === currentPlot.id) ||
+    FARM_ESTATES[currentPlot.index] ||
+    FARM_ESTATES[0];
   const updatedPlot: FarmPlot = {
     ...currentPlot,
-    name: (String(farm.farmName || currentPlot.name).trim() || currentPlot.name).slice(0, 60),
+    name: resolvePlotName(farm.farmName || currentPlot.name, currentEstate),
     expansionLevel: Math.max(
       0,
       Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(farm.expansionLevel) || 0))
@@ -2651,7 +2672,7 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
     const safePlot: FarmPlot = {
       id: estate.id,
       index: estate.index,
-      name: (String(plot.name || estate.name).trim() || estate.name).slice(0, 60),
+      name: resolvePlotName(plot.name, estate),
       expansionLevel: pExpansionLevel,
       gridWidth: pGridWidth,
       gridHeight: pGridHeight,
