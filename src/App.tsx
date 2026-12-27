@@ -47,6 +47,7 @@ import {
   checkEstateMilestones,
   checkSeedUnlockMilestones,
   CHEMICAL_CATALOG,
+  computeAutoPlantPlacements,
   createDefaultFarm,
   createDefaultGlobalSettings,
   createPlotFromEstate,
@@ -985,6 +986,109 @@ export function App() {
       });
     },
     [settings, ensureSignedInAndPersist]
+  );
+
+  const handlePlantAll = useCallback(
+    (seedId: string, width: 1 | 2, height: 1 | 2) => {
+      const seed = getEffectiveSeedById(seedId, settings);
+      if (!seed) return;
+      debugLog('info', 'gameplay', 'handlePlantAll requested', { seedId, width, height });
+      void ensureSignedInAndPersist(`plant_all:${seedId}`, (current) => {
+        const owned = current.seedInventory[seedId] || 0;
+        if (owned <= 0) {
+          return {
+            nextFarm: current,
+            toast: { text: `No ${seed.name} seeds left — buy more in the Shop.`, tone: 'warning' },
+          };
+        }
+
+        const synced = syncActivePlotToFarm(current);
+        const placements = computeAutoPlantPlacements(
+          synced.gridWidth,
+          synced.gridHeight,
+          synced.plantedCrops,
+          width,
+          height,
+          owned,
+          seed.footprint === '1x2'
+        );
+        if (placements.length === 0) {
+          return {
+            nextFarm: current,
+            toast: {
+              text: `No open ${seed.footprint.replace('x', '×')} space left on ${synced.farmName}.`,
+              tone: 'warning',
+            },
+          };
+        }
+
+        const ts = Date.now();
+        const activePlot = synced.farmPlots[synced.activeFarmIndex];
+        const addedCrops: PlantedCrop[] = placements.map((slot, idx) => {
+          const soil = getFootprintSoilQuality(
+            activePlot?.soilFatigue,
+            slot.x,
+            slot.y,
+            slot.width,
+            slot.height,
+            ts
+          );
+          return {
+            id: `crop_${ts}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            seedId,
+            x: slot.x,
+            y: slot.y,
+            width: slot.width,
+            height: slot.height,
+            plantedAt: ts,
+            speedMultiplier: soil.speedFactor,
+            bonusProgress: 0,
+            chemicalsApplied: [],
+          };
+        });
+
+        let advProgress = synced.dailyAdventure;
+        let completedStepTitle: string | null = null;
+        let completedAllNow = false;
+        for (let i = 0; i < addedCrops.length; i++) {
+          const stepRes = applyAdventureAction(advProgress, {
+            type: 'plant',
+            seedId,
+            footprint: seed.footprint,
+          });
+          advProgress = stepRes.nextProgress;
+          if (stepRes.allStepsCompletedNow) completedAllNow = true;
+          else if (stepRes.stepCompletedTitle) completedStepTitle = stepRes.stepCompletedTitle;
+        }
+
+        if (completedAllNow) {
+          pushToast(
+            'Daily Adventure complete! Open Adventures to claim your daily reward.',
+            'success'
+          );
+        } else if (completedStepTitle) {
+          pushToast(`Daily Task Checked Off: ${completedStepTitle}`, 'success');
+        }
+
+        return {
+          nextFarm: {
+            ...synced,
+            seedInventory: {
+              ...synced.seedInventory,
+              [seedId]: owned - addedCrops.length,
+            },
+            plantedCrops: [...synced.plantedCrops, ...addedCrops],
+            dailyAdventure: advProgress,
+          },
+          sound: 'plant',
+          toast: {
+            text: `Planted ${addedCrops.length}× ${seed.name} across ${synced.farmName}!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist, pushToast]
   );
 
   const spawnFloatingCoin = useCallback((x: number, y: number, amount: number) => {
@@ -2534,6 +2638,7 @@ export function App() {
             rotated={rotated}
             onToggleRotate={() => setRotated((r) => !r)}
             onPlant={handlePlant}
+            onPlantAll={handlePlantAll}
             onHarvest={handleHarvest}
             onHarvestAll={handleHarvestAll}
             onUproot={handleUproot}
