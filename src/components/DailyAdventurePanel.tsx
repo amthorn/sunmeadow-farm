@@ -54,12 +54,12 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
     : 'wave';
 
   const mimiGreeting = progress.rewardClaimed
-    ? "You worked wonders today, dear! Rest your boots — I’ll write up a fresh chore list by sunrise."
+    ? "You worked wonders today! Rest your boots — I’ll write up a fresh chore list by sunrise."
     : allComplete
-    ? "Well look at that — every single chore checked off! Come claim your thank-you basket, dear!"
+    ? "Well look at that — every single chore checked off! Come claim your thank-you basket!"
     : completedCount > 0
     ? `You’re already ${completedCount}/${adventure.steps.length} of the way through today’s list! You’ve got the magic touch.`
-    : "Good morning, dear! My old knees could sure use a hand with today’s chores — check them off in order for a basket of coins!";
+    : "Good morning! My old knees could sure use a hand with today’s chores — check them off in order for a basket of coins!";
 
   const rewardItems: string[] = [];
   for (const [seedId, qty] of Object.entries(adventure.rewardSeeds)) {

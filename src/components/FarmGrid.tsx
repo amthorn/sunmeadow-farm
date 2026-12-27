@@ -1874,7 +1874,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               );
             })() : (
               <span>
-                We&apos;re out of <strong>{selectedSeed.name}</strong> seeds, dear — pop over to
+                We&apos;re out of <strong>{selectedSeed.name}</strong> seeds — pop over to
                 the Garden Shop to restock!
               </span>
             )

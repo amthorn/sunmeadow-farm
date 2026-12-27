@@ -50,7 +50,7 @@ const MIMI_SECTION_NOTES: Record<
   farming: {
     mood: 'happy',
     quote:
-      'My knees sure are grateful for your Plant All button, dear! Just be sure to gather ripe crops within 24 hours so nothing goes to waste.',
+      'My knees sure are grateful for your Plant All button! Just be sure to gather ripe crops within 24 hours so nothing goes to waste.',
   },
   'soil-tonics': {
     mood: 'guide',
@@ -164,7 +164,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   <div className="mimi-story-badge">
                     <Heart size={12} /> Meet Farmer Mimi
                   </div>
-                  <h3>&ldquo;Oh, thank goodness you&apos;re here, dear!&rdquo;</h3>
+                  <h3>&ldquo;Oh, thank goodness you&apos;re here!&rdquo;</h3>
                   <p>
                     I&apos;m <strong>Mimi</strong> — this sunlit valley has been my home for
                     decades, but my knees aren&apos;t quite what they used to be and ten whole
