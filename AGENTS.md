@@ -28,6 +28,7 @@ description: Project rules for Sunmeadow Farm — all changes require a pull req
 
 - Stay strictly scoped to `sunmeadow-farm` (Cloud Run) and `sunmeadow-farm-db` (Firestore) inside `brickvault-lego-2026`. Never modify or interfere with other services, databases, or Workload Identity providers in the shared GCP project.
 - Always audit `firestore.rules` before releasing changes to `sunmeadow-farm-db`.
+- **Firestore rules 1,000-expression budget**: Keep worst-case `/farms/{farmId}` write evaluations comfortably under ~780 AST nodes (Firestore hard-fails at 1,000 expressions with `permission-denied`). Never use `hasOnly`/`hasAll` on the 20+ key farm document and avoid deep per-field nested sub-object validators (validate new optional maps/lists with compact key-count + type/size bounds like `mastery`, `achievementStats`, and `townOrders`).
 
 ## Character Voice Guidelines (Mimi)
 
