@@ -14,6 +14,7 @@ import {
   BARN_CATALOG,
   BARN_UNLOCK_FARM_COUNT,
   FARM_ESTATES,
+  formatCountdown,
   formatCurrency,
   formatDuration,
   getAnimalGrowthState,
@@ -175,26 +176,135 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     });
   }, [raisedAnimals, animalStates]);
 
-  const { matureCount, maturePayout, untreatedGrowingCount } = useMemo(() => {
+  const { matureCount, maturePayout, untreatedGrowingCount, nextHarvestAnimal } = useMemo(() => {
     let count = 0;
     let payout = 0;
     let untreated = 0;
+    let soonest: {
+      animal: RaisedAnimal;
+      animalName: string;
+      remainingMs: number;
+    } | null = null;
     for (const animal of raisedAnimals) {
       const st = animalStates.get(animal.id);
       if (st?.isMature) {
         count++;
         payout += getLiveAnimalSellPayout(animal.animalId, settings, now).payout;
-      } else if ((animal.feedsApplied?.length || 0) < MAX_FEEDS_PER_ANIMAL) {
-        untreated++;
+      } else {
+        if ((animal.feedsApplied?.length || 0) < MAX_FEEDS_PER_ANIMAL) {
+          untreated++;
+        }
+        if (st && st.remainingMs > 0 && (!soonest || st.remainingMs < soonest.remainingMs)) {
+          const def = getEffectiveAnimalById(animal.animalId, settings);
+          soonest = {
+            animal,
+            animalName: def?.name || animal.animalId,
+            remainingMs: st.remainingMs,
+          };
+        }
       }
     }
-    return { matureCount: count, maturePayout: payout, untreatedGrowingCount: untreated };
+    return {
+      matureCount: count,
+      maturePayout: payout,
+      untreatedGrowingCount: untreated,
+      nextHarvestAnimal: soonest,
+    };
   }, [raisedAnimals, animalStates, settings, now]);
+
+  const nextOtherBarnAnimal = useMemo(() => {
+    if (plots.length <= 1) return null;
+    let soonest: {
+      plotIndex: number;
+      plotName: string;
+      animalId: string;
+      animalName: string;
+      remainingMs: number;
+    } | null = null;
+    for (let idx = 0; idx < plots.length; idx++) {
+      if (idx === activePlotIndex) continue;
+      const plot = plots[idx];
+      if (!plot.barnId || !Array.isArray(plot.raisedAnimals)) continue;
+      for (const animal of plot.raisedAnimals) {
+        const st = getAnimalGrowthState(animal, settings, now);
+        if (!st.isMature && st.remainingMs > 0) {
+          if (!soonest || st.remainingMs < soonest.remainingMs) {
+            const def = getEffectiveAnimalById(animal.animalId, settings);
+            soonest = {
+              plotIndex: idx,
+              plotName: plot.name,
+              animalId: animal.animalId,
+              animalName: def?.name || animal.animalId,
+              remainingMs: st.remainingMs,
+            };
+          }
+        }
+      }
+    }
+    return soonest;
+  }, [plots, activePlotIndex, settings, now]);
 
   const inspectedAnimal: RaisedAnimal | null = useMemo(
     () => raisedAnimals.find((a) => a.id === inspectedAnimalId) || null,
     [raisedAnimals, inspectedAnimalId]
   );
+
+  // Next Animal Harvest Countdown Timer (exact match to FarmGrid's next-harvest countdown)
+  const renderNextHarvestCountdown = () => {
+    if (!nextHarvestAnimal && !nextOtherBarnAnimal) return null;
+    return (
+      <div
+        id="barn-next-harvest-countdown"
+        className="next-harvest-timer-bar"
+        aria-live="off"
+        aria-label="Countdown until next animal is ready to harvest"
+      >
+        {nextHarvestAnimal && (
+          <button
+            type="button"
+            className={`next-harvest-pill ${nextHarvestAnimal.remainingMs <= 10_000 ? 'soon' : ''}`}
+            onClick={() => setInspectedAnimalId(nextHarvestAnimal.animal.id)}
+            title="Tap to inspect the next animal ready to sell"
+          >
+            <Clock size={14} className="next-harvest-icon" />
+            <AnimalArtwork animalId={nextHarvestAnimal.animal.animalId} stage="mature" size={20} />
+            <span className="next-harvest-label">Next harvest:</span>
+            <span className="next-harvest-crop-name">{nextHarvestAnimal.animalName}</span>
+            <span className="next-harvest-clock">
+              {formatCountdown(nextHarvestAnimal.remainingMs)}
+            </span>
+          </button>
+        )}
+
+        {nextOtherBarnAnimal &&
+          (!nextHarvestAnimal || nextOtherBarnAnimal.remainingMs < nextHarvestAnimal.remainingMs) && (
+            <button
+              type="button"
+              className={`next-harvest-pill other-farm ${
+                nextOtherBarnAnimal.remainingMs <= 10_000 ? 'soon' : ''
+              }`}
+              onClick={() => {
+                setInspectedAnimalId(null);
+                onSelectPlotIndex(nextOtherBarnAnimal.plotIndex);
+              }}
+              title={`Switch to ${nextOtherBarnAnimal.plotName}`}
+            >
+              <Clock size={14} className="next-harvest-icon" />
+              <AnimalArtwork animalId={nextOtherBarnAnimal.animalId} stage="mature" size={20} />
+              <span className="next-harvest-label">
+                {nextHarvestAnimal
+                  ? `Sooner on ${nextOtherBarnAnimal.plotName}:`
+                  : `Next on ${nextOtherBarnAnimal.plotName}:`}
+              </span>
+              <span className="next-harvest-crop-name">{nextOtherBarnAnimal.animalName}</span>
+              <span className="next-harvest-clock">
+                {formatCountdown(nextOtherBarnAnimal.remainingMs)}
+              </span>
+            </button>
+          )}
+      </div>
+    );
+  };
 
   // Shared Farm Switcher Bar (identical look & layout to FarmGrid's switcher)
   const renderFarmSwitcherBar = () => (
@@ -329,6 +439,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     return (
       <section className="page-section barns-page" aria-label="Your Barns">
         {renderFarmSwitcherBar()}
+        {renderNextHarvestCountdown()}
 
         <div className="barn-welcome-card">
           <div className="barn-welcome-visual">
@@ -536,6 +647,9 @@ export const BarnYard: React.FC<BarnYardProps> = ({
             )}
           </div>
         )}
+
+        {/* Next Animal Harvest Countdown Timer */}
+        {renderNextHarvestCountdown()}
 
         {/* Calm Paddock Grid */}
         {raisedAnimals.length === 0 ? (
