@@ -1611,10 +1611,6 @@ export function App() {
             plantedCrops: targetPlot.plantedCrops,
           },
           sound: 'plant',
-          toast: {
-            text: `Switched to ${targetPlot.name} (${targetPlot.gridWidth}×${targetPlot.gridHeight}).`,
-            tone: 'default',
-          },
         };
       });
     },

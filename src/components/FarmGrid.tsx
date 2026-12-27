@@ -487,27 +487,31 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                   }
                 }}
               >
-                <span
-                  className="farm-plot-dot"
-                  style={{ backgroundColor: estate.grassTheme.base }}
-                  aria-hidden="true"
-                />
-                <span className="farm-plot-tab-name">{plot.name}</span>
-                <span className="farm-plot-tab-size">
-                  {plot.gridWidth}×{plot.gridHeight}
+                <span className="farm-plot-tab-head">
+                  <span
+                    className="farm-plot-dot"
+                    style={{ backgroundColor: estate.grassTheme.base }}
+                    aria-hidden="true"
+                  />
+                  <span className="farm-plot-tab-name">{plot.name}</span>
                 </span>
-                {barn && (
-                  <span className="farm-plot-barn-tag" title={barn.name}>
-                    <Home size={11} />
+                <span className="farm-plot-tab-meta">
+                  <span className="farm-plot-tab-size">
+                    {plot.gridWidth}×{plot.gridHeight}
                   </span>
-                )}
-                {totalReady > 0 ? (
-                  <span className="farm-plot-badge ready">{totalReady} ready</span>
-                ) : withered > 0 ? (
-                  <span className="farm-plot-badge withered">{withered} dead</span>
-                ) : totalActive > 0 ? (
-                  <span className="farm-plot-badge">{totalActive}</span>
-                ) : null}
+                  {barn && (
+                    <span className="farm-plot-barn-tag" title={barn.name}>
+                      <Home size={11} />
+                    </span>
+                  )}
+                  {totalReady > 0 ? (
+                    <span className="farm-plot-badge ready">{totalReady} ready</span>
+                  ) : withered > 0 ? (
+                    <span className="farm-plot-badge withered">{withered} dead</span>
+                  ) : totalActive > 0 ? (
+                    <span className="farm-plot-badge">{totalActive}</span>
+                  ) : null}
+                </span>
               </button>
             );
           }
@@ -517,7 +521,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
           <button
             id="btn-buy-more-farms"
             type="button"
-            className="farm-plot-buy-tab"
+            className={`farm-plot-buy-tab ${plots.length % 2 === 0 ? 'buy-tab-full-row' : ''}`}
             onClick={() => onOpenShop('farms')}
           >
             <Plus size={15} />
