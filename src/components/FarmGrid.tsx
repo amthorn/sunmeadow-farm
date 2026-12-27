@@ -45,7 +45,7 @@ import {
   MAX_TONICS_PER_CROP,
   SEED_CATALOG,
 } from '../game/catalog';
-import { getPlantSpriteUrl } from '../game/pixelSprites';
+import { getMimiSpriteUrl, getPlantSpriteUrl } from '../game/pixelSprites';
 import {
   FarmTool,
   GlobalGameSettings,
@@ -54,7 +54,7 @@ import {
   ShopSubTab,
 } from '../game/types';
 import { BarnYard } from './BarnYard';
-import { ChemicalArtwork, PlantArtwork } from './PlantArtwork';
+import { ChemicalArtwork, MimiArtwork, PlantArtwork } from './PlantArtwork';
 
 interface FloatingCoin {
   id: string;
@@ -92,6 +92,7 @@ interface FarmGridProps {
   onReleaseAnimal: (plotIndex: number, animalInstanceId: string) => void;
   onSwitchFarm: (plotIndex: number) => void;
   onOpenShop: (subTab?: ShopSubTab) => void;
+  onOpenGuide?: () => void;
   floatingCoins: FloatingCoin[];
 }
 
@@ -128,6 +129,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onReleaseAnimal,
   onSwitchFarm,
   onOpenShop,
+  onOpenGuide,
   floatingCoins,
 }) => {
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
@@ -1776,6 +1778,60 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               );
             })}
 
+            {/* Petite Farmer Mimi standing warmly by the front gate (tap to open Mimi's Guide) */}
+            <g
+              className="mimi-meadow-npc"
+              transform={`translate(${boardW / 2 - 84}, ${boardH - 6})`}
+              role="button"
+              tabIndex={0}
+              aria-label="Farmer Mimi — open Mimi's Farm Guide"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenGuide?.();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onOpenGuide?.();
+                }
+              }}
+            >
+              <title>Mimi — Tap to open Mimi&apos;s Farm Guide</title>
+              <image
+                href={getMimiSpriteUrl(matureCount > 0 ? 'cheer' : 'farm')}
+                x="0"
+                y="0"
+                width="44"
+                height="44"
+                className="mimi-meadow-sprite"
+                style={{ imageRendering: 'pixelated' }}
+              />
+              <g className="mimi-meadow-tag" transform="translate(22, 41)" pointerEvents="none">
+                <rect
+                  x="-17"
+                  y="-7"
+                  width="34"
+                  height="12"
+                  rx="3"
+                  fill="rgba(42, 26, 16, 0.86)"
+                  stroke="#f4d06f"
+                  strokeWidth="1.2"
+                />
+                <text
+                  x="0"
+                  y="2"
+                  textAnchor="middle"
+                  fill="#fff7de"
+                  fontSize="8"
+                  fontWeight="700"
+                  fontFamily="Fredoka, Plus Jakarta Sans, sans-serif"
+                >
+                  Mimi
+                </text>
+              </g>
+            </g>
+
             {/* Floating Coin Bursts */}
             {floatingCoins.map((coin) => {
               const cx = (coin.x + 0.5) * TILE_SIZE;
@@ -1808,72 +1864,91 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         </div>
       </div>
 
-      {/* Placement status hint */}
-      <div className="farm-hint-line">
-        {activeTool === 'plant' && selectedSeed ? (
-          selectedSeedOwned > 0 ? (() => {
-            const market = getItemMarketInfo(selectedSeed.id, farm, now);
-            const hoverSoil = hoverCell
-              ? getFootprintSoilQuality(
-                  activeSoilFatigue,
-                  hoverCell.x,
-                  hoverCell.y,
-                  placementDims.width,
-                  placementDims.height,
-                  now
+      {/* Mimi's Live Farm Coaching Bar */}
+      <div className="farm-hint-line mimi-farm-hint">
+        <div className="mimi-hint-avatar" aria-hidden="true">
+          <MimiArtwork
+            variant="portrait"
+            mood={matureCount > 0 ? 'cheer' : activeTool === 'chemical' ? 'guide' : 'happy'}
+            size={36}
+          />
+        </div>
+        <div className="mimi-hint-copy">
+          <span className="mimi-speaker-tag">Mimi</span>
+          {activeTool === 'plant' && selectedSeed ? (
+            selectedSeedOwned > 0 ? (() => {
+              const market = getItemMarketInfo(selectedSeed.id, farm, now);
+              const hoverSoil = hoverCell
+                ? getFootprintSoilQuality(
+                    activeSoilFatigue,
+                    hoverCell.x,
+                    hoverCell.y,
+                    placementDims.width,
+                    placementDims.height,
+                    now
+                  )
+                : null;
+              const estPayout = Math.max(
+                1,
+                Math.round(
+                  selectedSeed.harvestValue *
+                    market.multiplier *
+                    (hoverSoil ? hoverSoil.yieldFactor : 1)
                 )
-              : null;
-            const estPayout = Math.max(
-              1,
-              Math.round(
-                selectedSeed.harvestValue *
-                  market.multiplier *
-                  (hoverSoil ? hoverSoil.yieldFactor : 1)
-              )
-            );
-            return (
+              );
+              return (
+                <span>
+                  {swipePlantMode ? (
+                    <>
+                      <strong>Swipe Plant ON:</strong> Drag across empty soil to plant{' '}
+                      <strong>{selectedSeed.name}</strong> ({placementDims.width}×
+                      {placementDims.height}) — tap <strong>Swipe Plant</strong> again to scroll.
+                    </>
+                  ) : (
+                    <>
+                      Tap or drag soil to plant <strong>{selectedSeed.name}</strong> (
+                      {placementDims.width}×{placementDims.height}) · Live payout{' '}
+                      <strong>{formatCurrency(estPayout)}</strong> ({market.pct}% market)
+                      {autoPlantCount > 1 ? ` · or tap Plant All (${autoPlantCount})` : ''}
+                      {hoverSoil && hoverSoil.state !== 'rich'
+                        ? ` · ${
+                            hoverSoil.state === 'depleted' ? 'Depleted' : 'Tired'
+                          } soil (${hoverSoil.avgPct}% — ${hoverSoil.speedFactor}× speed, ${Math.round(
+                            hoverSoil.yieldFactor * 100
+                          )}% yield)`
+                        : ''}
+                      .
+                    </>
+                  )}
+                </span>
+              );
+            })() : (
               <span>
-                {swipePlantMode ? (
-                  <>
-                    <strong>Swipe Plant ON:</strong> Drag across empty soil to plant{' '}
-                    <strong>{selectedSeed.name}</strong> ({placementDims.width}×
-                    {placementDims.height}) — tap <strong>Swipe Plant</strong> again to scroll.
-                  </>
-                ) : (
-                  <>
-                    Tap or drag soil to plant <strong>{selectedSeed.name}</strong> (
-                    {placementDims.width}×{placementDims.height}) · Live payout{' '}
-                    <strong>{formatCurrency(estPayout)}</strong> ({market.pct}% market)
-                    {autoPlantCount > 1 ? ` · or tap Plant All (${autoPlantCount})` : ''}
-                    {hoverSoil && hoverSoil.state !== 'rich'
-                      ? ` · ${
-                          hoverSoil.state === 'depleted' ? 'Depleted' : 'Tired'
-                        } soil (${hoverSoil.avgPct}% — ${hoverSoil.speedFactor}× speed, ${Math.round(
-                          hoverSoil.yieldFactor * 100
-                        )}% yield)`
-                      : ''}
-                    .
-                  </>
-                )}
+                We&apos;re out of <strong>{selectedSeed.name}</strong> seeds, dear — pop over to
+                the Garden Shop to restock!
               </span>
-            );
-          })() : (
+            )
+          ) : activeTool === 'chemical' && selectedChemical ? (
             <span>
-              You have 0 <strong>{selectedSeed.name}</strong> seeds left — visit the Garden
-              Shop to restock.
+              {selectedChemical.appliesToAll
+                ? `Use "${selectedChemical.name}" to boost untreated crops (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop, 5m cooldown).`
+                : `Tap any untreated growing crop to apply ${selectedChemical.name} (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop).`}
             </span>
-          )
-        ) : activeTool === 'chemical' && selectedChemical ? (
-          <span>
-            {selectedChemical.appliesToAll
-              ? `Use "${selectedChemical.name}" to boost untreated crops (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop, 5m cooldown).`
-              : `Tap any untreated growing crop to apply ${selectedChemical.name} (${selectedChemical.speedMultiplier}× speed, max 1 tonic per crop).`}
-          </span>
-        ) : (
-          <span>
-            Tap any bouncing golden-tagged mature crop to harvest coins, or tap a growing crop
-            to inspect or apply a tonic.
-          </span>
+          ) : (
+            <span>
+              Tap any bouncing golden-tagged mature crop to harvest coins, or tap a growing crop
+              to inspect or apply a tonic.
+            </span>
+          )}
+        </div>
+        {onOpenGuide && (
+          <button
+            type="button"
+            className="btn btn-soft btn-sm mimi-hint-guide-btn"
+            onClick={onOpenGuide}
+          >
+            Ask Mimi
+          </button>
         )}
       </div>
 

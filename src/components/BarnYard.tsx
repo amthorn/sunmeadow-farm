@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Clock,
   Home,
-  Lock,
   Plus,
   Sparkles,
   Trash2,
@@ -33,7 +32,7 @@ import {
   RaisedAnimal,
   ShopSubTab,
 } from '../game/types';
-import { AnimalArtwork, BarnArtwork, FeedArtwork } from './PlantArtwork';
+import { AnimalArtwork, BarnArtwork, FeedArtwork, MimiArtwork } from './PlantArtwork';
 
 interface BarnYardProps {
   farm: PlayerFarm;
@@ -139,14 +138,15 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     return (
       <section className="barn-locked-card" aria-label="Barns Locked">
         <div className="barn-locked-left">
-          <div className="barn-locked-icon" aria-hidden="true">
-            <Lock size={20} />
+          <div className="mimi-avatar-frame" aria-hidden="true">
+            <MimiArtwork variant="portrait" mood="wave" size={40} />
           </div>
           <div>
-            <h3>Barns &amp; Livestock Unlock at {BARN_UNLOCK_FARM_COUNT} Farms</h3>
+            <h3>Mimi&apos;s Old Barns Unlock at {BARN_UNLOCK_FARM_COUNT} Farms</h3>
             <p>
-              Own {plots.length}/{BARN_UNLOCK_FARM_COUNT} farms. Buy your third farm estate to
-              unlock barns of different sizes and raise high-value animals like cows and horses.
+              &ldquo;Once we&apos;re tending {BARN_UNLOCK_FARM_COUNT} farms together ({plots.length}/
+              {BARN_UNLOCK_FARM_COUNT} so far), dear, I&apos;ll hand you the keys to build barns
+              and welcome hens, goats, cows, and horses!&rdquo;
             </p>
           </div>
         </div>
@@ -173,8 +173,9 @@ export const BarnYard: React.FC<BarnYardProps> = ({
           <div>
             <h3>No Barn on {farm.farmName} Yet</h3>
             <p>
-              Build a barn on this estate to raise animals for big payouts. Larger barns hold
-              more animals and unlock heavier livestock like Dairy Cows and Shire Horses.
+              <strong>Mimi:</strong> &ldquo;This estate is all set for a cozy barn whenever
+              you&apos;re ready, dear! Bigger barns hold more stalls and welcome heavier livestock
+              like Dairy Cows and Shire Horses.&rdquo;
             </p>
             {ownedBarns.length > 0 && (
               <div className="barn-other-farms-row">

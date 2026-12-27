@@ -2062,3 +2062,354 @@ export function getAnimalSpriteUrl(
   return url;
 }
 
+export type MimiMood = 'wave' | 'happy' | 'cheer' | 'guide' | 'farm';
+
+// Petite, warm-hearted farmer Mimi (full-body 40x40 32-bit pixel sprite)
+// Shoulder-length silver-gray hair, cozy overalls & apron, tiny daisy hairpin, short stature
+export function getMimiSpriteUrl(mood: MimiMood = 'wave'): string {
+  const key = `mimi:full:${mood}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  const p = createPainter(40, 40);
+
+  // Soft meadow ground shadow beneath her little garden boots
+  drawGroundShadow(p, 20, 36.5, 7.5, 2.1);
+
+  // Back layer of shoulder-length gray hair (flows gracefully to her shoulders)
+  p.ellipse(20, 15.2, 7.8, 5.2, '#8d95a6');
+  p.ellipse(13.2, 20.0, 2.7, 5.2, '#8d95a6');
+  p.ellipse(26.8, 20.0, 2.7, 5.2, '#8d95a6');
+  p.ellipse(12.8, 24.0, 2.3, 1.6, '#a5adbd');
+  p.ellipse(27.2, 24.0, 2.3, 1.6, '#a5adbd');
+
+  // Short denim pant cuffs & sturdy little brown garden boots (petite proportions)
+  p.rect(16, 31, 3, 3, '#3b5d8f');
+  p.rect(21, 31, 3, 3, '#3b5d8f');
+  p.px(17, 32, '#537bb5');
+  p.px(22, 32, '#537bb5');
+  // Left & right boots
+  p.rect(15, 34, 4, 2, '#633a1f');
+  p.rect(21, 34, 4, 2, '#633a1f');
+  p.px(16, 34, '#8c5632');
+  p.px(22, 34, '#8c5632');
+
+  // Compact farmer torso: sage gingham shirt + cozy blue denim overalls + cream apron
+  p.ellipse(20, 26.8, 6.2, 4.4, '#4e9b85');
+  p.ellipse(20, 26.2, 5.4, 3.6, '#6cbfa7');
+  // Denim overalls body & straps
+  p.rect(16, 25, 8, 7, '#466ca3');
+  p.rect(17, 26, 6, 5, '#5b84bf');
+  p.rect(16, 23, 2, 3, '#466ca3');
+  p.rect(22, 23, 2, 3, '#466ca3');
+  // Brass overall buttons
+  p.px(17, 25, '#f5cc53');
+  p.px(22, 25, '#f5cc53');
+  // Cream collar & gardening apron with pocket
+  p.rect(18, 23, 4, 1, '#faf3e1');
+  p.rect(16, 28, 8, 4, '#f7efe0');
+  p.rect(16, 31, 8, 1, '#dfd1b4');
+  p.rect(18, 29, 4, 2, '#ebe0c8');
+
+  // Arms & cozy farmer props by mood
+  if (mood === 'wave') {
+    // Left arm gently at side
+    p.rect(13, 25, 2, 4, '#56a68f');
+    p.px(13, 29, '#f5cba3');
+    p.px(14, 29, '#f5cba3');
+    // Right arm raised waving warmly
+    p.line(25, 25, 29, 20, '#56a68f');
+    p.line(25, 26, 29, 21, '#71c4ac');
+    p.ellipse(30, 18.8, 1.7, 1.7, '#f7cfa8');
+    p.px(31, 18, '#fde1c2');
+  } else if (mood === 'cheer') {
+    // Both arms raised joyfully with golden sparkles
+    p.line(15, 25, 11, 20, '#56a68f');
+    p.line(15, 26, 11, 21, '#71c4ac');
+    p.ellipse(10, 18.8, 1.7, 1.7, '#f7cfa8');
+    p.line(25, 25, 29, 20, '#56a68f');
+    p.line(25, 26, 29, 21, '#71c4ac');
+    p.ellipse(30, 18.8, 1.7, 1.7, '#f7cfa8');
+  } else if (mood === 'happy') {
+    // Arms holding a little woven harvest basket with a fresh radish
+    p.rect(13, 25, 3, 3, '#56a68f');
+    p.rect(24, 25, 3, 3, '#56a68f');
+    p.rect(15, 27, 10, 5, '#b3753b');
+    p.rect(16, 28, 8, 3, '#d69754');
+    p.px(17, 29, '#9e622d');
+    p.px(20, 29, '#9e622d');
+    p.px(22, 29, '#9e622d');
+    // Plump red radish + green sprouts peeking over basket rim
+    p.ellipse(20, 26.5, 2.3, 1.8, '#e04658');
+    p.px(19, 26, '#ff8594');
+    p.px(19, 24, '#4ea847');
+    p.px(20, 24, '#6ec95b');
+    p.px(21, 24, '#4ea847');
+    p.px(15, 28, '#f7cfa8');
+    p.px(24, 28, '#f7cfa8');
+  } else if (mood === 'guide') {
+    // Left arm cradling her open wooden-bound farm almanac
+    p.rect(13, 25, 2, 4, '#56a68f');
+    p.rect(9, 24, 6, 6, '#9e5d2c');
+    p.rect(10, 25, 4, 4, '#fff7e0');
+    p.px(11, 26, '#877964');
+    p.px(12, 26, '#877964');
+    p.px(11, 28, '#877964');
+    p.px(13, 27, '#f7cfa8');
+    // Right arm pointing helpfully
+    p.line(25, 25, 28, 22, '#56a68f');
+    p.ellipse(29, 21, 1.5, 1.5, '#f7cfa8');
+  } else {
+    // 'farm': holding a cute watering can by her side at the meadow gate
+    p.rect(13, 25, 2, 4, '#56a68f');
+    p.px(13, 29, '#f5cba3');
+    p.rect(25, 25, 2, 4, '#56a68f');
+    p.px(26, 29, '#f5cba3');
+    // Little sky-teal watering can
+    p.rect(27, 29, 5, 4, '#4993b0');
+    p.rect(28, 30, 3, 2, '#73bfd9');
+    p.line(32, 31, 35, 28, '#4993b0');
+    p.px(35, 28, '#c9edf7');
+    p.line(27, 28, 30, 28, '#38748c');
+  }
+
+  // Warm round face overlapping collar cleanly
+  p.ellipse(20, 18.6, 5.0, 4.4, '#f7cfa8');
+  p.ellipse(20, 17.8, 4.2, 3.2, '#fce0be');
+  // Soft cheek shading & rosy blush
+  p.px(16, 20, '#f2949a');
+  p.px(17, 20, '#f6aeb3');
+  p.px(24, 20, '#f2949a');
+  p.px(23, 20, '#f6aeb3');
+
+  // Front hair: shoulder-length silver-gray locks framing both sides of her face + bangs
+  p.ellipse(20, 13.4, 6.8, 2.9, '#c3cad8');
+  p.ellipse(19.5, 12.6, 5.2, 1.7, '#e1e6f0');
+  p.px(18, 12, '#f5f8fc');
+  p.px(21, 12, '#f5f8fc');
+  // Side-swept bangs
+  p.rect(15, 14, 4, 2, '#ced5e2');
+  p.rect(21, 14, 4, 2, '#c3cad8');
+  p.px(20, 14, '#e6ebf5');
+  // Side locks flowing down to shoulders
+  p.rect(13, 15, 2, 9, '#bcc4d4');
+  p.rect(14, 16, 1, 7, '#dce2ed');
+  p.rect(25, 15, 2, 9, '#bcc4d4');
+  p.rect(25, 16, 1, 7, '#dce2ed');
+  // Soft rounded shoulder-tip curls
+  p.px(13, 24, '#ced5e2');
+  p.px(14, 24, '#e1e6f0');
+  p.px(26, 24, '#ced5e2');
+  p.px(25, 24, '#e1e6f0');
+
+  // Sweet little golden daisy hairpin tucked by her left temple
+  p.px(14, 13, '#fffdf0');
+  p.px(16, 13, '#fffdf0');
+  p.px(15, 12, '#fffdf0');
+  p.px(15, 14, '#fffdf0');
+  p.px(15, 13, '#f7c431');
+
+  // Kind eyes, tiny round gold glasses, silver brows, and warm smile
+  p.px(17, 16, '#8f97a8');
+  p.px(18, 16, '#8f97a8');
+  p.px(22, 16, '#8f97a8');
+  p.px(23, 16, '#8f97a8');
+
+  if (mood === 'happy' || mood === 'cheer') {
+    // Joyful crescent smile eyes
+    p.px(17, 18, '#2b1c17');
+    p.px(18, 17, '#2b1c17');
+    p.px(22, 17, '#2b1c17');
+    p.px(23, 18, '#2b1c17');
+    // Subtle gold glasses rim below
+    p.px(19, 18, '#cfa13c');
+    p.px(20, 18, '#cfa13c');
+    p.px(21, 18, '#cfa13c');
+    // Big warm smile
+    p.px(18, 20, '#b05146');
+    p.px(19, 21, '#b05146');
+    p.px(20, 21, '#b05146');
+    p.px(21, 21, '#b05146');
+    p.px(22, 20, '#b05146');
+  } else {
+    // Bright kind eyes behind dainty gold reading glasses
+    p.px(17, 18, '#261812');
+    p.px(23, 18, '#261812');
+    p.px(16, 19, '#d4a640');
+    p.px(17, 19, '#d4a640');
+    p.px(18, 19, '#d4a640');
+    p.px(19, 18, '#c79634');
+    p.px(20, 18, '#c79634');
+    p.px(21, 18, '#c79634');
+    p.px(22, 19, '#d4a640');
+    p.px(23, 19, '#d4a640');
+    p.px(24, 19, '#d4a640');
+    // Gentle welcoming smile
+    p.px(19, 21, '#a64d44');
+    p.px(20, 21, '#a64d44');
+    p.px(21, 21, '#a64d44');
+  }
+
+  p.outline('#2b2019');
+
+  // Floating golden sparkles for 'cheer' (added after outline so they glow crisply)
+  if (mood === 'cheer') {
+    for (const [sx, sy] of [
+      [10, 10],
+      [30, 10],
+      [20, 5],
+    ]) {
+      p.px(sx, sy, '#fff8b8');
+      p.px(sx - 1, sy, '#ffd54a');
+      p.px(sx + 1, sy, '#ffd54a');
+      p.px(sx, sy - 1, '#ffd54a');
+      p.px(sx, sy + 1, '#ffd54a');
+    }
+  }
+
+  const url = p.toDataURL();
+  if (url) spriteCache.set(key, url);
+  return url;
+}
+
+// Cozy close-up 36x36 portrait of Mimi for speech bubbles, banners, and shop tips
+export function getMimiPortraitUrl(mood: MimiMood = 'happy'): string {
+  const key = `mimi:portrait:${mood}`;
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  const p = createPainter(36, 36);
+
+  // Back layer of lush shoulder-length silver-gray hair
+  p.ellipse(18, 15.5, 11.2, 8.8, '#8d95a8');
+  p.ellipse(8.8, 21.5, 3.8, 7.2, '#8d95a8');
+  p.ellipse(27.2, 21.5, 3.8, 7.2, '#8d95a8');
+  p.ellipse(8.5, 26.8, 3.6, 2.5, '#a7b0c2');
+  p.ellipse(27.5, 26.8, 3.6, 2.5, '#a7b0c2');
+
+  // Cozy shoulders: sage gingham blouse + denim overall straps + cream collar
+  p.ellipse(18, 32.5, 11.5, 6.2, '#4d9b85');
+  p.ellipse(18, 31.8, 10.2, 4.8, '#6ec2aa');
+  p.rect(12, 27, 3, 9, '#466ca3');
+  p.rect(21, 27, 3, 9, '#466ca3');
+  p.rect(13, 28, 1, 7, '#648ec9');
+  p.rect(22, 28, 1, 7, '#648ec9');
+  p.rect(14, 30, 8, 6, '#466ca3');
+  p.rect(15, 31, 6, 5, '#5d87c4');
+  // Brass buttons & cream collar
+  p.rect(13, 30, 2, 2, '#f5cc53');
+  p.rect(21, 30, 2, 2, '#f5cc53');
+  p.ellipse(18, 26.8, 4.0, 2.2, '#faf2de');
+
+  // Warm neck & kind face
+  p.rect(16, 23, 4, 4, '#ebb98f');
+  p.ellipse(18, 17.5, 7.4, 6.7, '#f7cfa8');
+  p.ellipse(18, 16.5, 6.4, 5.2, '#fde2c2');
+  // Soft rosy cheeks
+  p.ellipse(12.8, 19.6, 1.7, 1.1, '#f2979d');
+  p.ellipse(23.2, 19.6, 1.7, 1.1, '#f2979d');
+
+  // Front hair crown, soft side-parted bangs, and shoulder-length silver waves
+  p.ellipse(18, 9.8, 9.8, 4.4, '#c4cbd9');
+  p.ellipse(17.5, 8.8, 7.8, 2.6, '#e2e7f2');
+  p.ellipse(16, 8.0, 4.0, 1.2, '#f5f8fd');
+  // Side-swept bangs
+  p.ellipse(13.5, 11.8, 4.2, 2.0, '#d2d8e6');
+  p.ellipse(22.5, 12.0, 3.8, 1.8, '#c4cbd9');
+  // Flowing shoulder-length side waves framing her cheeks
+  p.rect(8, 12, 3, 15, '#b6bfd1');
+  p.rect(9, 13, 2, 13, '#d7dde9');
+  p.rect(10, 15, 1, 9, '#edf1f8');
+  p.rect(25, 12, 3, 15, '#b6bfd1');
+  p.rect(25, 13, 2, 13, '#d7dde9');
+  p.rect(25, 15, 1, 9, '#edf1f8');
+  // Soft curled shoulder tips
+  p.ellipse(9.4, 26.8, 2.4, 1.7, '#cfd6e4');
+  p.ellipse(26.6, 26.8, 2.4, 1.7, '#cfd6e4');
+  p.px(9, 26, '#eef2f9');
+  p.px(27, 26, '#eef2f9');
+
+  // Charming daisy hairpin tucked on the left side
+  p.px(11, 10, '#fffdf2');
+  p.px(13, 10, '#fffdf2');
+  p.px(12, 9, '#fffdf2');
+  p.px(12, 11, '#fffdf2');
+  p.px(12, 10, '#f7c531');
+
+  // Silver eyebrows
+  p.line(12, 14, 15, 14, '#8c94a6');
+  p.line(21, 14, 24, 14, '#8c94a6');
+
+  // Round gold reading glasses (delicate frames + soft lens shine)
+  p.rect(12, 16, 4, 3, '#eef6fc');
+  p.rect(20, 16, 4, 3, '#eef6fc');
+  // Gold rims
+  p.line(12, 15, 15, 15, '#cfa03a');
+  p.line(12, 19, 15, 19, '#cfa03a');
+  p.line(11, 16, 11, 18, '#cfa03a');
+  p.line(16, 16, 16, 18, '#cfa03a');
+  p.line(20, 15, 23, 15, '#cfa03a');
+  p.line(20, 19, 23, 19, '#cfa03a');
+  p.line(19, 16, 19, 18, '#cfa03a');
+  p.line(24, 16, 24, 18, '#cfa03a');
+  p.line(17, 17, 18, 17, '#c79532');
+
+  // Eyes inside glasses
+  if (mood === 'happy' || mood === 'cheer') {
+    // Happy curved smiling eyes
+    p.px(13, 17, '#291b16');
+    p.px(14, 16, '#291b16');
+    p.px(15, 17, '#291b16');
+    p.px(21, 17, '#291b16');
+    p.px(22, 16, '#291b16');
+    p.px(23, 17, '#291b16');
+  } else {
+    // Kind bright eyes with warm catchlight
+    p.rect(13, 16, 2, 2, '#281a14');
+    p.rect(21, 16, 2, 2, '#281a14');
+    p.px(13, 16, '#ffffff');
+    p.px(21, 16, '#ffffff');
+  }
+
+  // Gentle little nose & warm smile
+  p.px(18, 19, '#e0a47b');
+  if (mood === 'cheer' || mood === 'happy') {
+    p.px(15, 21, '#ad4e44');
+    p.line(16, 22, 20, 22, '#ad4e44');
+    p.px(21, 21, '#ad4e44');
+    p.line(17, 21, 19, 21, '#fff5f0');
+  } else {
+    p.px(16, 21, '#a84e45');
+    p.line(17, 22, 19, 22, '#a84e45');
+    p.px(20, 21, '#a84e45');
+  }
+
+  // Little waving hand peeking up in corner for 'wave'
+  if (mood === 'wave') {
+    p.ellipse(31.5, 24.5, 2.5, 2.6, '#f7cfa8');
+    p.px(32, 23, '#fde2c2');
+    p.rect(30, 27, 3, 4, '#56a68f');
+  }
+
+  p.outline('#2b2019');
+
+  // Joyful golden sparkles for 'cheer'
+  if (mood === 'cheer') {
+    for (const [sx, sy] of [
+      [5, 7],
+      [31, 8],
+    ]) {
+      p.px(sx, sy, '#fff8b8');
+      p.px(sx - 1, sy, '#ffd54a');
+      p.px(sx + 1, sy, '#ffd54a');
+      p.px(sx, sy - 1, '#ffd54a');
+      p.px(sx, sy + 1, '#ffd54a');
+    }
+  }
+
+  const url = p.toDataURL();
+  if (url) spriteCache.set(key, url);
+  return url;
+}
+
+
