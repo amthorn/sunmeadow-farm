@@ -107,7 +107,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
       const st = animalStates.get(animal.id);
       if (st?.isMature) {
         count++;
-        payout += getLiveAnimalSellPayout(animal.animalId, farm, settings, now).payout;
+        payout += getLiveAnimalSellPayout(animal.animalId, settings, now).payout;
       } else if ((animal.feedsApplied?.length || 0) < MAX_FEEDS_PER_ANIMAL) {
         untreated++;
       }
@@ -399,7 +399,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
           const state = animalStates.get(animal.id);
           if (!def || !state) return null;
 
-          const livePayout = getLiveAnimalSellPayout(animal.animalId, farm, settings, now);
+          const livePayout = getLiveAnimalSellPayout(animal.animalId, settings, now);
           const pct = Math.round(state.progress * 100);
           const isInspected = inspectedAnimalId === animal.id;
           const isFed = (animal.feedsApplied?.length || 0) >= MAX_FEEDS_PER_ANIMAL;
@@ -428,11 +428,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
               {state.isMature ? (
                 <span className="barn-stall-payout-tag">
                   +{formatCurrency(livePayout.payout)}
-                  {livePayout.marketTrend === 'surge'
-                    ? ' ↑'
-                    : livePayout.marketTrend === 'oversupplied'
-                      ? ' ↓'
-                      : ''}
+                  {livePayout.marketTrend === 'surge' ? ' ↑' : ''}
                 </span>
               ) : speed > 1 ? (
                 <span className="barn-stall-boost-tag" title="Boosted with animal feed">
@@ -496,7 +492,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
         const def = getEffectiveAnimalById(inspectedAnimal.animalId, settings);
         const state = animalStates.get(inspectedAnimal.id);
         if (!def || !state) return null;
-        const livePayout = getLiveAnimalSellPayout(inspectedAnimal.animalId, farm, settings, now);
+        const livePayout = getLiveAnimalSellPayout(inspectedAnimal.animalId, settings, now);
         const alreadyFed = (inspectedAnimal.feedsApplied?.length || 0) >= MAX_FEEDS_PER_ANIMAL;
         const speed = Math.max(1, inspectedAnimal.speedMultiplier || 1);
 

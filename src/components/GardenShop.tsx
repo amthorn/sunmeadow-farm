@@ -11,7 +11,6 @@ import {
   Maximize2,
   PawPrint,
   Sprout,
-  TrendingDown,
   TrendingUp,
   Unlock,
   Wheat,
@@ -399,7 +398,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
             {filteredSeeds.map((seed) => {
               const unlocked = isSeedUnlocked(farm, seed);
               const owned = farm.seedInventory[seed.id] || 0;
-              const market = getItemMarketInfo(seed.id, farm, now);
+              const market = getItemMarketInfo(seed.id, now);
               const liveSell = Math.max(1, Math.round(seed.harvestValue * market.multiplier));
               const profit = liveSell - seed.seedCost;
               const tileCount = seed.width * seed.height;
@@ -427,13 +426,9 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                       <div className="catalog-title-row">
                         <h3>{seed.name}</h3>
                         <div className="catalog-badge-cluster">
-                          {market.trend !== 'normal' && (
-                            <span className={`market-mini-badge ${market.trend}`}>
-                              {market.trend === 'surge' ? (
-                                <TrendingUp size={11} />
-                              ) : (
-                                <TrendingDown size={11} />
-                              )}
+                          {market.trend === 'surge' && (
+                            <span className="market-mini-badge surge">
+                              <TrendingUp size={11} />
                               {market.pct}%
                             </span>
                           )}
@@ -1328,7 +1323,7 @@ export const GardenShop: React.FC<GardenShopProps> = ({
               <div className="catalog-grid">
                 {filteredAnimals.map((animal) => {
                   const minBarn = getMinBarnForTier(animal.minBarnTier);
-                  const market = getItemMarketInfo(animal.id, farm, now);
+                  const market = getItemMarketInfo(animal.id, now);
                   const liveSell = Math.max(1, Math.round(animal.sellValue * market.multiplier));
                   const profit = liveSell - animal.buyCost;
                   const barnSupports = canBarnHouseAnimal(targetBarn, animal);
@@ -1371,13 +1366,9 @@ export const GardenShop: React.FC<GardenShopProps> = ({
                           <div className="catalog-title-row">
                             <h3>{animal.name}</h3>
                             <div className="catalog-badge-cluster">
-                              {market.trend !== 'normal' && (
-                                <span className={`market-mini-badge ${market.trend}`}>
-                                  {market.trend === 'surge' ? (
-                                    <TrendingUp size={11} />
-                                  ) : (
-                                    <TrendingDown size={11} />
-                                  )}
+                              {market.trend === 'surge' && (
+                                <span className="market-mini-badge surge">
+                                  <TrendingUp size={11} />
                                   {market.pct}%
                                 </span>
                               )}

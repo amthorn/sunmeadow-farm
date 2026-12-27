@@ -11,12 +11,10 @@ import {
   Sparkles,
   Sprout,
   Trash2,
-  TrendingDown,
   TrendingUp,
   X,
 } from 'lucide-react';
 import {
-  ANIMAL_CATALOG,
   computeAutoPlantPlacements,
   EXPANSION_TIERS,
   FARM_ESTATES,
@@ -30,7 +28,6 @@ import {
   getCropGrowthState,
   getEffectiveChemicals,
   getEffectiveExpansionCost,
-  getEffectiveMarketSales,
   getEffectiveSeedById,
   getEffectiveSeeds,
   getFarmTonicCooldownRemainingMs,
@@ -39,11 +36,7 @@ import {
   getLiveCropHarvestPayout,
   getMarketTrendingItems,
   getTileFertility,
-  getUnlockedPlantCount,
-  isMarketOversaturationActive,
-  MARKET_OVERSATURATION_UNLOCK_THRESHOLD,
   MAX_TONICS_PER_CROP,
-  SEED_CATALOG,
 } from '../game/catalog';
 import { getMimiSpriteUrl, getPlantSpriteUrl } from '../game/pixelSprites';
 import {
@@ -210,7 +203,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         withered++;
       } else if (st?.isMature) {
         count++;
-        payout += getLiveCropHarvestPayout(crop, activeSoilFatigue, farm, settings, now).payout;
+        payout += getLiveCropHarvestPayout(crop, activeSoilFatigue, settings, now).payout;
       } else {
         growing++;
         if ((crop.chemicalsApplied?.length || 0) < MAX_TONICS_PER_CROP) {
@@ -283,20 +276,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   );
 
   const marketTrending = useMemo(() => getMarketTrendingItems(now), [now]);
-  const oversuppliedItems = useMemo(() => {
-    const sales = getEffectiveMarketSales(farm, now);
-    const items: { id: string; name: string; pct: number }[] = [];
-    for (const [id, sat] of Object.entries(sales)) {
-      if (sat <= 0) continue;
-      const info = getItemMarketInfo(id, farm, now);
-      if (info.trend !== 'oversupplied') continue;
-      const seed = SEED_CATALOG.find((s) => s.id === id);
-      const animal = ANIMAL_CATALOG.find((a) => a.id === id);
-      const name = seed?.name || animal?.name;
-      if (name) items.push({ id, name, pct: info.pct });
-    }
-    return items.sort((a, b) => a.pct - b.pct).slice(0, 3);
-  }, [farm, now]);
 
   // Painter's algorithm sort: back-to-front along isometric depth (x + y)
   const sortedCrops = useMemo(() => {
@@ -697,28 +676,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         </div>
 
         <div className="market-ticker-right">
-          {!isMarketOversaturationActive(farm) ? (
-            <span
-              className="market-shift-timer"
-              title={`Market oversaturation begins once you unlock ${MARKET_OVERSATURATION_UNLOCK_THRESHOLD} plants in the Garden Shop.`}
-            >
-              No oversupply ({getUnlockedPlantCount(farm)}/{MARKET_OVERSATURATION_UNLOCK_THRESHOLD}{' '}
-              plants)
-            </span>
-          ) : (
-            oversuppliedItems.length > 0 && (
-              <div className="market-ticker-group">
-                <span className="market-ticker-label dip">
-                  <TrendingDown size={13} /> Oversupplied
-                </span>
-                {oversuppliedItems.map((item) => (
-                  <span key={item.id} className="market-chip dip">
-                    {item.name} {item.pct}%
-                  </span>
-                ))}
-              </div>
-            )
-          )}
           <span className="market-shift-timer">
             Shifts in {formatDuration(marketTrending.remainingMs)}
           </span>
@@ -1657,9 +1614,9 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
 
                   {/* Mature Pixel Coin Tag (top-center) + optional Wilt Warning (bottom-center) */}
                   {state.isMature && (() => {
-                    const live = getLiveCropHarvestPayout(crop, activeSoilFatigue, farm, settings, now);
+                    const live = getLiveCropHarvestPayout(crop, activeSoilFatigue, settings, now);
                     const tagText = `+${formatCurrency(live.payout)}${
-                      live.marketTrend === 'surge' ? '↑' : live.marketTrend === 'oversupplied' ? '↓' : ''
+                      live.marketTrend === 'surge' ? '↑' : ''
                     }`;
                     const tagW = Math.max(66, tagText.length * 7.6 + 10);
                     const showWiltSoon = state.witherRemainingMs <= 4 * 60 * 60 * 1000;
@@ -1877,7 +1834,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
           <span className="mimi-speaker-tag">Mimi</span>
           {activeTool === 'plant' && selectedSeed ? (
             selectedSeedOwned > 0 ? (() => {
-              const market = getItemMarketInfo(selectedSeed.id, farm, now);
+              const market = getItemMarketInfo(selectedSeed.id, now);
               const hoverSoil = hoverCell
                 ? getFootprintSoilQuality(
                     activeSoilFatigue,
@@ -1908,7 +1865,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
                     <>
                       Tap or drag soil to plant <strong>{selectedSeed.name}</strong> (
                       {placementDims.width}×{placementDims.height}) · Live payout{' '}
-                      <strong>{formatCurrency(estPayout)}</strong> ({market.pct}% market)
+                      <strong>{formatCurrency(estPayout)}</strong>
+                      {market.trend === 'surge' ? ` (${market.pct}% High Demand)` : ''}
                       {autoPlantCount > 1 ? ` · or tap Plant All (${autoPlantCount})` : ''}
                       {hoverSoil && hoverSoil.state !== 'rich'
                         ? ` · ${
@@ -1957,7 +1915,7 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         const seed = getEffectiveSeedById(inspectedCrop.seedId, settings);
         const state = cropStates.get(inspectedCrop.id);
         if (!seed || !state) return null;
-        const live = getLiveCropHarvestPayout(inspectedCrop, activeSoilFatigue, farm, settings, now);
+        const live = getLiveCropHarvestPayout(inspectedCrop, activeSoilFatigue, settings, now);
         const alreadyBoosted = (inspectedCrop.chemicalsApplied?.length || 0) >= MAX_TONICS_PER_CROP;
         return (
           <div className="crop-inspector-card" role="region" aria-label="Crop Inspector">
