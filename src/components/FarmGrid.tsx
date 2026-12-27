@@ -22,7 +22,6 @@ import {
   formatCountdown,
   formatCurrency,
   formatDuration,
-  getAnimalGrowthState,
   getBarnById,
   getCompostPlotInfo,
   getCropGrowthState,
@@ -45,7 +44,6 @@ import {
   PlayerFarm,
   ShopSubTab,
 } from '../game/types';
-import { BarnYard } from './BarnYard';
 import { ChemicalArtwork, MimiArtwork, PlantArtwork } from './PlantArtwork';
 
 interface FloatingCoin {
@@ -65,8 +63,6 @@ interface FarmGridProps {
   onSelectSeedId: (seedId: string) => void;
   selectedChemicalId: string;
   onSelectChemicalId: (chemicalId: string) => void;
-  selectedFeedId: string;
-  onSelectFeedId: (feedId: string) => void;
   rotated: boolean;
   onToggleRotate: () => void;
   onPlant: (x: number, y: number, width: 1 | 2, height: 1 | 2, seedId: string) => void;
@@ -78,10 +74,6 @@ interface FarmGridProps {
   onClearAllWithered: () => void;
   onApplyChemical: (chemicalId: string, cropId?: string) => void;
   onCompostSoil: () => void;
-  onApplyFeed: (plotIndex: number, feedId: string, animalInstanceId?: string) => void;
-  onSellAnimal: (plotIndex: number, animalInstanceId: string) => void;
-  onSellAllMatureAnimals: (plotIndex: number) => void;
-  onReleaseAnimal: (plotIndex: number, animalInstanceId: string) => void;
   onSwitchFarm: (plotIndex: number) => void;
   onOpenShop: (subTab?: ShopSubTab) => void;
   onOpenGuide?: () => void;
@@ -102,8 +94,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onSelectSeedId,
   selectedChemicalId,
   onSelectChemicalId,
-  selectedFeedId,
-  onSelectFeedId,
   rotated,
   onToggleRotate,
   onPlant,
@@ -115,10 +105,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
   onClearAllWithered,
   onApplyChemical,
   onCompostSoil,
-  onApplyFeed,
-  onSellAnimal,
-  onSellAllMatureAnimals,
-  onReleaseAnimal,
   onSwitchFarm,
   onOpenShop,
   onOpenGuide,
@@ -567,16 +553,8 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         else growing++;
       }
       const barn = getBarnById(plot.barnId);
-      let animalsReady = 0;
-      let animalsGrowing = 0;
-      if (barn && Array.isArray(plot.raisedAnimals)) {
-        for (const a of plot.raisedAnimals) {
-          if (getAnimalGrowthState(a, settings, now).isMature) animalsReady++;
-          else animalsGrowing++;
-        }
-      }
       const estate = FARM_ESTATES.find((e) => e.id === plot.id) || FARM_ESTATES[0];
-      return { plot, ready, withered, growing, barn, animalsReady, animalsGrowing, estate };
+      return { plot, ready, withered, growing, barn, estate };
     });
   }, [plots, settings, now]);
 
@@ -588,56 +566,52 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     <section className="farm-workspace" aria-label="Top-Down 32-Bit Farm Workspace">
       {/* Multi-Farm Switcher Strip */}
       <div className="farm-switcher-bar" role="tablist" aria-label="Your Farms">
-        {plotSummaries.map(
-          ({ plot, ready, withered, growing, barn, animalsReady, animalsGrowing, estate }, idx) => {
-            const isActive = idx === farm.activeFarmIndex;
-            const totalReady = ready + animalsReady;
-            const totalActive = growing + animalsGrowing;
-            return (
-              <button
-                key={plot.id}
-                id={`farm-switch-tab-${plot.id}`}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                className={`farm-plot-tab ${isActive ? 'active' : ''}`}
-                onClick={() => {
-                  if (!isActive) {
-                    setInspectedCropId(null);
-                    setHoverCell(null);
-                    onSwitchFarm(idx);
-                  }
-                }}
-              >
-                <span className="farm-plot-tab-head">
-                  <span
-                    className="farm-plot-dot"
-                    style={{ backgroundColor: estate.grassTheme.base }}
-                    aria-hidden="true"
-                  />
-                  <span className="farm-plot-tab-name">{plot.name}</span>
+        {plotSummaries.map(({ plot, ready, withered, growing, barn, estate }, idx) => {
+          const isActive = idx === farm.activeFarmIndex;
+          return (
+            <button
+              key={plot.id}
+              id={`farm-switch-tab-${plot.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`farm-plot-tab ${isActive ? 'active' : ''}`}
+              onClick={() => {
+                if (!isActive) {
+                  setInspectedCropId(null);
+                  setHoverCell(null);
+                  onSwitchFarm(idx);
+                }
+              }}
+            >
+              <span className="farm-plot-tab-head">
+                <span
+                  className="farm-plot-dot"
+                  style={{ backgroundColor: estate.grassTheme.base }}
+                  aria-hidden="true"
+                />
+                <span className="farm-plot-tab-name">{plot.name}</span>
+              </span>
+              <span className="farm-plot-tab-meta">
+                <span className="farm-plot-tab-size">
+                  {plot.gridWidth}×{plot.gridHeight}
                 </span>
-                <span className="farm-plot-tab-meta">
-                  <span className="farm-plot-tab-size">
-                    {plot.gridWidth}×{plot.gridHeight}
+                {barn && (
+                  <span className="farm-plot-barn-tag" title={barn.name}>
+                    <Home size={11} />
                   </span>
-                  {barn && (
-                    <span className="farm-plot-barn-tag" title={barn.name}>
-                      <Home size={11} />
-                    </span>
-                  )}
-                  {totalReady > 0 ? (
-                    <span className="farm-plot-badge ready">{totalReady} ready</span>
-                  ) : withered > 0 ? (
-                    <span className="farm-plot-badge withered">{withered} dead</span>
-                  ) : totalActive > 0 ? (
-                    <span className="farm-plot-badge">{totalActive}</span>
-                  ) : null}
-                </span>
-              </button>
-            );
-          }
-        )}
+                )}
+                {ready > 0 ? (
+                  <span className="farm-plot-badge ready">{ready} ready</span>
+                ) : withered > 0 ? (
+                  <span className="farm-plot-badge withered">{withered} dead</span>
+                ) : growing > 0 ? (
+                  <span className="farm-plot-badge">{growing}</span>
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
 
         {plots.length < FARM_ESTATES.length && (
           <button
@@ -2039,21 +2013,6 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
           </div>
         );
       })()}
-
-      {/* Barn & Livestock Yard for Active Farm */}
-      <BarnYard
-        farm={farm}
-        settings={settings}
-        now={now}
-        selectedFeedId={selectedFeedId}
-        onSelectFeedId={onSelectFeedId}
-        onApplyFeed={onApplyFeed}
-        onSellAnimal={onSellAnimal}
-        onSellAllMatureAnimals={onSellAllMatureAnimals}
-        onReleaseAnimal={onReleaseAnimal}
-        onSwitchFarm={onSwitchFarm}
-        onOpenShop={onOpenShop}
-      />
     </section>
   );
 };

@@ -394,9 +394,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   <h3>Barns &amp; Livestock ({ANIMAL_CATALOG.length} Animals)</h3>
                 </div>
                 <p className="guide-intro">
-                  Barns unlock once you own <strong>{BARN_UNLOCK_FARM_COUNT} farms</strong>! Each
-                  farm can hold one barn (upgradable anytime in <strong>Garden Shop → Barns</strong>
-                  ), and mature animals are raised and sold right below your crop grid.
+                  Barns unlock once you own <strong>{BARN_UNLOCK_FARM_COUNT} farms</strong>! Build or
+                  upgrade a barn anytime in <strong>Garden Shop → Barns</strong>, then visit the
+                  dedicated <strong>Barns</strong> tab in the main menu to check all your animals,
+                  serve feed, and sell grown livestock in one clean, easy-to-read place.
                 </p>
                 <div className="guide-barn-tiers">
                   {BARN_CATALOG.map((barn) => (
@@ -424,9 +425,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                     sacks (<strong>Clover Pellets</strong>, <strong>Sweet Oat Mash</strong>,{' '}
                     <strong>Honeyed Grain Mix</strong>) or barn-wide troughs (
                     <strong>Meadow Hay Bale</strong>, <strong>Orchard Trough Feast</strong>,{' '}
-                    <strong>Golden Alfalfa Feast</strong>) right inside your Barn Yard to multiply
-                    growth speed and jump maturity! Each animal accepts <strong>1 feed</strong>, and
-                    barn-wide troughs share a <strong>5-minute cooldown</strong>.
+                    <strong>Golden Alfalfa Feast</strong>) right inside the <strong>Barns</strong>{' '}
+                    tab to multiply growth speed and jump maturity! Each animal accepts{' '}
+                    <strong>1 feed</strong>, and barn-wide troughs share a{' '}
+                    <strong>5-minute cooldown</strong>.
                   </li>
                 </ul>
               </section>
