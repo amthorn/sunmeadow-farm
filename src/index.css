@@ -3702,3 +3702,308 @@ input {
     grid-column: 1 / -1;
   }
 }
+
+/* =========================================================
+   FARMER MIMI CHARACTER & GUIDE THEMING
+   ========================================================= */
+.mimi-sprite {
+  image-rendering: pixelated;
+  display: block;
+  flex-shrink: 0;
+}
+
+.guide-header-mimi {
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  padding: 2px;
+  background: linear-gradient(180deg, #e7f6e6 0%, #c6e4be 100%);
+}
+
+.guide-top-mimi-avatar {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-pixel);
+  background: #eaf7e6;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.mimi-avatar-frame {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-pixel);
+  background: linear-gradient(180deg, #eff8ea 0%, #cce5c4 100%);
+  box-shadow: 0 2px 0 var(--border-pixel), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.75);
+  overflow: hidden;
+}
+
+.mimi-avatar-frame.is-sm {
+  width: 36px;
+  height: 36px;
+}
+
+.mimi-speaker-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 1px 7px;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border-pixel);
+  background: #f5d87e;
+  color: #2e1d0d;
+  margin-right: 6px;
+}
+
+/* Meet Farmer Mimi Story Card in Guide */
+.mimi-story-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #eef9e7 0%, #d8eecf 100%);
+  border: 3px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--border-pixel), var(--retro-bevel);
+}
+
+.mimi-story-portrait-stage {
+  width: 92px;
+  height: 92px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-pixel);
+  background: linear-gradient(180deg, #cbeeff 0%, #dff5ff 58%, #88c96b 58%, #6bb052 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+
+.mimi-story-copy {
+  min-width: 0;
+}
+
+.mimi-story-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border-pixel);
+  background: #fff3c4;
+  color: #5b340e;
+  margin-bottom: 5px;
+}
+
+.mimi-story-copy h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  color: #213d22;
+}
+
+.mimi-story-copy p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: #283f26;
+}
+
+/* Mimi speech banners (Guide section tabs & Garden Shop counter) */
+.mimi-speech-banner,
+.mimi-shop-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f4e6c7 100%);
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--border-pixel), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.7);
+}
+
+.mimi-shop-banner {
+  margin-bottom: 14px;
+}
+
+.mimi-speech-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.mimi-speech-text p {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.42;
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+/* Mimi inside Daily Adventure Hero */
+.adventure-hero-main {
+  min-width: 0;
+}
+
+.mimi-adventure-note {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 250, 236, 0.92);
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--border-pixel);
+}
+
+.mimi-adventure-sprite {
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border-pixel);
+  background: linear-gradient(180deg, #d7f0ff 0%, #eef9ff 62%, #8bc96e 62%, #6fb054 100%);
+}
+
+.mimi-adventure-quote p {
+  margin: 3px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.42;
+  color: #2b2016;
+  font-weight: 600;
+}
+
+/* Mimi standing by the meadow gate inside FarmGrid SVG */
+.mimi-meadow-npc {
+  cursor: pointer;
+}
+
+.mimi-meadow-sprite {
+  transition: transform 0.16s ease;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: mimi-gentle-bob 2.8s ease-in-out infinite;
+}
+
+.mimi-meadow-npc:hover .mimi-meadow-sprite,
+.mimi-meadow-npc:focus-visible .mimi-meadow-sprite {
+  transform: scale(1.1) translateY(-2px);
+}
+
+.mimi-meadow-tag {
+  opacity: 0.92;
+  transition: opacity 0.16s ease;
+}
+
+.mimi-meadow-npc:hover .mimi-meadow-tag,
+.mimi-meadow-npc:focus-visible .mimi-meadow-tag {
+  opacity: 1;
+}
+
+@keyframes mimi-gentle-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+/* Mimi Farm Coaching Bar (below the plot) */
+.mimi-farm-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, #fffbf1 0%, #f3e4c3 100%);
+  border: 2.5px solid var(--border-pixel);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--border-pixel);
+}
+
+.mimi-hint-avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border-pixel);
+  background: linear-gradient(180deg, #eff8ea 0%, #cce5c4 100%);
+  overflow: hidden;
+}
+
+.mimi-hint-copy {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.mimi-hint-guide-btn {
+  flex-shrink: 0;
+}
+
+/* Mimi in Guest Preview Strip & Daily Ribbon */
+.preview-sign-in-mimi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.daily-ribbon-mimi {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs);
+  border: 2px solid var(--border-pixel);
+  background: #eef8e8;
+  overflow: hidden;
+}
+
+@media (max-width: 600px) {
+  .mimi-story-card {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .mimi-farm-hint {
+    flex-wrap: wrap;
+  }
+
+  .mimi-hint-guide-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+

@@ -4,7 +4,10 @@ import {
   getBarnSpriteUrl,
   getChemicalSpriteUrl,
   getFeedSpriteUrl,
+  getMimiPortraitUrl,
+  getMimiSpriteUrl,
   getPlantSpriteUrl,
+  MimiMood,
 } from '../game/pixelSprites';
 
 interface PlantArtworkProps {
@@ -114,6 +117,32 @@ export const AnimalArtwork: React.FC<{
       draggable={false}
       aria-hidden="true"
       className={`pixel-sprite ${className}`}
+      style={{ width: size, height: size }}
+    />
+  );
+};
+
+export const MimiArtwork: React.FC<{
+  variant?: 'full' | 'portrait';
+  mood?: MimiMood;
+  size?: number;
+  className?: string;
+  alt?: string;
+}> = ({ variant = 'portrait', mood = 'happy', size = 48, className = '', alt = '' }) => {
+  const src = useMemo(
+    () => (variant === 'full' ? getMimiSpriteUrl(mood) : getMimiPortraitUrl(mood)),
+    [variant, mood]
+  );
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={size}
+      height={size}
+      draggable={false}
+      aria-hidden={alt === '' ? true : undefined}
+      className={`pixel-sprite mimi-sprite ${className}`}
       style={{ width: size, height: size }}
     />
   );

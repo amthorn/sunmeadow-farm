@@ -12,7 +12,6 @@ import {
 } from 'firebase/firestore';
 import {
   AlertTriangle,
-  BookOpen,
   Compass,
   Download,
   ExternalLink,
@@ -114,6 +113,7 @@ import { FarmGrid } from './components/FarmGrid';
 import { GameGuideModal } from './components/GameGuideModal';
 import { GardenShop } from './components/GardenShop';
 import { DailyAdventurePanel } from './components/DailyAdventurePanel';
+import { MimiArtwork } from './components/PlantArtwork';
 import { SettingsPage } from './components/SettingsPage';
 
 const APP_VERSION = `2.5.0-retro+${__BUILD_HASH__}`;
@@ -2686,11 +2686,13 @@ export function App() {
             type="button"
             className="guide-top-btn"
             onClick={() => setIsGuideOpen(true)}
-            title="How to Play & Game Mechanics Guide"
+            title="Mimi's Farm Guide & How to Play"
             aria-label="Open Mimi's Farm Guide"
           >
-            <BookOpen size={15} />
-            <span className="guide-top-btn-label">Guide</span>
+            <span className="guide-top-mimi-avatar" aria-hidden="true">
+              <MimiArtwork variant="portrait" mood="guide" size={20} />
+            </span>
+            <span className="guide-top-btn-label">Mimi&apos;s Guide</span>
           </button>
 
           <div className="coin-pill" title="Available coins">
@@ -2781,10 +2783,15 @@ export function App() {
 
       {!user && authReady && (
         <div className="preview-sign-in-strip">
-          <span>
-            Explore your starter plot freely — sign in with Google whenever you’re ready to
-            save your own personal farm.
-          </span>
+          <div className="preview-sign-in-mimi">
+            <span className="mimi-avatar-frame is-sm" aria-hidden="true">
+              <MimiArtwork variant="portrait" mood="wave" size={32} />
+            </span>
+            <span>
+              <strong>Mimi:</strong> &ldquo;Hi dear! Feel free to try out my starter plot — sign in
+              with Google whenever you&apos;re ready to save our farm together!&rdquo;
+            </span>
+          </div>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -2806,13 +2813,20 @@ export function App() {
             onKeyDown={(e) => e.key === 'Enter' && setActiveTab('adventure')}
           >
             <div className="daily-ribbon-left">
+              <span className="daily-ribbon-mimi" aria-hidden="true">
+                <MimiArtwork
+                  variant="portrait"
+                  mood={adventureReadyToClaim ? 'cheer' : 'happy'}
+                  size={30}
+                />
+              </span>
               <span className="daily-ribbon-badge">
-                <Compass size={14} /> Today’s Adventure
+                <Compass size={14} /> Mimi&apos;s Daily Chores
               </span>
               <strong>{todayAdventure.title}</strong>
               <span className="daily-ribbon-step">
                 {adventureReadyToClaim
-                  ? 'All steps checked off — tap to claim your daily reward!'
+                  ? 'All steps checked off — tap to claim Mimi’s daily reward!'
                   : `Step ${activeStepIdx + 1}/${todayAdventure.steps.length}: ${
                       todayAdventure.steps[activeStepIdx].instruction
                     } (${todayProgress.stepCounts[activeStepIdx]}/${
@@ -2873,6 +2887,7 @@ export function App() {
               if (sub) setShopSubTab(sub);
               setActiveTab('shop');
             }}
+            onOpenGuide={() => setIsGuideOpen(true)}
             floatingCoins={floatingCoins}
           />
         )}

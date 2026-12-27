@@ -18,6 +18,7 @@ import {
   CHEMICAL_CATALOG,
 } from '../game/catalog';
 import { GlobalGameSettings, PlayerFarm } from '../game/types';
+import { MimiArtwork } from './PlantArtwork';
 
 interface DailyAdventurePanelProps {
   farm: PlayerFarm;
@@ -38,10 +39,27 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
 
   const activeIdx = progress.completedSteps.findIndex((done) => !done);
   const allComplete = activeIdx === -1;
+  const completedCount = progress.completedSteps.filter(Boolean).length;
   const rewardMoney = Math.max(
     10,
     Math.round(adventure.rewardMoney * settings.dailyRewardMultiplier)
   );
+
+  const mimiMood = progress.rewardClaimed
+    ? 'happy'
+    : allComplete
+    ? 'cheer'
+    : completedCount > 0
+    ? 'happy'
+    : 'wave';
+
+  const mimiGreeting = progress.rewardClaimed
+    ? "You worked wonders today, dear! Rest your boots — I’ll write up a fresh chore list by sunrise."
+    : allComplete
+    ? "Well look at that — every single chore checked off! Come claim your thank-you basket, dear!"
+    : completedCount > 0
+    ? `You’re already ${completedCount}/${adventure.steps.length} of the way through today’s list! You’ve got the magic touch.`
+    : "Good morning, dear! My old knees could sure use a hand with today’s chores — check them off in order for a basket of coins!";
 
   const rewardItems: string[] = [];
   for (const [seedId, qty] of Object.entries(adventure.rewardSeeds)) {
@@ -59,7 +77,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
   return (
     <section className="page-section" aria-label="Daily Adventure">
       <div className="adventure-hero">
-        <div>
+        <div className="adventure-hero-main">
           <div className="adventure-meta-row">
             <span className="date-pill">
               <Calendar size={14} /> {todayKey}
@@ -70,11 +88,21 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
           </div>
           <h1 className="page-title">{adventure.title}</h1>
           <p className="page-subtitle">{adventure.subtitle}</p>
+
+          <div className="mimi-adventure-note">
+            <div className="mimi-adventure-sprite" aria-hidden="true">
+              <MimiArtwork variant="full" mood={mimiMood} size={64} />
+            </div>
+            <div className="mimi-adventure-quote">
+              <span className="mimi-speaker-tag">Mimi</span>
+              <p>&ldquo;{mimiGreeting}&rdquo;</p>
+            </div>
+          </div>
         </div>
 
         <div className="adventure-reward-box">
           <span className="eyebrow">
-            <Gift size={14} /> Daily Completion Reward
+            <Gift size={14} /> Mimi&apos;s Daily Reward
           </span>
           <div className="reward-cash">{formatCurrency(rewardMoney)}</div>
           <ul className="reward-bonus-list">

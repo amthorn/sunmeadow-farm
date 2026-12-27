@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
-  BookOpen,
   Compass,
   FlaskConical,
+  Heart,
   Home,
   Layers,
   MapPin,
@@ -27,6 +27,8 @@ import {
   SOIL_FULL_RECOVERY_MS,
   SOIL_HARVEST_FATIGUE_MS,
 } from '../game/catalog';
+import { MimiMood } from '../game/pixelSprites';
+import { MimiArtwork } from './PlantArtwork';
 
 interface GameGuideModalProps {
   isOpen: boolean;
@@ -43,6 +45,37 @@ const GUIDE_TABS: { id: GuideSection; label: string }[] = [
   { id: 'estates-barns', label: 'Farms & Barns' },
   { id: 'adventures', label: 'Adventures' },
 ];
+
+const MIMI_SECTION_NOTES: Record<
+  Exclude<GuideSection, 'all'>,
+  { mood: MimiMood; quote: string }
+> = {
+  farming: {
+    mood: 'happy',
+    quote:
+      'My knees sure are grateful for your Plant All button, dear! Just be sure to gather ripe crops within 24 hours so nothing goes to waste.',
+  },
+  'soil-tonics': {
+    mood: 'guide',
+    quote:
+      'Healthy soil is the secret to a happy garden! Let tired rows rest a bit, toss on some compost, or splash on one of my herbal tonics.',
+  },
+  market: {
+    mood: 'cheer',
+    quote:
+      'Keep an eye on the village chalkboard! Whenever folks are craving a crop or critter, they’ll happily pay a sweet bonus for it.',
+  },
+  'estates-barns': {
+    mood: 'wave',
+    quote:
+      'These 10 estates have been in my heart for years — and once we’ve got 3 farms thriving together, we can open the old barns and bring animals back!',
+  },
+  adventures: {
+    mood: 'cheer',
+    quote:
+      'Every morning I jot down 4 little chores for us. Check them off in order and I’ll always tuck a basket of coins and seeds aside for you!',
+  },
+};
 
 export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose }) => {
   const [section, setSection] = useState<GuideSection>('all');
@@ -90,12 +123,12 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
       >
         <div className="guide-modal-header">
           <div className="guide-header-title">
-            <span className="guide-header-icon" aria-hidden="true">
-              <BookOpen size={20} />
+            <span className="guide-header-icon guide-header-mimi" aria-hidden="true">
+              <MimiArtwork variant="portrait" mood="guide" size={38} />
             </span>
             <div>
               <h2 id="guide-modal-title">Mimi&apos;s Farm Guide</h2>
-              <p>Everything you need to grow your valley from one starter plot to 10 estates.</p>
+              <p>Mimi&apos;s handwritten almanac for restoring all {FARM_ESTATES.length} valley estates together.</p>
             </div>
           </div>
           <button
@@ -125,30 +158,66 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
         </div>
 
         <div className="guide-modal-body">
-          {section === 'all' && (
-            <div className="guide-quickstart-box">
-              <div className="guide-quickstart-title">
-                <Sparkles size={16} /> How to Play in 4 Quick Steps
+          {section === 'all' ? (
+            <>
+              {/* Meet Mimi Story Hero */}
+              <div className="mimi-story-card">
+                <div className="mimi-story-portrait-stage" aria-hidden="true">
+                  <MimiArtwork variant="full" mood="wave" size={84} alt="Mimi waving" />
+                </div>
+                <div className="mimi-story-copy">
+                  <div className="mimi-story-badge">
+                    <Heart size={12} /> Meet Farmer Mimi
+                  </div>
+                  <h3>&ldquo;Oh, thank goodness you&apos;re here, dear!&rdquo;</h3>
+                  <p>
+                    I&apos;m <strong>Mimi</strong> — this sunlit valley has been my home for
+                    decades, but my knees aren&apos;t quite what they used to be and ten whole
+                    estates is a bit too much for one short old lady to tend alone! You&apos;ve got
+                    a kind heart and nimble hands, and I just know you&apos;re the right person to
+                    help me bring every garden bed and barn back to life.
+                  </p>
+                </div>
               </div>
-              <ol className="guide-quickstart-steps">
-                <li>
-                  <strong>Buy Seeds</strong> in the <strong>Garden Shop</strong>, then pick a seed
-                  from your satchel and tap open soil squares to plant.
-                </li>
-                <li>
-                  <strong>Wait for Maturity</strong> — crops keep growing even while you&apos;re
-                  away! Use <strong>Tonics</strong> to speed up slow crops.
-                </li>
-                <li>
-                  <strong>Tap Harvest Now</strong> above the board to collect all mature crops for
-                  coins (uprooting early earns <strong>$0</strong>).
-                </li>
-                <li>
-                  <strong>Expand &amp; Scale Up</strong> — expand plots up to 8×8, unlock up to{' '}
-                  {FARM_ESTATES.length} named farms, build barns at {BARN_UNLOCK_FARM_COUNT} farms,
-                  and complete Daily Adventures!
-                </li>
-              </ol>
+
+              <div className="guide-quickstart-box">
+                <div className="guide-quickstart-title">
+                  <Sparkles size={16} /> Mimi&apos;s 4 Quick Steps to Get Started
+                </div>
+                <ol className="guide-quickstart-steps">
+                  <li>
+                    <strong>Buy Seeds</strong> in the <strong>Garden Shop</strong>, then pick a seed
+                    from your satchel and tap open soil squares to plant.
+                  </li>
+                  <li>
+                    <strong>Wait for Maturity</strong> — crops keep growing even while you&apos;re
+                    away! Use <strong>Tonics</strong> to speed up slow crops.
+                  </li>
+                  <li>
+                    <strong>Tap Harvest Now</strong> above the board to collect all mature crops for
+                    coins (uprooting early earns <strong>$0</strong>).
+                  </li>
+                  <li>
+                    <strong>Expand &amp; Scale Up</strong> — expand plots up to 8×8, unlock up to{' '}
+                    {FARM_ESTATES.length} named farms, build barns at {BARN_UNLOCK_FARM_COUNT} farms,
+                    and complete Mimi&apos;s Daily Adventures!
+                  </li>
+                </ol>
+              </div>
+            </>
+          ) : (
+            <div className="mimi-speech-banner">
+              <div className="mimi-avatar-frame" aria-hidden="true">
+                <MimiArtwork
+                  variant="portrait"
+                  mood={MIMI_SECTION_NOTES[section].mood}
+                  size={44}
+                />
+              </div>
+              <div className="mimi-speech-text">
+                <span className="mimi-speaker-tag">Mimi&apos;s Note</span>
+                <p>&ldquo;{MIMI_SECTION_NOTES[section].quote}&rdquo;</p>
+              </div>
             </div>
           )}
 
@@ -414,7 +483,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
             className="btn btn-primary"
             onClick={onClose}
           >
-            Got It — Back to Farming!
+            Let&apos;s Help Mimi Farm!
           </button>
         </div>
       </div>

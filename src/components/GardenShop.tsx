@@ -54,11 +54,13 @@ import {
   SeedFootprint,
   ShopSubTab,
 } from '../game/types';
+import { MimiMood } from '../game/pixelSprites';
 import {
   AnimalArtwork,
   BarnArtwork,
   ChemicalArtwork,
   FeedArtwork,
+  MimiArtwork,
   PlantArtwork,
 } from './PlantArtwork';
 
@@ -307,6 +309,55 @@ export const GardenShop: React.FC<GardenShopProps> = ({
           </button>
         </div>
       </div>
+
+      {(() => {
+        const shopTips: Record<ShopSubTab, { mood: MimiMood; text: string }> = {
+          seeds: {
+            mood: 'happy',
+            text: 'Larger 1×2 and 2×2 seeds bring in a much bigger net yield per square, dear — and every new estate we open unlocks fresh specialty seeds!',
+          },
+          chemicals: {
+            mood: 'guide',
+            text: 'My herbal tonics help slow crops sprout in a hurry! Each crop takes 1 tonic, and farm-wide mists need a short breather between uses.',
+          },
+          land: {
+            mood: 'wave',
+            text: 'Let’s push those fence posts outward whenever our coin jar allows — more rows mean bigger harvests for the whole valley!',
+          },
+          farms: {
+            mood: 'cheer',
+            text: `All ${FARM_ESTATES.length} family estates have been waiting for a helping hand! Every farm you add opens new crops, and barns unlock at ${BARN_UNLOCK_FARM_COUNT} farms.`,
+          },
+          barns: {
+            mood: barnsUnlocked ? 'cheer' : 'wave',
+            text: barnsUnlocked
+              ? 'Oh, how I’ve missed hearing critters in the yard! Pick a farm and raise a cozy barn — you can upgrade it to bigger tiers anytime.'
+              : `Once we’re caring for ${BARN_UNLOCK_FARM_COUNT} farms together, I’ll dust off the barn blueprints so we can bring animals home!`,
+          },
+          animals: {
+            mood: playerHasBarn ? 'happy' : 'guide',
+            text: playerHasBarn
+              ? 'Each little critter grows steadily in its stall — keep an eye on the market ticker to sell mature livestock at peak prices!'
+              : 'Build our first barn in the Barns tab, dear, and we’ll bring home some lively chicks and piglets right away.',
+          },
+          feed: {
+            mood: 'happy',
+            text: 'A warm scoop of grain or a full barn trough keeps every animal growing briskly! Single sacks boost one critter, and troughs feed the whole barn.',
+          },
+        };
+        const tip = shopTips[subTab];
+        return (
+          <div className="mimi-shop-banner">
+            <div className="mimi-avatar-frame" aria-hidden="true">
+              <MimiArtwork variant="portrait" mood={tip.mood} size={40} />
+            </div>
+            <div className="mimi-speech-text">
+              <span className="mimi-speaker-tag">Mimi at the Counter</span>
+              <p>&ldquo;{tip.text}&rdquo;</p>
+            </div>
+          </div>
+        );
+      })()}
 
       {subTab === 'seeds' && (
         <>
