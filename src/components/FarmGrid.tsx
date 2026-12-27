@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Clock,
   FlaskConical,
   Home,
   Leaf,
@@ -18,6 +19,7 @@ import {
   canPlaceCrop,
   EXPANSION_TIERS,
   FARM_ESTATES,
+  formatCountdown,
   formatCurrency,
   formatDuration,
   getAnimalGrowthState,
@@ -161,21 +163,72 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
     return map;
   }, [farm.plantedCrops, settings, now]);
 
-  const { matureCount, maturePayout, untreatedGrowingCount } = useMemo(() => {
+  const { matureCount, maturePayout, untreatedGrowingCount, nextHarvestCrop } = useMemo(() => {
     let count = 0;
     let payout = 0;
     let untreated = 0;
+    let soonest: {
+      crop: PlantedCrop;
+      seedName: string;
+      remainingMs: number;
+    } | null = null;
     for (const crop of farm.plantedCrops) {
       const st = cropStates.get(crop.id);
       if (st?.isMature) {
         count++;
         payout += getLiveCropHarvestPayout(crop, activeSoilFatigue, farm, settings, now).payout;
-      } else if ((crop.chemicalsApplied?.length || 0) < MAX_TONICS_PER_CROP) {
-        untreated++;
+      } else {
+        if ((crop.chemicalsApplied?.length || 0) < MAX_TONICS_PER_CROP) {
+          untreated++;
+        }
+        if (st && st.remainingMs > 0 && (!soonest || st.remainingMs < soonest.remainingMs)) {
+          const seed = getEffectiveSeedById(crop.seedId, settings);
+          soonest = {
+            crop,
+            seedName: seed?.name || crop.seedId,
+            remainingMs: st.remainingMs,
+          };
+        }
       }
     }
-    return { matureCount: count, maturePayout: payout, untreatedGrowingCount: untreated };
+    return {
+      matureCount: count,
+      maturePayout: payout,
+      untreatedGrowingCount: untreated,
+      nextHarvestCrop: soonest,
+    };
   }, [farm.plantedCrops, cropStates, activeSoilFatigue, farm, settings, now]);
+
+  const nextOtherFarmCrop = useMemo(() => {
+    if (plots.length <= 1) return null;
+    let soonest: {
+      plotIndex: number;
+      plotName: string;
+      seedId: string;
+      seedName: string;
+      remainingMs: number;
+    } | null = null;
+    for (let idx = 0; idx < plots.length; idx++) {
+      if (idx === farm.activeFarmIndex) continue;
+      const plot = plots[idx];
+      for (const crop of plot.plantedCrops) {
+        const st = getCropGrowthState(crop, settings, now);
+        if (!st.isMature && st.remainingMs > 0) {
+          if (!soonest || st.remainingMs < soonest.remainingMs) {
+            const seed = getEffectiveSeedById(crop.seedId, settings);
+            soonest = {
+              plotIndex: idx,
+              plotName: plot.name,
+              seedId: crop.seedId,
+              seedName: seed?.name || crop.seedId,
+              remainingMs: st.remainingMs,
+            };
+          }
+        }
+      }
+    }
+    return soonest;
+  }, [plots, farm.activeFarmIndex, settings, now]);
 
   const farmTonicCooldownMs = getFarmTonicCooldownRemainingMs(farm, now);
   const compostInfo = useMemo(
@@ -704,6 +757,59 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
               +{formatCurrency(maturePayout)}
             </span>
           </button>
+        </div>
+      )}
+
+      {/* Next Crop Harvest Countdown Timer */}
+      {(nextHarvestCrop || nextOtherFarmCrop) && (
+        <div
+          id="next-harvest-countdown"
+          className="next-harvest-timer-bar"
+          aria-live="off"
+          aria-label="Countdown until next crop is ready to harvest"
+        >
+          {nextHarvestCrop && (
+            <button
+              type="button"
+              className={`next-harvest-pill ${nextHarvestCrop.remainingMs <= 10_000 ? 'soon' : ''}`}
+              onClick={() => setInspectedCropId(nextHarvestCrop.crop.id)}
+              title="Tap to inspect the next crop ready to harvest"
+            >
+              <Clock size={14} className="next-harvest-icon" />
+              <PlantArtwork seedId={nextHarvestCrop.crop.seedId} stage="mature" size={20} />
+              <span className="next-harvest-label">Next harvest:</span>
+              <span className="next-harvest-crop-name">{nextHarvestCrop.seedName}</span>
+              <span className="next-harvest-clock">
+                {formatCountdown(nextHarvestCrop.remainingMs)}
+              </span>
+            </button>
+          )}
+
+          {nextOtherFarmCrop &&
+            (!nextHarvestCrop || nextOtherFarmCrop.remainingMs < nextHarvestCrop.remainingMs) && (
+              <button
+                type="button"
+                className={`next-harvest-pill other-farm ${
+                  nextOtherFarmCrop.remainingMs <= 10_000 ? 'soon' : ''
+                }`}
+                onClick={() => {
+                  setInspectedCropId(null);
+                  setHoverCell(null);
+                  onSwitchFarm(nextOtherFarmCrop.plotIndex);
+                }}
+                title={`Switch to ${nextOtherFarmCrop.plotName}`}
+              >
+                <Clock size={14} className="next-harvest-icon" />
+                <PlantArtwork seedId={nextOtherFarmCrop.seedId} stage="mature" size={20} />
+                <span className="next-harvest-label">
+                  {nextHarvestCrop ? `Sooner on ${nextOtherFarmCrop.plotName}:` : `Next on ${nextOtherFarmCrop.plotName}:`}
+                </span>
+                <span className="next-harvest-crop-name">{nextOtherFarmCrop.seedName}</span>
+                <span className="next-harvest-clock">
+                  {formatCountdown(nextOtherFarmCrop.remainingMs)}
+                </span>
+              </button>
+            )}
         </div>
       )}
 
