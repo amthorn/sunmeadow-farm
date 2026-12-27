@@ -1991,29 +1991,9 @@ export function checkBarnMasteryMilestones(
 }
 
 // =========================================================
-// DYNAMIC MARKET SUPPLY & DEMAND
+// DYNAMIC MARKET DEMAND (HIGH-DEMAND SURGES)
 // =========================================================
 export const MARKET_CYCLE_MS = 30 * 60 * 1000; // Trending items rotate every 30 minutes
-export const MARKET_DECAY_STEP_MS = 15 * 60 * 1000; // Oversupply decays by 1 every 15 minutes
-export const MAX_MARKET_SATURATION = 6; // Floor ~55% when saturated
-export const MARKET_OVERSATURATION_UNLOCK_THRESHOLD = 10; // Oversupply kicks in after unlocking 10 plants
-
-const VALID_LOCKED_SEED_IDS = new Set(
-  SEED_CATALOG.filter((s) => (s.unlockCost || 0) > 0).map((s) => s.id)
-);
-
-export function getUnlockedPlantCount(farm: Pick<PlayerFarm, 'unlockedSeeds'>): number {
-  if (!Array.isArray(farm.unlockedSeeds) || farm.unlockedSeeds.length === 0) return 0;
-  const unique = new Set<string>();
-  for (const id of farm.unlockedSeeds) {
-    if (VALID_LOCKED_SEED_IDS.has(id)) unique.add(id);
-  }
-  return unique.size;
-}
-
-export function isMarketOversaturationActive(farm: Pick<PlayerFarm, 'unlockedSeeds'>): boolean {
-  return getUnlockedPlantCount(farm) >= MARKET_OVERSATURATION_UNLOCK_THRESHOLD;
-}
 
 function seededPick<T>(items: T[], seed: number, offset: number): T {
   const h = Math.abs((seed * 2654435761 + offset * 1597334677) | 0);
@@ -2069,63 +2049,19 @@ export function getMarketTrendingItems(now: number): {
   };
 }
 
-export function getEffectiveMarketSales(
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
-  now: number
-): Record<string, number> {
-  if (!isMarketOversaturationActive(farm)) return {};
-  const raw = farm.marketSales;
-  if (!raw || typeof raw !== 'object') return {};
-  const lastAt = Number(farm.marketUpdatedAt) || now;
-  const decaySteps = Math.max(0, Math.floor((now - lastAt) / MARKET_DECAY_STEP_MS));
-  const out: Record<string, number> = {};
-  for (const [id, count] of Object.entries(raw)) {
-    const decayed = Math.max(0, Math.min(MAX_MARKET_SATURATION, Math.trunc(Number(count) || 0)) - decaySteps);
-    if (decayed > 0) {
-      out[id] = decayed;
-    }
-  }
-  return out;
-}
-
 export function getItemMarketInfo(
   itemId: string,
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   now: number
 ): {
   multiplier: number;
   pct: number;
-  trend: 'surge' | 'normal' | 'oversupplied';
-  saturation: number;
+  trend: 'surge' | 'normal';
 } {
   const trending = getMarketTrendingItems(now);
-  const baseSurge = trending.multiplierById.get(itemId) || 1;
-  const sales = getEffectiveMarketSales(farm, now);
-  const saturation = sales[itemId] || 0;
-  // Each recent sale drops price by 8%, down to 55% floor
-  const saturationPenalty = saturation * 0.08;
-  const rawMult = Math.max(0.55, Math.min(1.35, Number((baseSurge - saturationPenalty).toFixed(2))));
+  const rawMult = Math.max(1, Math.min(1.35, Number((trending.multiplierById.get(itemId) || 1).toFixed(2))));
   const pct = Math.round(rawMult * 100);
-  const trend: 'surge' | 'normal' | 'oversupplied' =
-    rawMult >= 1.1 ? 'surge' : rawMult <= 0.92 ? 'oversupplied' : 'normal';
-  return { multiplier: rawMult, pct, trend, saturation };
-}
-
-export function applyMarketSalesUpdate(
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
-  soldCounts: Record<string, number>,
-  now: number
-): { marketSales: Record<string, number>; marketUpdatedAt: number } {
-  if (!isMarketOversaturationActive(farm)) {
-    return { marketSales: {}, marketUpdatedAt: now };
-  }
-  const current = getEffectiveMarketSales(farm, now);
-  const next: Record<string, number> = { ...current };
-  for (const [id, qty] of Object.entries(soldCounts)) {
-    if (qty <= 0) continue;
-    next[id] = Math.min(MAX_MARKET_SATURATION, (next[id] || 0) + qty);
-  }
-  return { marketSales: next, marketUpdatedAt: now };
+  const trend: 'surge' | 'normal' = rawMult >= 1.1 ? 'surge' : 'normal';
+  return { multiplier: rawMult, pct, trend };
 }
 
 // =========================================================
@@ -2248,20 +2184,19 @@ export function getFarmTonicCooldownRemainingMs(
 export function getLiveCropHarvestPayout(
   crop: Pick<PlantedCrop, 'seedId' | 'x' | 'y' | 'width' | 'height'>,
   soilFatigue: Record<string, number> | undefined,
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   settings: GlobalGameSettings,
   now: number
 ): {
   payout: number;
   basePayout: number;
   marketPct: number;
-  marketTrend: 'surge' | 'normal' | 'oversupplied';
+  marketTrend: 'surge' | 'normal';
   soilState: 'rich' | 'tired' | 'depleted';
   soilYieldFactor: number;
 } {
   const seed = getEffectiveSeedById(crop.seedId, settings);
   const basePayout = seed ? seed.harvestValue : 0;
-  const market = getItemMarketInfo(crop.seedId, farm, now);
+  const market = getItemMarketInfo(crop.seedId, now);
   const soil = getFootprintSoilQuality(soilFatigue, crop.x, crop.y, crop.width, crop.height, now);
   const payout = Math.max(1, Math.round(basePayout * market.multiplier * soil.yieldFactor));
   return {
@@ -2276,18 +2211,17 @@ export function getLiveCropHarvestPayout(
 
 export function getLiveAnimalSellPayout(
   animalId: string,
-  farm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'>,
   settings: GlobalGameSettings,
   now: number
 ): {
   payout: number;
   basePayout: number;
   marketPct: number;
-  marketTrend: 'surge' | 'normal' | 'oversupplied';
+  marketTrend: 'surge' | 'normal';
 } {
   const animal = getEffectiveAnimalById(animalId, settings);
   const basePayout = animal ? animal.sellValue : 0;
-  const market = getItemMarketInfo(animalId, farm, now);
+  const market = getItemMarketInfo(animalId, now);
   const payout = Math.max(1, Math.round(basePayout * market.multiplier));
   return {
     payout,
@@ -3080,16 +3014,6 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
   };
 
   const safeMastery = normalizeMastery(synced.mastery);
-  const decayedSales = getEffectiveMarketSales(synced, now);
-  const safeMarketSales: Record<string, number> = {};
-  let marketSalesCount = 0;
-  for (const [k, v] of Object.entries(decayedSales)) {
-    if (marketSalesCount >= 60) break;
-    if (VALID_SEED_IDS.has(k) || VALID_ANIMAL_IDS.has(k)) {
-      safeMarketSales[k] = Math.max(1, Math.min(MAX_MARKET_SATURATION, Math.trunc(v)));
-      marketSalesCount++;
-    }
-  }
 
   const result: PlayerFarm = {
     ownerId: String(ownerId).slice(0, 128),
@@ -3123,11 +3047,6 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
 
   if (safeUnlockedFeeds.length > 0) {
     result.unlockedFeeds = safeUnlockedFeeds;
-  }
-
-  if (marketSalesCount > 0) {
-    result.marketSales = safeMarketSales;
-    result.marketUpdatedAt = Math.max(1, Math.trunc(Number(synced.marketUpdatedAt) || now));
   }
 
   const lastTonic = Math.trunc(Number(synced.lastFarmTonicAt) || 0);

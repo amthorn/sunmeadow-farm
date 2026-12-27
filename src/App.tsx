@@ -37,7 +37,6 @@ import {
 import {
   applyAdventureAction,
   applyHarvestSoilFatigue,
-  applyMarketSalesUpdate,
   areBarnsUnlocked,
   BARN_UNLOCK_FARM_COUNT,
   canBarnHouseAnimal,
@@ -1138,7 +1137,7 @@ export function App() {
           };
         }
 
-        const live = getLiveCropHarvestPayout(crop, activePlot?.soilFatigue, synced, settings, ts);
+        const live = getLiveCropHarvestPayout(crop, activePlot?.soilFatigue, settings, ts);
         const nextSoilFatigue = applyHarvestSoilFatigue(
           activePlot?.soilFatigue,
           crop.x,
@@ -1161,8 +1160,6 @@ export function App() {
         else if (seed.footprint === '1x2') nextMastery.h1x2 += 1;
         else nextMastery.h2x2 += 1;
 
-        const nextMarket = applyMarketSalesUpdate(synced, { [seed.id]: 1 }, ts);
-
         spawnFloatingCoin(crop.x, crop.y, live.payout);
         return {
           nextFarm: {
@@ -1173,8 +1170,6 @@ export function App() {
             plantedCrops: synced.plantedCrops.filter((c) => c.id !== cropId),
             farmPlots: nextPlots,
             mastery: nextMastery,
-            marketSales: nextMarket.marketSales,
-            marketUpdatedAt: nextMarket.marketUpdatedAt,
           },
           action: {
             type: 'harvest',
@@ -1184,9 +1179,10 @@ export function App() {
           },
           sound: 'harvest',
           toast: {
-            text: `Harvested ${seed.name} for +${formatCurrency(live.payout)} (${
-              live.marketPct
-            }% market)!`,
+            text:
+              live.marketTrend === 'surge'
+                ? `Harvested ${seed.name} for +${formatCurrency(live.payout)} (${live.marketPct}% High Demand)!`
+                : `Harvested ${seed.name} for +${formatCurrency(live.payout)}!`,
             tone: 'success',
           },
         };
@@ -1208,17 +1204,12 @@ export function App() {
       let advProgress = synced.dailyAdventure;
       const nextMastery = normalizeMastery(synced.mastery);
       let workingSoil = activePlot?.soilFatigue;
-      let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'> = {
-        marketSales: synced.marketSales,
-        marketUpdatedAt: synced.marketUpdatedAt,
-        unlockedSeeds: synced.unlockedSeeds,
-      };
 
       for (const crop of synced.plantedCrops) {
         const seed = getEffectiveSeedById(crop.seedId, settings);
         const state = getCropGrowthState(crop, settings, ts);
         if (seed && state.isMature && !state.isWithered) {
-          const live = getLiveCropHarvestPayout(crop, workingSoil, workingMarketFarm, settings, ts);
+          const live = getLiveCropHarvestPayout(crop, workingSoil, settings, ts);
           earnedTotal += live.payout;
           harvestedCount++;
           spawnFloatingCoin(crop.x, crop.y, live.payout);
@@ -1231,8 +1222,6 @@ export function App() {
             crop.height,
             ts
           );
-          const updatedMarket = applyMarketSalesUpdate(workingMarketFarm, { [seed.id]: 1 }, ts);
-          workingMarketFarm = { ...workingMarketFarm, ...updatedMarket };
 
           if (seed.footprint === '1x1') nextMastery.h1x1 += 1;
           else if (seed.footprint === '1x2') nextMastery.h1x2 += 1;
@@ -1270,8 +1259,6 @@ export function App() {
           plantedCrops: remaining,
           farmPlots: nextPlots,
           mastery: nextMastery,
-          marketSales: workingMarketFarm.marketSales,
-          marketUpdatedAt: workingMarketFarm.marketUpdatedAt,
           dailyAdventure: advProgress,
         },
         sound: 'harvest',
@@ -2013,8 +2000,7 @@ export function App() {
           };
         }
 
-        const live = getLiveAnimalSellPayout(def.id, synced, settings, ts);
-        const nextMarket = applyMarketSalesUpdate(synced, { [def.id]: 1 }, ts);
+        const live = getLiveAnimalSellPayout(def.id, settings, ts);
         const nextMastery = normalizeMastery(synced.mastery);
         if (def.minBarnTier === 1) nextMastery.a1 += 1;
         else if (def.minBarnTier === 2) nextMastery.a2 += 1;
@@ -2038,14 +2024,13 @@ export function App() {
             totalHarvests: synced.totalHarvests + 1,
             farmPlots: nextPlots,
             mastery: nextMastery,
-            marketSales: nextMarket.marketSales,
-            marketUpdatedAt: nextMarket.marketUpdatedAt,
           },
           sound: 'harvest',
           toast: {
-            text: `Sold mature ${def.name} for +${formatCurrency(live.payout)} (${
-              live.marketPct
-            }% market)!`,
+            text:
+              live.marketTrend === 'surge'
+                ? `Sold mature ${def.name} for +${formatCurrency(live.payout)} (${live.marketPct}% High Demand)!`
+                : `Sold mature ${def.name} for +${formatCurrency(live.payout)}!`,
             tone: 'success',
           },
         };
@@ -2066,21 +2051,14 @@ export function App() {
         let soldCount = 0;
         const remaining: RaisedAnimal[] = [];
         const nextMastery = normalizeMastery(synced.mastery);
-        let workingMarketFarm: Pick<PlayerFarm, 'marketSales' | 'marketUpdatedAt' | 'unlockedSeeds'> = {
-          marketSales: synced.marketSales,
-          marketUpdatedAt: synced.marketUpdatedAt,
-          unlockedSeeds: synced.unlockedSeeds,
-        };
 
         for (const animal of targetPlot.raisedAnimals) {
           const def = getEffectiveAnimalById(animal.animalId, settings);
           const state = getAnimalGrowthState(animal, settings, ts);
           if (def && state.isMature) {
-            const live = getLiveAnimalSellPayout(def.id, workingMarketFarm, settings, ts);
+            const live = getLiveAnimalSellPayout(def.id, settings, ts);
             earnedTotal += live.payout;
             soldCount++;
-            const updatedMarket = applyMarketSalesUpdate(workingMarketFarm, { [def.id]: 1 }, ts);
-            workingMarketFarm = { ...workingMarketFarm, ...updatedMarket };
             if (def.minBarnTier === 1) nextMastery.a1 += 1;
             else if (def.minBarnTier === 2) nextMastery.a2 += 1;
             else if (def.minBarnTier === 3) nextMastery.a3 += 1;
@@ -2109,8 +2087,6 @@ export function App() {
             totalHarvests: synced.totalHarvests + soldCount,
             farmPlots: nextPlots,
             mastery: nextMastery,
-            marketSales: workingMarketFarm.marketSales,
-            marketUpdatedAt: workingMarketFarm.marketUpdatedAt,
           },
           sound: 'harvest',
           toast: {

@@ -20,8 +20,6 @@ import {
   FARM_TONIC_COOLDOWN_MS,
   formatCurrency,
   MARKET_CYCLE_MS,
-  MARKET_DECAY_STEP_MS,
-  MARKET_OVERSATURATION_UNLOCK_THRESHOLD,
   MAX_TONICS_PER_CROP,
   SEED_CATALOG,
   SOIL_FULL_RECOVERY_MS,
@@ -99,7 +97,6 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
   const starterSeedCount = SEED_CATALOG.filter((s) => !(s.unlockCost && s.unlockCost > 0)).length;
   const lockedSeedCount = SEED_CATALOG.length - starterSeedCount;
   const marketCycleMins = Math.round(MARKET_CYCLE_MS / 60000);
-  const marketDecayMins = Math.round(MARKET_DECAY_STEP_MS / 60000);
   const tonicCooldownMins = Math.round(FARM_TONIC_COOLDOWN_MS / 60000);
   const soilRecoveryMins = Math.round(SOIL_FULL_RECOVERY_MS / 60000);
   const soilFatigueMins = Math.round(SOIL_HARVEST_FATIGUE_MS / 60000);
@@ -341,7 +338,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                 <span className="guide-card-badge gold">
                   <TrendingUp size={16} />
                 </span>
-                <h3>Village Market (Supply &amp; Demand)</h3>
+                <h3>Village Market (High Demand Surges)</h3>
               </div>
               <ul className="guide-list">
                 <li>
@@ -351,17 +348,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   <strong>+25% to +35% bonus payout</strong>!
                 </li>
                 <li>
-                  <strong>Oversupply Protection:</strong> Market oversaturation{' '}
-                  <strong>does not kick in until you unlock {MARKET_OVERSATURATION_UNLOCK_THRESHOLD}{' '}
-                  plants</strong> in the Garden Shop — early farmers enjoy full 100%+ payouts with
-                  zero oversupply penalties.
-                </li>
-                <li>
-                  <strong>Managing Oversupply (10+ Unlocked Plants):</strong> Selling the exact same
-                  crop or animal repeatedly lowers its market price by <strong>−8% per sale</strong>{' '}
-                  (down to a <strong>55% floor</strong>). Oversupply cools off automatically by 1
-                  step every <strong>{marketDecayMins} minutes</strong> — diversify crops or harvest
-                  High Demand items to maximize profit!
+                  <strong>Always Full Base Value:</strong> Every crop and animal always sells for at
+                  least <strong>100% of its base payout</strong> (affected only by soil fertility
+                  for crops), with zero oversupply penalties no matter how many you harvest or sell.
                 </li>
               </ul>
             </section>
