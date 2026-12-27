@@ -13,9 +13,11 @@ import {
   areBarnsUnlocked,
   BARN_CATALOG,
   BARN_UNLOCK_FARM_COUNT,
+  FARM_ESTATES,
   formatCurrency,
   formatDuration,
   getAnimalGrowthState,
+  getBarnById,
   getBarnFeedCooldownRemainingMs,
   getEffectiveAnimalById,
   getEffectiveFeeds,
@@ -74,53 +76,46 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     [plots]
   );
 
-  // Per-barn summary counts (total animals & ready-to-sell count)
-  const barnSummaries = useMemo(() => {
-    return ownedBarns.map((entry) => {
-      const animals = entry.plot.raisedAnimals || [];
+  // Summaries for all owned farms (exact same order & layout as the Farm page switcher)
+  const plotBarnSummaries = useMemo(() => {
+    return plots.map((plot, plotIndex) => {
+      const estate = FARM_ESTATES.find((e) => e.id === plot.id) || FARM_ESTATES[0];
+      const barn = getBarnById(plot.barnId);
+      const animals = barn && Array.isArray(plot.raisedAnimals) ? plot.raisedAnimals : [];
       let readyCount = 0;
+      let growingCount = 0;
       for (const animal of animals) {
-        if (getAnimalGrowthState(animal, settings, now).isMature) {
-          readyCount++;
-        }
+        if (getAnimalGrowthState(animal, settings, now).isMature) readyCount++;
+        else growingCount++;
       }
       return {
-        ...entry,
+        plot,
+        plotIndex,
+        estate,
+        barn,
         animalCount: animals.length,
         readyCount,
+        growingCount,
       };
     });
-  }, [ownedBarns, settings, now]);
+  }, [plots, settings, now]);
 
-  const totalAnimalsAllBarns = useMemo(
-    () => barnSummaries.reduce((sum, b) => sum + b.animalCount, 0),
-    [barnSummaries]
-  );
-  const totalReadyAllBarns = useMemo(
-    () => barnSummaries.reduce((sum, b) => sum + b.readyCount, 0),
-    [barnSummaries]
-  );
-
-  // Keep selectedPlotIndex pointing at an owned barn whenever barns exist
-  const activeBarnEntry = useMemo(() => {
-    if (barnSummaries.length === 0) return null;
-    const exact = barnSummaries.find((b) => b.plotIndex === selectedPlotIndex);
-    if (exact) return exact;
-    const withReady = barnSummaries.find((b) => b.readyCount > 0);
-    return withReady || barnSummaries[0];
-  }, [barnSummaries, selectedPlotIndex]);
+  const activePlotIndex =
+    selectedPlotIndex >= 0 && selectedPlotIndex < plots.length ? selectedPlotIndex : 0;
 
   useEffect(() => {
-    if (activeBarnEntry && activeBarnEntry.plotIndex !== selectedPlotIndex) {
-      onSelectPlotIndex(activeBarnEntry.plotIndex);
+    if (plots.length > 0 && (selectedPlotIndex < 0 || selectedPlotIndex >= plots.length)) {
+      onSelectPlotIndex(0);
     }
-  }, [activeBarnEntry, selectedPlotIndex, onSelectPlotIndex]);
+  }, [plots.length, selectedPlotIndex, onSelectPlotIndex]);
 
-  // Reset inspector & single-feed tap mode when switching barns
+  // Reset inspector & single-feed tap mode when switching farms
   useEffect(() => {
     setInspectedAnimalId(null);
     setActiveSingleFeedId(null);
-  }, [activeBarnEntry?.plotIndex]);
+  }, [activePlotIndex]);
+
+  const activeEntry = plotBarnSummaries[activePlotIndex] || plotBarnSummaries[0] || null;
 
   const effectiveFeeds = useMemo(() => getEffectiveFeeds(settings), [settings]);
   const ownedFeeds = useMemo(
@@ -158,7 +153,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
 
   const barnFeedCooldownMs = getBarnFeedCooldownRemainingMs(farm, now);
 
-  const raisedAnimals = activeBarnEntry?.plot.raisedAnimals || [];
+  const raisedAnimals = activeEntry?.barn ? activeEntry.plot.raisedAnimals || [] : [];
 
   const animalStates = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getAnimalGrowthState>>();
@@ -201,26 +196,88 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     [raisedAnimals, inspectedAnimalId]
   );
 
-  // Page Subtitle
-  const pageSubtitle = !barnsUnlocked
-    ? `Own ${BARN_UNLOCK_FARM_COUNT} farms to unlock barns and start raising animals.`
-    : ownedBarns.length === 0
-      ? 'Build a cozy barn on any of your farms to raise animals.'
-      : `${ownedBarns.length} ${ownedBarns.length === 1 ? 'barn' : 'barns'} · ${totalAnimalsAllBarns} ${
-          totalAnimalsAllBarns === 1 ? 'animal' : 'animals'
-        }${totalReadyAllBarns > 0 ? ` · ${totalReadyAllBarns} ready to sell` : ''}`;
+  // Shared Farm Switcher Bar (identical look & layout to FarmGrid's switcher)
+  const renderFarmSwitcherBar = () => (
+    <div className="farm-switcher-bar" role="tablist" aria-label="Your Farms">
+      {plotBarnSummaries.map(
+        ({ plot, plotIndex, estate, barn, animalCount, readyCount, growingCount }) => {
+          const isActive = plotIndex === activePlotIndex;
+          return (
+            <button
+              key={plot.id}
+              id={`barn-switch-tab-${plot.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`farm-plot-tab ${isActive ? 'active' : ''}`}
+              onClick={() => onSelectPlotIndex(plotIndex)}
+            >
+              <span className="farm-plot-tab-head">
+                <span
+                  className="farm-plot-dot"
+                  style={{ backgroundColor: estate.grassTheme.base }}
+                  aria-hidden="true"
+                />
+                <span className="farm-plot-tab-name">{plot.name}</span>
+              </span>
+              <span className="farm-plot-tab-meta">
+                {barn ? (
+                  <>
+                    <span className="farm-plot-tab-size">
+                      {animalCount}/{barn.capacity}
+                    </span>
+                    <span className="farm-plot-barn-tag" title={barn.name}>
+                      <Home size={11} />
+                    </span>
+                    {readyCount > 0 ? (
+                      <span className="farm-plot-badge ready">{readyCount} ready</span>
+                    ) : growingCount > 0 ? (
+                      <span className="farm-plot-badge">{growingCount}</span>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="farm-plot-tab-size">No barn</span>
+                )}
+              </span>
+            </button>
+          );
+        }
+      )}
+
+      {firstEmptyFarmPlot ? (
+        <button
+          id="btn-barns-build-more"
+          type="button"
+          className={`farm-plot-buy-tab ${plots.length % 2 === 0 ? 'buy-tab-full-row' : ''}`}
+          onClick={() => onOpenShop('barns', firstEmptyFarmPlot.plotIndex)}
+        >
+          <Plus size={15} />
+          <span>
+            Build Barn ({ownedBarns.length}/{plots.length})
+          </span>
+        </button>
+      ) : plots.length < FARM_ESTATES.length ? (
+        <button
+          id="btn-barns-buy-more-farms"
+          type="button"
+          className={`farm-plot-buy-tab ${plots.length % 2 === 0 ? 'buy-tab-full-row' : ''}`}
+          onClick={() => onOpenShop('farms')}
+        >
+          <Plus size={15} />
+          <span>
+            Buy Farm ({plots.length}/{FARM_ESTATES.length})
+          </span>
+        </button>
+      ) : null}
+    </div>
+  );
 
   // Locked state (< 3 farms)
   if (!barnsUnlocked) {
     const progressPct = Math.min(100, Math.round((plots.length / BARN_UNLOCK_FARM_COUNT) * 100));
     return (
       <section className="page-section barns-page" aria-label="Your Barns">
-        <div className="section-header">
-          <div>
-            <h1 className="page-title">Your Barns</h1>
-            <p className="page-subtitle">{pageSubtitle}</p>
-          </div>
-        </div>
+        {renderFarmSwitcherBar()}
 
         <div className="barn-welcome-card">
           <div className="barn-welcome-visual">
@@ -266,16 +323,12 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     );
   }
 
-  // Unlocked, but no barns built yet
-  if (!activeBarnEntry) {
+  // Unlocked, but selected farm plot doesn't have a barn yet
+  if (!activeEntry || !activeEntry.barn) {
+    const targetName = activeEntry?.plot.name || 'This Farm';
     return (
       <section className="page-section barns-page" aria-label="Your Barns">
-        <div className="section-header">
-          <div>
-            <h1 className="page-title">Your Barns</h1>
-            <p className="page-subtitle">{pageSubtitle}</p>
-          </div>
-        </div>
+        {renderFarmSwitcherBar()}
 
         <div className="barn-welcome-card">
           <div className="barn-welcome-visual">
@@ -285,20 +338,19 @@ export const BarnYard: React.FC<BarnYardProps> = ({
           </div>
 
           <div className="barn-welcome-copy">
-            <h2>Ready for Your First Barn!</h2>
+            <h2>No Barn on {targetName} Yet</h2>
             <p>
-              <strong>Mimi:</strong> &ldquo;You&apos;ve unlocked barns! Pick any of your farms to
-              build your first barn, then fill the stalls with animals that grow into big
-              payouts.&rdquo;
+              <strong>Mimi:</strong> &ldquo;{targetName} is ready for a cozy barn whenever you&apos;d
+              like! Build one here to start raising animals for big payouts.&rdquo;
             </p>
             <button
-              id="btn-build-first-barn"
+              id="btn-build-barn-selected-farm"
               type="button"
               className="btn btn-primary btn-lg"
-              onClick={() => onOpenShop('barns', firstEmptyFarmPlot?.plotIndex ?? 0)}
+              onClick={() => onOpenShop('barns', activePlotIndex)}
             >
               <Home size={18} />
-              Build Your First Barn
+              Build a Barn on {targetName}
             </button>
           </div>
         </div>
@@ -306,64 +358,13 @@ export const BarnYard: React.FC<BarnYardProps> = ({
     );
   }
 
-  const { plot: activePlot, barn, plotIndex: activePlotIndex } = activeBarnEntry;
+  const { plot: activePlot, barn } = activeEntry;
   const openStalls = Math.max(0, barn.capacity - raisedAnimals.length);
   const nextBarnTier = BARN_CATALOG.find((b) => b.tier === barn.tier + 1) || null;
 
   return (
     <section className="page-section barns-page" aria-label="Your Barns">
-      {/* Calm Page Header */}
-      <div className="section-header barns-page-header">
-        <div>
-          <h1 className="page-title">Your Barns</h1>
-          <p className="page-subtitle">{pageSubtitle}</p>
-        </div>
-
-        {firstEmptyFarmPlot && (
-          <button
-            id="btn-barns-add-another"
-            type="button"
-            className="btn btn-soft barn-header-add-btn"
-            onClick={() => onOpenShop('barns', firstEmptyFarmPlot.plotIndex)}
-          >
-            <Plus size={17} />
-            Build Barn on Another Farm
-          </button>
-        )}
-      </div>
-
-      {/* Big, Calm Barn Selector (only shown when you own 2+ barns) */}
-      {barnSummaries.length > 1 && (
-        <div className="barn-selector-grid" role="tablist" aria-label="Choose a Barn">
-          {barnSummaries.map((entry) => {
-            const isSelected = entry.plotIndex === activePlotIndex;
-            return (
-              <button
-                key={entry.plot.id}
-                id={`barn-select-${entry.plot.id}`}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                className={`barn-selector-card ${isSelected ? 'active' : ''}`}
-                onClick={() => onSelectPlotIndex(entry.plotIndex)}
-              >
-                <div className="barn-selector-art">
-                  <BarnArtwork barnId={entry.barn.id} size={40} />
-                </div>
-                <div className="barn-selector-info">
-                  <span className="barn-selector-farm">{entry.plot.name}</span>
-                  <span className="barn-selector-meta">
-                    {entry.animalCount} / {entry.barn.capacity} Animals
-                  </span>
-                </div>
-                {entry.readyCount > 0 && (
-                  <span className="barn-selector-ready-pill">{entry.readyCount} Ready</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {renderFarmSwitcherBar()}
 
       {/* Selected Barn Workspace */}
       <div className="barn-stage-card" aria-label={`${activePlot.name} ${barn.name}`}>

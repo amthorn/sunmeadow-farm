@@ -1691,6 +1691,7 @@ export function App() {
       }
       const plots = farmRef.current.farmPlots || [];
       if (plotIndex < 0 || plotIndex >= plots.length) return;
+      setSelectedBarnPlotIdx(plotIndex);
       if (plotIndex === farmRef.current.activeFarmIndex) return;
 
       void ensureSignedInAndPersist(`switch_farm:${plotIndex}`, (current) => {
