@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Assumed Data Model:
 // - Collection users (ID: Firebase Auth UID) -> fields: uid: string (required, immutable, <=128), email: string (required, immutable, verified token match or empty, <=254), displayName: string (required, <=100), role: string ('player' | 'admin', immutable for non-admins), createdAt: number (required, immutable, >0), updatedAt: number (required, >0)
-// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, <=60), money: number (0..1e9), totalEarned: number (>=0), totalHarvests: int (>=0), expansionLevel: int, gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), feedInventory: optional map (<=6 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), unlockedFeeds: optional list (<=6 entries), plantedCrops: list (<=64; tail crop validated for exact 10 keys and in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (>=0), farmPlots: optional list (1..10 named farm plots; active plot validated via Pigeonhole key count 7/8/9/10, parity with top-level farm fields, optional soilFatigue map <=64, and optional barnId + raisedAnimals when farmPlots.size() >= 3 enforcing barn capacities 4/8/14/24), mastery: optional 7-key map, marketSales: optional map (<=60), marketUpdatedAt: optional number, lastFarmTonicAt: optional number, lastBarnFeedAt: optional number, dailyAdventure: map (exact 5 keys), adventureStreak: int, preferences: map (exact 2 bools), updatedAt: number. Worst-case farm writes stay ~735 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
+// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, <=60), money: number (0..1e9), totalEarned: number (>=0), totalHarvests: int (>=0), expansionLevel: int, gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), feedInventory: optional map (<=6 entries), unlockedSeeds: optional list (<=48 entries), unlockedChemicals: optional list (<=7 entries), unlockedFeeds: optional list (<=6 entries), plantedCrops: list (<=64; tail crop validated for exact 10 keys and in-bounds against gridWidth/gridHeight), activeFarmIndex: optional int (>=0), farmPlots: optional list (1..10 named farm plots; active plot validated via Pigeonhole key count 7/8/9/10, parity with top-level farm fields, optional soilFatigue map <=64, and optional barnId + raisedAnimals when farmPlots.size() >= 3 enforcing barn capacities 4/8/14/24), mastery: optional 7-key map, marketSales: optional map (<=60), marketUpdatedAt: optional number, lastFarmTonicAt: optional number, lastBarnFeedAt: optional number, dailyAdventure: map (exact 5 keys), adventureStreak: int, claimedAchievements: optional unique list (<=80 string IDs <=40 chars), achievementStats: optional 6-key int map (0..1e7), preferences: map (exact 2 bools), updatedAt: number. Worst-case farm writes stay ~790 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
 // - Collection gameSettings (ID: 'global') -> fields: globalGrowthRate: number (0.1..20), globalSeedPriceMultiplier: number (0.1..10), globalHarvestPayoutMultiplier: number (0.1..10), landCostMultiplier: number (0.1..10), dailyRewardMultiplier: number (0.1..10), plantOverrides: map (<=48 entries), chemicalOverrides: map (<=7 entries), updatedAt: number (>0), updatedBy: string (display name only, no '@' or newline, 1..100)
 //
 // Access Matrix:
@@ -109,6 +109,16 @@ service cloud.firestore {
         && adv.rewardClaimed is bool;
     }
 
+    function isValidAchievementStats(stats) {
+      return stats is map && stats.size() == 6
+        && stats.seedsPlanted is int && stats.seedsPlanted >= 0 && stats.seedsPlanted <= 10000000
+        && stats.seedsBought is int && stats.seedsBought >= 0 && stats.seedsBought <= 10000000
+        && stats.tonicsUsed is int && stats.tonicsUsed >= 0 && stats.tonicsUsed <= 10000000
+        && stats.feedsUsed is int && stats.feedsUsed >= 0 && stats.feedsUsed <= 10000000
+        && stats.compostsUsed is int && stats.compostsUsed >= 0 && stats.compostsUsed <= 10000000
+        && stats.surgeSales is int && stats.surgeSales >= 0 && stats.surgeSales <= 10000000;
+    }
+
     function isValidPreferences(prefs) {
       return prefs is map && prefs.size() == 2
         && prefs.soundEnabled is bool
@@ -129,6 +139,8 @@ service cloud.firestore {
           + ('marketUpdatedAt' in data ? 1 : 0)
           + ('lastFarmTonicAt' in data ? 1 : 0)
           + ('lastBarnFeedAt' in data ? 1 : 0)
+          + ('claimedAchievements' in data ? 1 : 0)
+          + ('achievementStats' in data ? 1 : 0)
         && data.farmName is string && data.farmName.size() <= 60
         && data.money is number && data.money >= 0 && data.money <= 1000000000
         && data.totalEarned is number && data.totalEarned >= 0
@@ -148,6 +160,16 @@ service cloud.firestore {
         && (!('marketUpdatedAt' in data) || data.marketUpdatedAt is number)
         && (!('lastFarmTonicAt' in data) || data.lastFarmTonicAt is number)
         && (!('lastBarnFeedAt' in data) || data.lastBarnFeedAt is number)
+        && (!('claimedAchievements' in data) || (
+          data.claimedAchievements is list
+          && data.claimedAchievements.size() <= 80
+          && data.claimedAchievements.toSet().size() == data.claimedAchievements.size()
+          && (data.claimedAchievements.size() == 0 || (
+            data.claimedAchievements[data.claimedAchievements.size() - 1] is string
+            && data.claimedAchievements[data.claimedAchievements.size() - 1].size() <= 40
+          ))
+        ))
+        && (!('achievementStats' in data) || isValidAchievementStats(data.achievementStats))
         && crops is list && crops.size() <= 64
         && (crops.size() == 0 || isValidPlantedCrop(crops[crops.size() - 1], data.gridWidth, data.gridHeight))
         && (!('farmPlots' in data) || isValidFarmPlotsList(data))

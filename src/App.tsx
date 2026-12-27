@@ -22,6 +22,7 @@ import {
   ShoppingBag,
   Sparkles,
   Sprout,
+  Trophy,
 } from 'lucide-react';
 import {
   auth,
@@ -35,6 +36,11 @@ import {
   signInWithGooglePopup,
   signOutAccount,
 } from './firebase';
+import {
+  bumpAchievementStats,
+  evaluateAllAchievements,
+  getClaimableAchievements,
+} from './game/achievements';
 import {
   applyAdventureAction,
   applyHarvestSoilFatigue,
@@ -881,7 +887,7 @@ export function App() {
         candidateFarm = { ...candidateFarm, dailyAdventure: advResult.nextProgress };
         if (advResult.allStepsCompletedNow) {
           pushToast(
-            'Daily Adventure complete! Open Adventures to claim your daily reward.',
+            'Daily Tasks complete! Open Achievements to claim your daily reward.',
             'success'
           );
         } else if (advResult.stepCompletedTitle) {
@@ -905,6 +911,33 @@ export function App() {
       }
       if (outcome.toast) {
         pushToast(outcome.toast.text, outcome.toast.tone);
+      }
+
+      // Notify player if this action just completed one or more new achievements
+      if (
+        !reason.startsWith('claim_achievement') &&
+        !reason.startsWith('switch_farm') &&
+        !reason.startsWith('save_preferences')
+      ) {
+        const prevClaimableIds = new Set(
+          getClaimableAchievements(previousFarm).map((entry) => entry.def.id)
+        );
+        const newlyReady = getClaimableAchievements(finalFarm).filter(
+          (entry) => !prevClaimableIds.has(entry.def.id)
+        );
+        if (newlyReady.length === 1) {
+          pushToast(
+            `Achievement Ready: ${newlyReady[0].def.title}! Claim ${formatCurrency(
+              newlyReady[0].def.rewardMoney
+            )} in Achievements.`,
+            'success'
+          );
+        } else if (newlyReady.length > 1) {
+          pushToast(
+            `${newlyReady.length} Achievements Ready! Open Achievements to claim your rewards.`,
+            'success'
+          );
+        }
       }
 
       pendingSaveRef.current = {
@@ -988,6 +1021,7 @@ export function App() {
               [seedId]: owned - 1,
             },
             plantedCrops: [...synced.plantedCrops, newCrop],
+            achievementStats: bumpAchievementStats(synced, { seedsPlanted: 1 }),
           },
           action: { type: 'plant', seedId, footprint: seed.footprint },
           sound: 'plant',
@@ -1072,7 +1106,7 @@ export function App() {
 
         if (completedAllNow) {
           pushToast(
-            'Daily Adventure complete! Open Adventures to claim your daily reward.',
+            'Daily Tasks complete! Open Achievements to claim your daily reward.',
             'success'
           );
         } else if (completedStepTitle) {
@@ -1088,6 +1122,7 @@ export function App() {
             },
             plantedCrops: [...synced.plantedCrops, ...addedCrops],
             dailyAdventure: advProgress,
+            achievementStats: bumpAchievementStats(synced, { seedsPlanted: addedCrops.length }),
           },
           sound: 'plant',
           toast: {
@@ -1172,6 +1207,9 @@ export function App() {
             plantedCrops: synced.plantedCrops.filter((c) => c.id !== cropId),
             farmPlots: nextPlots,
             mastery: nextMastery,
+            ...(live.marketTrend === 'surge'
+              ? { achievementStats: bumpAchievementStats(synced, { surgeSales: 1 }) }
+              : {}),
           },
           action: {
             type: 'harvest',
@@ -1202,6 +1240,7 @@ export function App() {
 
       let earnedTotal = 0;
       let harvestedCount = 0;
+      let surgeCount = 0;
       const remaining: PlantedCrop[] = [];
       let advProgress = synced.dailyAdventure;
       const nextMastery = normalizeMastery(synced.mastery);
@@ -1214,6 +1253,7 @@ export function App() {
           const live = getLiveCropHarvestPayout(crop, workingSoil, settings, ts);
           earnedTotal += live.payout;
           harvestedCount++;
+          if (live.marketTrend === 'surge') surgeCount++;
           spawnFloatingCoin(crop.x, crop.y, live.payout);
 
           workingSoil = applyHarvestSoilFatigue(
@@ -1262,6 +1302,9 @@ export function App() {
           farmPlots: nextPlots,
           mastery: nextMastery,
           dailyAdventure: advProgress,
+          ...(surgeCount > 0
+            ? { achievementStats: bumpAchievementStats(synced, { surgeSales: surgeCount }) }
+            : {}),
         },
         sound: 'harvest',
         toast: {
@@ -1312,6 +1355,7 @@ export function App() {
           ...synced,
           money: synced.money - info.totalCost,
           farmPlots: nextPlots,
+          achievementStats: bumpAchievementStats(synced, { compostsUsed: 1 }),
         },
         sound: 'chemical',
         toast: {
@@ -1455,6 +1499,7 @@ export function App() {
               [chemicalId]: owned - 1,
             },
             plantedCrops: nextCrops,
+            achievementStats: bumpAchievementStats(current, { tonicsUsed: 1 }),
           },
           action: { type: 'apply_chemical', chemicalId, cropsAffected: affected },
           sound: 'chemical',
@@ -1501,6 +1546,7 @@ export function App() {
               ...current.seedInventory,
               [seedId]: (current.seedInventory[seedId] || 0) + quantity,
             },
+            achievementStats: bumpAchievementStats(current, { seedsBought: quantity }),
           },
           action: { type: 'buy_seed', seedId, footprint: seed.footprint, quantity },
           sound: 'buy',
@@ -2014,6 +2060,9 @@ export function App() {
             totalHarvests: synced.totalHarvests + 1,
             farmPlots: nextPlots,
             mastery: nextMastery,
+            ...(live.marketTrend === 'surge'
+              ? { achievementStats: bumpAchievementStats(synced, { surgeSales: 1 }) }
+              : {}),
           },
           sound: 'harvest',
           toast: {
@@ -2039,6 +2088,7 @@ export function App() {
 
         let earnedTotal = 0;
         let soldCount = 0;
+        let surgeCount = 0;
         const remaining: RaisedAnimal[] = [];
         const nextMastery = normalizeMastery(synced.mastery);
 
@@ -2049,6 +2099,7 @@ export function App() {
             const live = getLiveAnimalSellPayout(def.id, settings, ts);
             earnedTotal += live.payout;
             soldCount++;
+            if (live.marketTrend === 'surge') surgeCount++;
             if (def.minBarnTier === 1) nextMastery.a1 += 1;
             else if (def.minBarnTier === 2) nextMastery.a2 += 1;
             else if (def.minBarnTier === 3) nextMastery.a3 += 1;
@@ -2077,6 +2128,9 @@ export function App() {
             totalHarvests: synced.totalHarvests + soldCount,
             farmPlots: nextPlots,
             mastery: nextMastery,
+            ...(surgeCount > 0
+              ? { achievementStats: bumpAchievementStats(synced, { surgeSales: surgeCount }) }
+              : {}),
           },
           sound: 'harvest',
           toast: {
@@ -2304,6 +2358,7 @@ export function App() {
             ...synced,
             feedInventory: nextFeedInventory,
             farmPlots: nextPlots,
+            achievementStats: bumpAchievementStats(synced, { feedsUsed: 1 }),
             ...(feed.appliesToAll ? { lastBarnFeedAt: nowTs } : {}),
           },
           sound: 'chemical',
@@ -2355,12 +2410,73 @@ export function App() {
         },
         sound: 'reward',
         toast: {
-          text: `Daily Adventure Complete! Earned ${formatCurrency(rewardMoney)} + bonus supplies!`,
+          text: `Daily Tasks Complete! Earned ${formatCurrency(rewardMoney)} + bonus supplies!`,
           tone: 'success',
         },
       };
     });
   }, [settings, ensureSignedInAndPersist]);
+
+  const handleClaimAchievement = useCallback(
+    (achievementId: string) => {
+      void ensureSignedInAndPersist(`claim_achievement:${achievementId}`, (current) => {
+        const evaluated = evaluateAllAchievements(current);
+        const match = evaluated.find((entry) => entry.def.id === achievementId);
+        if (!match || !match.isClaimable) return null;
+
+        const reward = match.def.rewardMoney;
+        const nextClaimed = Array.from(
+          new Set([...(current.claimedAchievements || []), achievementId])
+        );
+
+        return {
+          nextFarm: {
+            ...current,
+            money: current.money + reward,
+            totalEarned: current.totalEarned + reward,
+            claimedAchievements: nextClaimed,
+          },
+          sound: 'reward',
+          toast: {
+            text: `Achievement Claimed: ${match.def.title} (+${formatCurrency(reward)})!`,
+            tone: 'success',
+          },
+        };
+      });
+    },
+    [ensureSignedInAndPersist]
+  );
+
+  const handleClaimAllAchievements = useCallback(() => {
+    void ensureSignedInAndPersist('claim_achievement:all', (current) => {
+      const claimable = getClaimableAchievements(current);
+      if (claimable.length === 0) return null;
+
+      const totalReward = claimable.reduce((sum, entry) => sum + entry.def.rewardMoney, 0);
+      const nextClaimed = Array.from(
+        new Set([
+          ...(current.claimedAchievements || []),
+          ...claimable.map((entry) => entry.def.id),
+        ])
+      );
+
+      return {
+        nextFarm: {
+          ...current,
+          money: current.money + totalReward,
+          totalEarned: current.totalEarned + totalReward,
+          claimedAchievements: nextClaimed,
+        },
+        sound: 'reward',
+        toast: {
+          text: `Claimed ${claimable.length} ${
+            claimable.length === 1 ? 'achievement' : 'achievements'
+          } for +${formatCurrency(totalReward)}!`,
+          tone: 'success',
+        },
+      };
+    });
+  }, [ensureSignedInAndPersist]);
 
   const handleSaveFarmPreferences = useCallback(
     async (farmName: string, soundEnabled: boolean, showTimers: boolean) => {
@@ -2595,6 +2711,13 @@ export function App() {
   const allStepsDone = activeStepIdx === -1;
   const adventureReadyToClaim = allStepsDone && !todayProgress.rewardClaimed;
 
+  const claimableAchievementsCount = useMemo(
+    () => getClaimableAchievements(farm).length,
+    [farm]
+  );
+  const achievementsReadyCount =
+    claimableAchievementsCount + (adventureReadyToClaim ? 1 : 0);
+
   const totalReadyAnimals = useMemo(() => {
     let ready = 0;
     for (const plot of farm.farmPlots || []) {
@@ -2657,8 +2780,15 @@ export function App() {
             className={`nav-link ${activeTab === 'adventure' ? 'active' : ''}`}
             onClick={() => setActiveTab('adventure')}
           >
-            <Compass size={17} /> Daily Adventure
-            {adventureReadyToClaim && <span className="nav-dot" aria-label="Reward ready" />}
+            <Trophy size={17} /> Achievements
+            {achievementsReadyCount > 0 && (
+              <span
+                className="nav-count-badge"
+                aria-label={`${achievementsReadyCount} rewards ready to claim`}
+              >
+                {achievementsReadyCount}
+              </span>
+            )}
           </button>
           <button
             id="nav-settings"
@@ -2956,6 +3086,8 @@ export function App() {
             farm={farm}
             settings={settings}
             onClaimReward={handleClaimDailyReward}
+            onClaimAchievement={handleClaimAchievement}
+            onClaimAllAchievements={handleClaimAllAchievements}
             onNavigateForStep={(actionType) => {
               if (actionType === 'buy_seed' || actionType === 'buy_seed_size') {
                 setShopSubTab('seeds');
@@ -3032,12 +3164,21 @@ export function App() {
         </button>
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'adventure' ? 'active' : ''}`}
+          className={`mobile-nav-item mobile-nav-achievements ${
+            activeTab === 'adventure' ? 'active' : ''
+          }`}
           onClick={() => setActiveTab('adventure')}
         >
-          <Compass size={20} />
-          <span>Daily</span>
-          {adventureReadyToClaim && <span className="nav-dot" />}
+          <Trophy size={20} />
+          <span>Achievements</span>
+          {achievementsReadyCount > 0 && (
+            <span
+              className="mobile-nav-count-badge"
+              aria-label={`${achievementsReadyCount} rewards ready`}
+            >
+              {achievementsReadyCount > 99 ? '99+' : achievementsReadyCount}
+            </span>
+          )}
         </button>
         <button
           type="button"
