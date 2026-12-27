@@ -45,7 +45,7 @@ export const ACHIEVEMENT_TIER_META: Record<
 
 /**
  * 60 achievements across 6 categories with rewards scaled by difficulty
- * (from $150 starter milestones up to $25,000,000 endgame legends).
+ * (from $38 starter milestones up to $6,250,000 endgame legends).
  */
 export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   // =========================================================
@@ -58,7 +58,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'bronze',
     target: 10,
-    rewardMoney: 150,
+    rewardMoney: 38,
     unitLabel: 'seeds planted',
   },
   {
@@ -68,7 +68,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'bronze',
     target: 50,
-    rewardMoney: 750,
+    rewardMoney: 188,
     unitLabel: 'seeds planted',
   },
   {
@@ -78,7 +78,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'silver',
     target: 150,
-    rewardMoney: 3500,
+    rewardMoney: 875,
     unitLabel: 'seeds planted',
   },
   {
@@ -88,7 +88,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'gold',
     target: 500,
-    rewardMoney: 25000,
+    rewardMoney: 6250,
     unitLabel: 'seeds planted',
   },
   {
@@ -98,7 +98,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'gold',
     target: 1000,
-    rewardMoney: 120000,
+    rewardMoney: 30000,
     unitLabel: 'seeds planted',
   },
   {
@@ -108,7 +108,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'platinum',
     target: 2500,
-    rewardMoney: 650000,
+    rewardMoney: 162500,
     unitLabel: 'seeds planted',
   },
   {
@@ -118,7 +118,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'legendary',
     target: 5000,
-    rewardMoney: 3500000,
+    rewardMoney: 875000,
     unitLabel: 'seeds planted',
   },
   {
@@ -128,7 +128,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'silver',
     target: 250,
-    rewardMoney: 5000,
+    rewardMoney: 1250,
     unitLabel: 'seeds bought',
   },
   {
@@ -138,7 +138,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'gold',
     target: 1500,
-    rewardMoney: 150000,
+    rewardMoney: 37500,
     unitLabel: 'seeds bought',
   },
   {
@@ -148,7 +148,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'silver',
     target: 20,
-    rewardMoney: 8000,
+    rewardMoney: 2000,
     unitLabel: 'seeds unlocked',
   },
   {
@@ -158,7 +158,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'gold',
     target: 34,
-    rewardMoney: 220000,
+    rewardMoney: 55000,
     unitLabel: 'seeds unlocked',
   },
   {
@@ -168,7 +168,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'planting',
     tier: 'legendary',
     target: SEED_CATALOG.length,
-    rewardMoney: 8000000,
+    rewardMoney: 2000000,
     unitLabel: 'seeds unlocked',
   },
 
@@ -182,7 +182,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'bronze',
     target: 25,
-    rewardMoney: 250,
+    rewardMoney: 63,
     unitLabel: 'harvests',
   },
   {
@@ -192,7 +192,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'silver',
     target: 100,
-    rewardMoney: 4000,
+    rewardMoney: 1000,
     unitLabel: 'harvests',
   },
   {
@@ -202,7 +202,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'silver',
     target: 300,
-    rewardMoney: 18000,
+    rewardMoney: 4500,
     unitLabel: 'harvests',
   },
   {
@@ -212,7 +212,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'gold',
     target: 750,
-    rewardMoney: 85000,
+    rewardMoney: 21250,
     unitLabel: 'harvests',
   },
   {
@@ -222,7 +222,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'platinum',
     target: 1500,
-    rewardMoney: 500000,
+    rewardMoney: 125000,
     unitLabel: 'harvests',
   },
   {
@@ -232,7 +232,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'legendary',
     target: 3500,
-    rewardMoney: 4000000,
+    rewardMoney: 1000000,
     unitLabel: 'harvests',
   },
   {
@@ -242,7 +242,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'silver',
     target: 100,
-    rewardMoney: 5000,
+    rewardMoney: 1250,
     unitLabel: '1×1 crops',
   },
   {
@@ -252,7 +252,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'gold',
     target: 500,
-    rewardMoney: 75000,
+    rewardMoney: 18750,
     unitLabel: '1×1 crops',
   },
   {
@@ -262,7 +262,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'silver',
     target: 75,
-    rewardMoney: 10000,
+    rewardMoney: 2500,
     unitLabel: '1×2 crops',
   },
   {
@@ -272,7 +272,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'gold',
     target: 350,
-    rewardMoney: 160000,
+    rewardMoney: 40000,
     unitLabel: '1×2 crops',
   },
   {
@@ -282,7 +282,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'gold',
     target: 50,
-    rewardMoney: 35000,
+    rewardMoney: 8750,
     unitLabel: '2×2 crops',
   },
   {
@@ -292,7 +292,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'harvesting',
     tier: 'platinum',
     target: 250,
-    rewardMoney: 600000,
+    rewardMoney: 150000,
     unitLabel: '2×2 crops',
   },
 
@@ -306,7 +306,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'bronze',
     target: 1,
-    rewardMoney: 300,
+    rewardMoney: 75,
     unitLabel: 'expansions',
   },
   {
@@ -316,7 +316,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'silver',
     target: 1,
-    rewardMoney: 25000,
+    rewardMoney: 6250,
     unitLabel: '8×8 farms',
   },
   {
@@ -326,7 +326,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'gold',
     target: 3,
-    rewardMoney: 250000,
+    rewardMoney: 62500,
     unitLabel: '8×8 farms',
   },
   {
@@ -336,7 +336,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'platinum',
     target: 6,
-    rewardMoney: 1800000,
+    rewardMoney: 450000,
     unitLabel: '8×8 farms',
   },
   {
@@ -346,7 +346,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'legendary',
     target: 10,
-    rewardMoney: 15000000,
+    rewardMoney: 3750000,
     unitLabel: '8×8 farms',
   },
   {
@@ -356,7 +356,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'silver',
     target: 2,
-    rewardMoney: 12000,
+    rewardMoney: 3000,
     unitLabel: 'farms owned',
   },
   {
@@ -366,7 +366,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'gold',
     target: 3,
-    rewardMoney: 50000,
+    rewardMoney: 12500,
     unitLabel: 'farms owned',
   },
   {
@@ -376,7 +376,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'gold',
     target: 5,
-    rewardMoney: 350000,
+    rewardMoney: 87500,
     unitLabel: 'farms owned',
   },
   {
@@ -386,7 +386,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'platinum',
     target: 8,
-    rewardMoney: 3000000,
+    rewardMoney: 750000,
     unitLabel: 'farms owned',
   },
   {
@@ -396,7 +396,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'estates',
     tier: 'legendary',
     target: 10,
-    rewardMoney: 20000000,
+    rewardMoney: 5000000,
     unitLabel: 'farms owned',
   },
 
@@ -410,7 +410,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'gold',
     target: 1,
-    rewardMoney: 30000,
+    rewardMoney: 7500,
     unitLabel: 'barns built',
   },
   {
@@ -420,7 +420,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'gold',
     target: 2,
-    rewardMoney: 85000,
+    rewardMoney: 21250,
     unitLabel: 'highest barn tier',
   },
   {
@@ -430,7 +430,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'gold',
     target: 3,
-    rewardMoney: 250000,
+    rewardMoney: 62500,
     unitLabel: 'highest barn tier',
   },
   {
@@ -440,7 +440,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'platinum',
     target: 4,
-    rewardMoney: 900000,
+    rewardMoney: 225000,
     unitLabel: 'highest barn tier',
   },
   {
@@ -450,7 +450,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'platinum',
     target: 5,
-    rewardMoney: 1200000,
+    rewardMoney: 300000,
     unitLabel: 'barns built',
   },
   {
@@ -460,7 +460,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'legendary',
     target: 10,
-    rewardMoney: 10000000,
+    rewardMoney: 2500000,
     unitLabel: 'barns built',
   },
   {
@@ -470,7 +470,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'gold',
     target: 10,
-    rewardMoney: 45000,
+    rewardMoney: 11250,
     unitLabel: 'animals sold',
   },
   {
@@ -480,7 +480,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'gold',
     target: 40,
-    rewardMoney: 280000,
+    rewardMoney: 70000,
     unitLabel: 'animals sold',
   },
   {
@@ -490,7 +490,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'platinum',
     target: 100,
-    rewardMoney: 1500000,
+    rewardMoney: 375000,
     unitLabel: 'animals sold',
   },
   {
@@ -500,7 +500,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'livestock',
     tier: 'legendary',
     target: 15,
-    rewardMoney: 6000000,
+    rewardMoney: 1500000,
     unitLabel: 'Tier 4 animals sold',
   },
 
@@ -514,7 +514,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'bronze',
     target: 5,
-    rewardMoney: 400,
+    rewardMoney: 100,
     unitLabel: 'tonics used',
   },
   {
@@ -524,7 +524,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'silver',
     target: 50,
-    rewardMoney: 12000,
+    rewardMoney: 3000,
     unitLabel: 'tonics used',
   },
   {
@@ -534,7 +534,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'gold',
     target: 250,
-    rewardMoney: 120000,
+    rewardMoney: 30000,
     unitLabel: 'tonics used',
   },
   {
@@ -544,7 +544,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'gold',
     target: CHEMICAL_CATALOG.length,
-    rewardMoney: 100000,
+    rewardMoney: 25000,
     unitLabel: 'tonics unlocked',
   },
   {
@@ -554,7 +554,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'gold',
     target: 10,
-    rewardMoney: 40000,
+    rewardMoney: 10000,
     unitLabel: 'feeds served',
   },
   {
@@ -564,7 +564,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'platinum',
     target: 75,
-    rewardMoney: 450000,
+    rewardMoney: 112500,
     unitLabel: 'feeds served',
   },
   {
@@ -574,7 +574,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'platinum',
     target: FEED_CATALOG.length,
-    rewardMoney: 200000,
+    rewardMoney: 50000,
     unitLabel: 'feeds unlocked',
   },
   {
@@ -584,7 +584,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'care',
     tier: 'silver',
     target: 10,
-    rewardMoney: 6000,
+    rewardMoney: 1500,
     unitLabel: 'composts',
   },
 
@@ -598,7 +598,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'bronze',
     target: 10000,
-    rewardMoney: 1000,
+    rewardMoney: 250,
     isCurrencyTarget: true,
   },
   {
@@ -608,7 +608,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'silver',
     target: 250000,
-    rewardMoney: 20000,
+    rewardMoney: 5000,
     isCurrencyTarget: true,
   },
   {
@@ -618,7 +618,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'gold',
     target: 2000000,
-    rewardMoney: 180000,
+    rewardMoney: 45000,
     isCurrencyTarget: true,
   },
   {
@@ -628,7 +628,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'platinum',
     target: 25000000,
-    rewardMoney: 2000000,
+    rewardMoney: 500000,
     isCurrencyTarget: true,
   },
   {
@@ -638,7 +638,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'legendary',
     target: 250000000,
-    rewardMoney: 25000000,
+    rewardMoney: 6250000,
     isCurrencyTarget: true,
   },
   {
@@ -648,7 +648,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'silver',
     target: 25,
-    rewardMoney: 15000,
+    rewardMoney: 3750,
     unitLabel: 'surge sales',
   },
   {
@@ -658,7 +658,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'silver',
     target: 3,
-    rewardMoney: 5000,
+    rewardMoney: 1250,
     unitLabel: 'daily tasks',
   },
   {
@@ -668,7 +668,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     category: 'wealth',
     tier: 'gold',
     target: 14,
-    rewardMoney: 150000,
+    rewardMoney: 37500,
     unitLabel: 'daily tasks',
   },
 ];
