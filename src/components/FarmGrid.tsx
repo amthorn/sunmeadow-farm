@@ -628,12 +628,14 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
         )}
       </div>
 
-      {/* Live Village Market Supply & Demand Ticker */}
-      <div className="market-ticker-bar" aria-label="Village Market Demand">
-        <div className="market-ticker-group">
-          <span className="market-ticker-label surge">
-            <TrendingUp size={13} /> High Demand
-          </span>
+      {/* Compact Single-Line Village Market High Demand Ticker */}
+      <div className="market-ticker-bar" aria-label="Village Market High Demand">
+        <span className="market-ticker-label surge" title="High Demand">
+          <TrendingUp size={12} />
+          <span className="market-ticker-label-text">High Demand</span>
+        </span>
+
+        <div className="market-ticker-chips">
           {marketTrending.trendingSeeds.map((item) => (
             <span key={item.id} className="market-chip surge">
               {item.name} +{Math.round((item.multiplier - 1) * 100)}%
@@ -647,11 +649,13 @@ export const FarmGrid: React.FC<FarmGridProps> = ({
             ))}
         </div>
 
-        <div className="market-ticker-right">
-          <span className="market-shift-timer">
-            Shifts in {formatDuration(marketTrending.remainingMs)}
-          </span>
-        </div>
+        <span
+          className="market-shift-timer"
+          title={`Market shifts in ${formatDuration(marketTrending.remainingMs)}`}
+        >
+          <span className="market-shift-prefix">Shifts </span>
+          {formatDuration(marketTrending.remainingMs)}
+        </span>
       </div>
 
       <div className="farm-header-bar">
