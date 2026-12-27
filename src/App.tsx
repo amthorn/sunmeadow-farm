@@ -2480,8 +2480,8 @@ export function App() {
       )}
 
       <main className="main-content">
-        {/* Compact Daily Adventure Tracker Banner on Farm Tab */}
-        {activeTab === 'farm' && (
+        {/* Compact Daily Adventure Tracker Banner on Farm Tab (hidden once completed & claimed) */}
+        {activeTab === 'farm' && !todayProgress.rewardClaimed && (
           <div
             className={`daily-ribbon ${adventureReadyToClaim ? 'is-ready' : ''}`}
             onClick={() => setActiveTab('adventure')}
@@ -2495,9 +2495,7 @@ export function App() {
               </span>
               <strong>{todayAdventure.title}</strong>
               <span className="daily-ribbon-step">
-                {todayProgress.rewardClaimed
-                  ? 'Completed & reward claimed today!'
-                  : adventureReadyToClaim
+                {adventureReadyToClaim
                   ? 'All steps checked off — tap to claim your daily reward!'
                   : `Step ${activeStepIdx + 1}/${todayAdventure.steps.length}: ${
                       todayAdventure.steps[activeStepIdx].instruction
