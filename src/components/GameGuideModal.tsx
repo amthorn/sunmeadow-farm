@@ -17,7 +17,6 @@ import {
   BARN_CATALOG,
   BARN_UNLOCK_FARM_COUNT,
   FARM_ESTATES,
-  FARM_TONIC_COOLDOWN_MS,
   formatCurrency,
   MARKET_CYCLE_MS,
   MAX_TONICS_PER_CROP,
@@ -97,7 +96,6 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
   const starterSeedCount = SEED_CATALOG.filter((s) => !(s.unlockCost && s.unlockCost > 0)).length;
   const lockedSeedCount = SEED_CATALOG.length - starterSeedCount;
   const marketCycleMins = Math.round(MARKET_CYCLE_MS / 60000);
-  const tonicCooldownMins = Math.round(FARM_TONIC_COOLDOWN_MS / 60000);
   const soilRecoveryMins = Math.round(SOIL_FULL_RECOVERY_MS / 60000);
   const soilFatigueMins = Math.round(SOIL_HARVEST_FATIGUE_MS / 60000);
 
@@ -307,13 +305,13 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   <span className="guide-card-badge teal">
                     <FlaskConical size={16} />
                   </span>
-                  <h3>Growth Tonics, Caps &amp; Cooldowns</h3>
+                  <h3>Growth Tonics &amp; Caps</h3>
                 </div>
                 <ul className="guide-list">
                   <li>
                     <strong>How to Apply:</strong> Switch to the <strong>Tonics</strong> tool,
                     select a tonic from your satchel, and tap a growing crop (or tap{' '}
-                    <strong>Apply to All</strong> for farm-wide elixirs).
+                    <strong>Mist Untreated</strong> for farm-wide elixirs).
                   </li>
                   <li>
                     <strong>Speed &amp; Instant Boosts:</strong> Speed multipliers immediately cut
@@ -323,9 +321,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   </li>
                   <li>
                     <strong>Tonic Limits:</strong> Each planted crop can receive up to{' '}
-                    <strong>{MAX_TONICS_PER_CROP} tonic per crop</strong>, and farm-wide tonics
-                    (Meadow Cloud Mist, Sunburst Elixir, Golden Harvest Rain) share a{' '}
-                    <strong>{tonicCooldownMins}-minute cooldown</strong>.
+                    <strong>{MAX_TONICS_PER_CROP} tonic per crop</strong> — single-crop tonics and
+                    farm-wide mists (Meadow Cloud Mist, Sunburst Elixir, Golden Harvest Rain) can be
+                    used anytime with no cooldown.
                   </li>
                 </ul>
               </section>
