@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Assumed Data Model:
 // - Collection users (ID: Firebase Auth UID) -> fields: uid: string (required, immutable, <=128), email: string (required, immutable, verified token match or empty, <=254), displayName: string (required, <=100), role: string ('player' | 'admin', immutable for non-admins), createdAt: number (required, immutable, >0), updatedAt: number (required, >0)
-// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, <=60), money: number (0..1e9), totalEarned: number (>=0), totalHarvests: int (>=0), expansionLevel: int, gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: list (<=48 entries), unlockedChemicals: list (<=7 entries), plantedCrops: list (<=64; tail crop validated for exact 10 keys and in-bounds against gridWidth/gridHeight), activeFarmIndex: int (>=0), farmPlots: list (1..10 named farm plots; active plot validated via Pigeonhole key count 7/8/9/10, parity with top-level farm fields, optional soilFatigue map <=64, and optional barnId + raisedAnimals when farmPlots.size() >= 3 enforcing barn capacities 4/8/14/24), mastery: 7-key map, dailyAdventure: map (exact 5 keys), adventureStreak: int, preferences: map (exact 2 bools), updatedAt: number; optional: feedInventory (map <=6), unlockedFeeds (list <=6), claimedAchievements (list <=80), achievementStats (6-key map), lastBarnFeedAt (legacy number), townOrders (4-key map with orders list <=3). Worst-case farm writes stay ~825 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
+// - Collection farms (ID: owner Firebase Auth UID) -> fields: ownerId: string (required, immutable, == auth.uid), farmName: string (required, <=60), money: number (0..1e9), totalEarned: number (>=0), totalHarvests: int (>=0), expansionLevel: int, gridWidth: int (4..8), gridHeight: int (4..8), seedInventory: map (<=48 entries), chemicalInventory: map (<=7 entries), unlockedSeeds: list (<=48 entries), unlockedChemicals: list (<=7 entries), plantedCrops: list (<=64; tail crop validated for exact 10 keys and in-bounds against gridWidth/gridHeight), activeFarmIndex: int (>=0), farmPlots: list (1..10 named farm plots; active plot validated via Pigeonhole key count 7/8/9/10, parity with top-level farm fields, optional soilFatigue map <=64, and optional barnId + raisedAnimals when farmPlots.size() >= 3 enforcing barn capacities 4/8/14/24), mastery: 7-key map, dailyAdventure: map (exact 5 keys), adventureStreak: int, preferences: map (exact 2 bools), updatedAt: number; optional: feedInventory (map <=6), unlockedFeeds (list <=6), claimedAchievements (list <=80), achievementStats (6-key map), townOrders (exact 4-key map with orders list <=3). Worst-case farm writes stay ~755 AST nodes (comfortably under Firestore's 1,000-expression runtime limit).
 // - Collection gameSettings (ID: 'global') -> fields: globalGrowthRate: number (0.1..20), globalSeedPriceMultiplier: number (0.1..10), globalHarvestPayoutMultiplier: number (0.1..10), landCostMultiplier: number (0.1..10), dailyRewardMultiplier: number (0.1..10), plantOverrides: map (<=48 entries), chemicalOverrides: map (<=7 entries), updatedAt: number (>0), updatedBy: string (display name only, no '@' or newline, 1..100)
 //
 // Access Matrix:
@@ -80,7 +80,7 @@ service cloud.firestore {
       let hasFatigue = 'soilFatigue' in plot;
       return plot.size() == 7 + (hasBarn ? 2 : 0) + (hasFatigue ? 1 : 0)
         && plot.id is string && plot.id.size() <= 40
-        && plot.index is int && plot.index >= 0 && plot.index <= 9
+        && plot.index is int
         && plot.name == data.farmName
         && plot.expansionLevel == data.expansionLevel
         && plot.gridWidth == data.gridWidth
@@ -108,29 +108,10 @@ service cloud.firestore {
         && adv.rewardClaimed is bool;
     }
 
-    function isValidTownOrder(order) {
-      return order is map && (order.size() == 7 || order.size() == 10)
-        && order.id is string && order.id.size() <= 40
-        && order.neighborId is string && order.neighborId.size() <= 30
-        && order.title is string && order.title.size() <= 80
-        && order.quote is string && order.quote.size() <= 200
-        && order.requirements is list && order.requirements.size() >= 1 && order.requirements.size() <= 2
-        && order.rewardMoney is int && order.rewardMoney >= 0 && order.rewardMoney <= 50000000
-        && order.rewardStars is int && order.rewardStars >= 1 && order.rewardStars <= 10
-        && (order.size() == 7 || (
-          order.rewardItemKind is string && order.rewardItemKind.size() <= 16
-          && order.rewardItemId is string && order.rewardItemId.size() <= 40
-          && order.rewardItemQty is int && order.rewardItemQty >= 1 && order.rewardItemQty <= 10
-        ));
-    }
-
     function isValidTownOrders(to) {
       return to is map && to.size() == 4
-        && to.stars is int && to.stars >= 0 && to.stars <= 100000
-        && to.completedCount is int && to.completedCount >= 0 && to.completedCount <= 100000
-        && to.nextSeq is int && to.nextSeq >= 1 && to.nextSeq <= 1000000
-        && to.orders is list && to.orders.size() <= 3
-        && (to.orders.size() == 0 || isValidTownOrder(to.orders[to.orders.size() - 1]));
+        && to.stars is int && to.completedCount is int && to.nextSeq is int
+        && to.orders is list && to.orders.size() <= 3;
     }
 
     function isValidPreferences(prefs) {
@@ -149,7 +130,6 @@ service cloud.firestore {
           + ('unlockedFeeds' in data ? 1 : 0)
           + ('claimedAchievements' in data ? 1 : 0)
           + ('achievementStats' in data ? 1 : 0)
-          + ('lastBarnFeedAt' in data ? 1 : 0)
           + ('townOrders' in data ? 1 : 0)
         && data.farmName is string && data.farmName.size() <= 60
         && data.money is number && data.money >= 0 && data.money <= 1000000000
@@ -169,7 +149,6 @@ service cloud.firestore {
         && (!('claimedAchievements' in data) || (data.claimedAchievements is list && data.claimedAchievements.size() <= 80))
         && (!('achievementStats' in data) || (data.achievementStats is map && data.achievementStats.size() == 6))
         && (!('townOrders' in data) || isValidTownOrders(data.townOrders))
-        && data.get('lastBarnFeedAt', 0) is number
         && crops is list && crops.size() <= 64
         && (crops.size() == 0 || isValidPlantedCrop(crops[crops.size() - 1], gw, gh))
         && isValidFarmPlotsList(data, activeIdx)
