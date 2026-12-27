@@ -156,11 +156,21 @@ export function App() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalledPwa, setIsInstalledPwa] = useState(false);
 
-  // Refs for race-free farm updates & serialized Firestore writes
+  // Refs for race-free farm updates & non-blocking coalesced Firestore writes
   const farmRef = useRef(farm);
   farmRef.current = farm;
   const inFlightWritesRef = useRef(0);
-  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const localWriteSeqRef = useRef(0);
+  const lastLocalUpdatedAtRef = useRef(0);
+  const lastCommittedFarmRef = useRef<PlayerFarm | null>(null);
+  const pendingSaveRef = useRef<{
+    uid: string;
+    farm: PlayerFarm;
+    reason: string;
+    seq: number;
+  } | null>(null);
+  const isFlushingSaveRef = useRef(false);
+  const lastWriteTimedOutRef = useRef(false);
   const farmInitPromiseRef = useRef<Promise<void>>(Promise.resolve());
 
   const isAdmin = useMemo(() => {
@@ -266,6 +276,12 @@ export function App() {
         setFarmLoaded(false);
         setUserAccount(null);
         setAllUsers([]);
+        pendingSaveRef.current = null;
+        lastCommittedFarmRef.current = null;
+        lastLocalUpdatedAtRef.current = 0;
+        inFlightWritesRef.current = 0;
+        isFlushingSaveRef.current = false;
+        lastWriteTimedOutRef.current = false;
         const preview = createDefaultFarm('preview');
         farmRef.current = preview;
         setFarm(preview);
@@ -326,6 +342,8 @@ export function App() {
               grid: `${initialFarm.gridWidth}x${initialFarm.gridHeight}`,
             });
             await setDoc(farmDocRef, initialFarm);
+            lastCommittedFarmRef.current = initialFarm;
+            lastLocalUpdatedAtRef.current = initialFarm.updatedAt || 0;
             farmRef.current = initialFarm;
             setFarm(initialFarm);
           } else {
@@ -346,6 +364,11 @@ export function App() {
               money: normalized.money,
               grid: `${normalized.gridWidth}x${normalized.gridHeight}`,
             });
+            lastCommittedFarmRef.current = normalized;
+            lastLocalUpdatedAtRef.current = Math.max(
+              lastLocalUpdatedAtRef.current,
+              Number(normalized.updatedAt) || 0
+            );
             farmRef.current = normalized;
             setFarm(normalized);
           }
@@ -390,22 +413,38 @@ export function App() {
           (snap) => {
             if (!snap.exists()) return;
             const raw = snap.data() as PlayerFarm;
+            const rawUpdatedAt = Number(raw.updatedAt) || 0;
             const meta = {
               fromCache: snap.metadata.fromCache,
               hasPendingWrites: snap.metadata.hasPendingWrites,
               inFlightWrites: inFlightWritesRef.current,
+              hasQueuedSave: Boolean(pendingSaveRef.current),
               plantedCount: raw.plantedCrops?.length || 0,
-              updatedAt: raw.updatedAt,
+              updatedAt: rawUpdatedAt,
             };
             debugLog('debug', 'firestore', 'farms onSnapshot received', meta);
 
-            // Prevent stale pre-write server snapshots from wiping out an in-flight local plant/action
-            if (inFlightWritesRef.current > 0 && !snap.metadata.hasPendingWrites) {
+            // Prevent stale pre-write server snapshots from wiping out an in-flight or queued local action
+            if (
+              (inFlightWritesRef.current > 0 || pendingSaveRef.current !== null) &&
+              !snap.metadata.hasPendingWrites
+            ) {
               debugLog(
                 'debug',
                 'sync',
                 'Skipped stale server snapshot while local write is in flight',
                 meta
+              );
+              return;
+            }
+
+            // Never regress newer local optimistic edits if an older snapshot arrives after a slow write
+            if (rawUpdatedAt > 0 && rawUpdatedAt < lastLocalUpdatedAtRef.current) {
+              debugLog(
+                'debug',
+                'sync',
+                'Skipped older farm snapshot behind local revision',
+                { ...meta, lastLocalUpdatedAt: lastLocalUpdatedAtRef.current }
               );
               return;
             }
@@ -418,6 +457,12 @@ export function App() {
                 : [],
               dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
             });
+            if (!snap.metadata.hasPendingWrites) {
+              lastCommittedFarmRef.current = normalized;
+            }
+            if (rawUpdatedAt > lastLocalUpdatedAtRef.current) {
+              lastLocalUpdatedAtRef.current = rawUpdatedAt;
+            }
             farmRef.current = normalized;
             setFarm(normalized);
             setFarmLoaded(true);
@@ -514,7 +559,211 @@ export function App() {
     return auth.currentUser;
   }, []);
 
-  // Ensure authenticated, serialize writes, prevent stale snapshot clobbering, and report any errors clearly
+  // Background coalescing Firestore writer with timeout guard so a stalled mobile stream never freezes buttons
+  const flushPendingSave = useCallback(async () => {
+    if (isFlushingSaveRef.current) return;
+    isFlushingSaveRef.current = true;
+    const WRITE_TIMEOUT_MS = 12_000;
+
+    try {
+      while (pendingSaveRef.current) {
+        const job = pendingSaveRef.current;
+        pendingSaveRef.current = null;
+        const activePlot = job.farm.farmPlots[job.farm.activeFarmIndex];
+
+        inFlightWritesRef.current += 1;
+        debugLog('info', 'firestore', `Saving farm after "${job.reason}"`, {
+          uid: job.uid,
+          activeFarmIndex: job.farm.activeFarmIndex,
+          farmCount: job.farm.farmPlots.length,
+          plantedCropsCount: job.farm.plantedCrops.length,
+          animalsCount: activePlot?.raisedAnimals?.length ?? 0,
+          barnId: activePlot?.barnId ?? null,
+          lastCrop: job.farm.plantedCrops[job.farm.plantedCrops.length - 1] || null,
+          money: job.farm.money,
+          seedInventory: job.farm.seedInventory,
+          chemicalInventory: job.farm.chemicalInventory,
+          updatedAt: job.farm.updatedAt,
+        });
+
+        let timedOut = false;
+        let timeoutHandle: number | undefined;
+
+        const writePromise = setDoc(doc(db, 'farms', job.uid), job.farm);
+
+        // Attach late handlers so a write that settles AFTER a timeout still clears status and never leaks an unhandled rejection
+        writePromise
+          .then(() => {
+            if (timedOut) {
+              lastCommittedFarmRef.current = job.farm;
+              setLastWriteSuccessAt(Date.now());
+              if (job.seq === localWriteSeqRef.current) {
+                lastWriteTimedOutRef.current = false;
+                setSyncError(null);
+              }
+              debugLog('info', 'firestore', `Late Firestore save completed for "${job.reason}"`, {
+                activeFarmIndex: job.farm.activeFarmIndex,
+                plantedCropsCount: job.farm.plantedCrops.length,
+                updatedAt: job.farm.updatedAt,
+              });
+            }
+          })
+          .catch((lateErr) => {
+            if (timedOut) {
+              const info = buildFirestoreErrorInfo(
+                lateErr,
+                OperationType.WRITE,
+                `farms/${job.uid}`
+              );
+              debugLog('error', 'firestore', `Late Firestore save FAILED for "${job.reason}"`, {
+                errorInfo: info,
+              });
+            }
+          });
+
+        const timeoutPromise = new Promise<'timeout'>((resolve) => {
+          timeoutHandle = window.setTimeout(() => {
+            timedOut = true;
+            resolve('timeout');
+          }, WRITE_TIMEOUT_MS);
+        });
+
+        try {
+          const outcome = await Promise.race([
+            writePromise.then(() => 'ok' as const),
+            timeoutPromise,
+          ]);
+          if (timeoutHandle !== undefined) {
+            window.clearTimeout(timeoutHandle);
+          }
+
+          if (outcome === 'timeout') {
+            lastWriteTimedOutRef.current = true;
+            debugLog(
+              'warn',
+              'firestore',
+              `Firestore save timed out after ${WRITE_TIMEOUT_MS}ms for "${job.reason}" — keeping local state & unblocking queue`,
+              {
+                activeFarmIndex: job.farm.activeFarmIndex,
+                plantedCropsCount: job.farm.plantedCrops.length,
+                updatedAt: job.farm.updatedAt,
+              }
+            );
+            setSyncError(
+              'Cloud save is slow on this connection — your farm stays playable and will finish syncing automatically.'
+            );
+          } else {
+            lastWriteTimedOutRef.current = false;
+            lastCommittedFarmRef.current = job.farm;
+            setLastWriteSuccessAt(Date.now());
+            setSyncError(null);
+            debugLog('info', 'firestore', `Saved farm successfully for "${job.reason}"`, {
+              activeFarmIndex: job.farm.activeFarmIndex,
+              plantedCropsCount: job.farm.plantedCrops.length,
+              animalsCount: activePlot?.raisedAnimals?.length ?? 0,
+              updatedAt: job.farm.updatedAt,
+            });
+          }
+        } catch (err) {
+          if (timeoutHandle !== undefined) {
+            window.clearTimeout(timeoutHandle);
+          }
+          const info = buildFirestoreErrorInfo(err, OperationType.WRITE, `farms/${job.uid}`);
+          debugLog('error', 'firestore', `FAILED saving farm for "${job.reason}"`, {
+            errorInfo: info,
+            attemptedPayload: job.farm,
+          });
+          console.error('Firestore Error: ', JSON.stringify(info));
+          setSyncError(
+            `Save failed during "${job.reason}" (${info.code || info.error}). Diagnostics were streamed to Cloud Logging.`
+          );
+          pushToast(
+            `Could not save "${job.reason}" (${info.code || 'sync error'}). Diagnostics streamed to Cloud Logging.`,
+            'warning'
+          );
+
+          // Only reconcile from server if no newer local edits were queued after this failed job
+          if (!pendingSaveRef.current && localWriteSeqRef.current === job.seq) {
+            try {
+              const serverSnap = await getDoc(doc(db, 'farms', job.uid));
+              if (serverSnap.exists()) {
+                const raw = serverSnap.data() as PlayerFarm;
+                const restored: PlayerFarm = normalizeFarmPlots({
+                  ...raw,
+                  unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
+                  unlockedChemicals: Array.isArray(raw.unlockedChemicals)
+                    ? raw.unlockedChemicals
+                    : [],
+                  dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
+                });
+                lastCommittedFarmRef.current = restored;
+                lastLocalUpdatedAtRef.current = Number(restored.updatedAt) || 0;
+                farmRef.current = restored;
+                setFarm(restored);
+              } else if (lastCommittedFarmRef.current) {
+                farmRef.current = lastCommittedFarmRef.current;
+                setFarm(lastCommittedFarmRef.current);
+              }
+            } catch {
+              if (lastCommittedFarmRef.current) {
+                farmRef.current = lastCommittedFarmRef.current;
+                setFarm(lastCommittedFarmRef.current);
+              }
+            }
+          }
+        } finally {
+          inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+        }
+      }
+    } finally {
+      isFlushingSaveRef.current = false;
+      // If a brand-new mutation arrived right as the loop exited, kick off another pass
+      if (pendingSaveRef.current) {
+        void flushPendingSave();
+      }
+    }
+  }, [pushToast]);
+
+  // Retry any queued or timed-out save when the device comes back online or returns to the foreground
+  useEffect(() => {
+    const nudgeSync = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (pendingSaveRef.current) {
+        void flushPendingSave();
+        return;
+      }
+      const activeUser = auth.currentUser;
+      if (
+        lastWriteTimedOutRef.current &&
+        activeUser &&
+        farmRef.current.ownerId === activeUser.uid
+      ) {
+        localWriteSeqRef.current += 1;
+        const nextTs = Math.max(Date.now(), lastLocalUpdatedAtRef.current + 1);
+        lastLocalUpdatedAtRef.current = nextTs;
+        const refreshed = sanitizeFarmForFirestore(
+          { ...farmRef.current, updatedAt: nextTs },
+          activeUser.uid
+        );
+        farmRef.current = refreshed;
+        pendingSaveRef.current = {
+          uid: activeUser.uid,
+          farm: refreshed,
+          reason: 'reconnect_sync',
+          seq: localWriteSeqRef.current,
+        };
+        void flushPendingSave();
+      }
+    };
+    window.addEventListener('online', nudgeSync);
+    document.addEventListener('visibilitychange', nudgeSync);
+    return () => {
+      window.removeEventListener('online', nudgeSync);
+      document.removeEventListener('visibilitychange', nudgeSync);
+    };
+  }, [flushPendingSave]);
+
+  // Ensure authenticated, apply local mutation immediately, and coalesce Firestore writes in background
   const ensureSignedInAndPersist = useCallback(
     async (
       reason: string,
@@ -532,8 +781,11 @@ export function App() {
         if (!activeUser) return;
       }
 
-      // Wait for initial farm load from Firestore so we never mutate preview state over a real farm
-      await farmInitPromiseRef.current;
+      // Wait briefly for initial farm load from Firestore so we never mutate preview state over a real farm
+      await Promise.race([
+        farmInitPromiseRef.current,
+        new Promise<void>((resolve) => window.setTimeout(resolve, 10_000)),
+      ]);
 
       // Double-check if farmRef still holds preview placeholder (e.g., immediate post-popup race)
       if (farmRef.current.ownerId !== activeUser.uid) {
@@ -541,7 +793,7 @@ export function App() {
           const fSnap = await getDoc(doc(db, 'farms', activeUser.uid));
           if (fSnap.exists()) {
             const loaded = fSnap.data() as PlayerFarm;
-            farmRef.current = normalizeFarmPlots({
+            const normalized = normalizeFarmPlots({
               ...loaded,
               unlockedSeeds: Array.isArray(loaded.unlockedSeeds) ? loaded.unlockedSeeds : [],
               unlockedChemicals: Array.isArray(loaded.unlockedChemicals)
@@ -549,13 +801,18 @@ export function App() {
                 : [],
               dailyAdventure: ensureTodayAdventure(loaded.dailyAdventure),
             });
-            setFarm(farmRef.current);
+            lastCommittedFarmRef.current = normalized;
+            lastLocalUpdatedAtRef.current = Number(normalized.updatedAt) || 0;
+            farmRef.current = normalized;
+            setFarm(normalized);
           } else {
             const created = sanitizeFarmForFirestore(
               createDefaultFarm(activeUser.uid, activeUser.displayName),
               activeUser.uid
             );
             await setDoc(doc(db, 'farms', activeUser.uid), created);
+            lastCommittedFarmRef.current = created;
+            lastLocalUpdatedAtRef.current = created.updatedAt || 0;
             farmRef.current = created;
             setFarm(created);
           }
@@ -575,127 +832,80 @@ export function App() {
         }
       }
 
-      // Serialize mutations and Firestore writes so rapid clicks never clobber each other
-      const runSerialized = async () => {
-        const uid = activeUser!.uid;
-        const previousFarm = farmRef.current;
-        const current: PlayerFarm = {
-          ...previousFarm,
-          ownerId: uid,
-          dailyAdventure: ensureTodayAdventure(previousFarm.dailyAdventure),
-        };
+      // Apply mutation synchronously against latest farmRef so rapid taps & slow networks never block buttons
+      const uid = activeUser.uid;
+      const previousFarm = farmRef.current;
+      const current: PlayerFarm = {
+        ...previousFarm,
+        ownerId: uid,
+        dailyAdventure: ensureTodayAdventure(previousFarm.dailyAdventure),
+      };
 
-        const outcome = mutator(current);
-        if (!outcome) {
-          debugLog('debug', 'gameplay', `Action "${reason}" returned no-op`);
-          return;
-        }
+      const outcome = mutator(current);
+      if (!outcome) {
+        debugLog('debug', 'gameplay', `Action "${reason}" returned no-op`);
+        return;
+      }
 
-        let candidateFarm: PlayerFarm = {
-          ...outcome.nextFarm,
-          ownerId: uid,
-          updatedAt: Date.now(),
-        };
-
-        if (outcome.action) {
-          const advResult = applyAdventureAction(candidateFarm.dailyAdventure, outcome.action);
-          candidateFarm = { ...candidateFarm, dailyAdventure: advResult.nextProgress };
-          if (advResult.allStepsCompletedNow) {
-            pushToast(
-              'Daily Adventure complete! Open Adventures to claim your daily reward.',
-              'success'
-            );
-          } else if (advResult.stepCompletedTitle) {
-            pushToast(`Daily Task Checked Off: ${advResult.stepCompletedTitle}`, 'success');
-          }
-        }
-
-        const finalFarm = sanitizeFarmForFirestore(candidateFarm, uid);
-
-        // Update ref synchronously BEFORE React re-renders so rapid taps see the new state
-        inFlightWritesRef.current += 1;
-        farmRef.current = finalFarm;
-        setFarm(finalFarm);
-        setSyncError(null);
-
+      // Skip unnecessary Firestore writes when a handler only returned a warning/info toast with no state change
+      if (outcome.nextFarm === current && !outcome.action) {
         if (outcome.sound) {
-          playSound(outcome.sound, finalFarm.preferences.soundEnabled);
+          playSound(outcome.sound, current.preferences.soundEnabled);
         }
         if (outcome.toast) {
           pushToast(outcome.toast.text, outcome.toast.tone);
         }
+        debugLog('debug', 'gameplay', `Action "${reason}" produced toast-only no-op (skipped write)`);
+        return;
+      }
 
-        const activePlot = finalFarm.farmPlots[finalFarm.activeFarmIndex];
-        debugLog('info', 'firestore', `Saving farm after "${reason}"`, {
-          uid,
-          activeFarmIndex: finalFarm.activeFarmIndex,
-          farmCount: finalFarm.farmPlots.length,
-          plantedCropsCount: finalFarm.plantedCrops.length,
-          animalsCount: activePlot?.raisedAnimals?.length ?? 0,
-          barnId: activePlot?.barnId ?? null,
-          lastCrop: finalFarm.plantedCrops[finalFarm.plantedCrops.length - 1] || null,
-          money: finalFarm.money,
-          seedInventory: finalFarm.seedInventory,
-          chemicalInventory: finalFarm.chemicalInventory,
-          updatedAt: finalFarm.updatedAt,
-        });
-
-        try {
-          await setDoc(doc(db, 'farms', uid), finalFarm);
-          setLastWriteSuccessAt(Date.now());
-          debugLog('info', 'firestore', `Saved farm successfully for "${reason}"`, {
-            activeFarmIndex: finalFarm.activeFarmIndex,
-            plantedCropsCount: finalFarm.plantedCrops.length,
-            animalsCount: activePlot?.raisedAnimals?.length ?? 0,
-            updatedAt: finalFarm.updatedAt,
-          });
-        } catch (err) {
-          const info = buildFirestoreErrorInfo(err, OperationType.WRITE, `farms/${uid}`);
-          debugLog('error', 'firestore', `FAILED saving farm for "${reason}"`, {
-            errorInfo: info,
-            attemptedPayload: finalFarm,
-          });
-          console.error('Firestore Error: ', JSON.stringify(info));
-          setSyncError(
-            `Save failed during "${reason}" (${info.code || info.error}). Diagnostics were streamed to Cloud Logging.`
-          );
-          pushToast(
-            `Could not save "${reason}" (${info.code || 'sync error'}). Diagnostics streamed to Cloud Logging.`,
-            'warning'
-          );
-
-          // Reconcile state cleanly from server after failed write
-          try {
-            const serverSnap = await getDoc(doc(db, 'farms', uid));
-            if (serverSnap.exists()) {
-              const raw = serverSnap.data() as PlayerFarm;
-              const restored: PlayerFarm = normalizeFarmPlots({
-                ...raw,
-                unlockedSeeds: Array.isArray(raw.unlockedSeeds) ? raw.unlockedSeeds : [],
-                unlockedChemicals: Array.isArray(raw.unlockedChemicals)
-                  ? raw.unlockedChemicals
-                  : [],
-                dailyAdventure: ensureTodayAdventure(raw.dailyAdventure),
-              });
-              farmRef.current = restored;
-              setFarm(restored);
-            } else {
-              farmRef.current = previousFarm;
-              setFarm(previousFarm);
-            }
-          } catch {
-            farmRef.current = previousFarm;
-            setFarm(previousFarm);
-          }
-        } finally {
-          inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
-        }
+      const nextUpdatedAt = Math.max(Date.now(), lastLocalUpdatedAtRef.current + 1);
+      let candidateFarm: PlayerFarm = {
+        ...outcome.nextFarm,
+        ownerId: uid,
+        updatedAt: nextUpdatedAt,
       };
 
-      writeQueueRef.current = writeQueueRef.current.then(runSerialized, runSerialized);
-      await writeQueueRef.current;
+      if (outcome.action) {
+        const advResult = applyAdventureAction(candidateFarm.dailyAdventure, outcome.action);
+        candidateFarm = { ...candidateFarm, dailyAdventure: advResult.nextProgress };
+        if (advResult.allStepsCompletedNow) {
+          pushToast(
+            'Daily Adventure complete! Open Adventures to claim your daily reward.',
+            'success'
+          );
+        } else if (advResult.stepCompletedTitle) {
+          pushToast(`Daily Task Checked Off: ${advResult.stepCompletedTitle}`, 'success');
+        }
+      }
+
+      const finalFarm = sanitizeFarmForFirestore(candidateFarm, uid);
+
+      // Update ref & UI synchronously BEFORE queuing background cloud sync
+      localWriteSeqRef.current += 1;
+      lastLocalUpdatedAtRef.current = finalFarm.updatedAt;
+      farmRef.current = finalFarm;
+      setFarm(finalFarm);
+      if (!lastWriteTimedOutRef.current) {
+        setSyncError(null);
+      }
+
+      if (outcome.sound) {
+        playSound(outcome.sound, finalFarm.preferences.soundEnabled);
+      }
+      if (outcome.toast) {
+        pushToast(outcome.toast.text, outcome.toast.tone);
+      }
+
+      pendingSaveRef.current = {
+        uid,
+        farm: finalFarm,
+        reason,
+        seq: localWriteSeqRef.current,
+      };
+      void flushPendingSave();
     },
-    [handleSignIn, pushToast]
+    [handleSignIn, pushToast, flushPendingSave]
   );
 
   const handlePlant = useCallback(
@@ -799,7 +1009,7 @@ export function App() {
         const state = getCropGrowthState(crop, settings, ts);
         if (state.isWithered) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `${seed.name} has withered ($0) — tap it or use Clear Withered to free the soil.`,
               tone: 'warning',
@@ -808,7 +1018,7 @@ export function App() {
         }
         if (!state.isMature) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `${seed.name} is not mature yet — wait for full maturity to earn coins!`,
               tone: 'warning',
@@ -975,13 +1185,13 @@ export function App() {
       const totalFatigued = info.tiredTiles + info.depletedTiles;
       if (totalFatigued === 0) {
         return {
-          nextFarm: synced,
+          nextFarm: current,
           toast: { text: 'All soil squares are already 100% rich!', tone: 'default' },
         };
       }
       if (synced.money < info.totalCost) {
         return {
-          nextFarm: synced,
+          nextFarm: current,
           toast: {
             text: `Need ${formatCurrency(info.totalCost - synced.money)} more to compost soil (or let tiles rest for free).`,
             tone: 'warning',
@@ -1425,7 +1635,7 @@ export function App() {
         const milestone = checkEstateMilestones(synced, estate);
         if (!milestone.met) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `Complete ${estate.name}’s expansion & harvest milestones before buying this estate.`,
               tone: 'warning',
@@ -1434,7 +1644,7 @@ export function App() {
         }
         if (synced.money < cost) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `Need ${formatCurrency(cost - synced.money)} more to buy ${estate.name}.`,
               tone: 'warning',
@@ -1485,7 +1695,7 @@ export function App() {
         const synced = syncActivePlotToFarm(current);
         if (!areBarnsUnlocked(synced)) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `Own ${BARN_UNLOCK_FARM_COUNT} farms first to unlock barns.`,
               tone: 'warning',
@@ -1495,7 +1705,7 @@ export function App() {
         const barnMilestone = checkBarnMasteryMilestones(synced, barn);
         if (!barnMilestone.priorTierMet) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `Raise and sell ${barnMilestone.requiredSold} Tier ${barnMilestone.priorTier} animals first (${barnMilestone.currentSold}/${barnMilestone.requiredSold}) to unlock ${barn.name}.`,
               tone: 'warning',
@@ -1508,7 +1718,7 @@ export function App() {
         const existingBarn = getBarnById(targetPlot.barnId);
         if (existingBarn && existingBarn.tier >= barn.tier) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `${targetPlot.name} already has a ${existingBarn.name}.`,
               tone: 'warning',
@@ -1518,7 +1728,7 @@ export function App() {
 
         if (synced.money < cost) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `Need ${formatCurrency(cost - synced.money)} more to buy ${barn.name}.`,
               tone: 'warning',
@@ -1577,7 +1787,7 @@ export function App() {
         const barn = getBarnById(targetPlot.barnId);
         if (!barn) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: 'Build a barn first before buying animals.',
               tone: 'warning',
@@ -1588,7 +1798,7 @@ export function App() {
         if (!canBarnHouseAnimal(barn, animal)) {
           const minBarn = getMinBarnForTier(animal.minBarnTier);
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `${barn.name} can’t house ${animal.name} — requires ${minBarn.name} (Tier ${animal.minBarnTier}+).`,
               tone: 'warning',
@@ -1602,7 +1812,7 @@ export function App() {
         const openStalls = Math.max(0, barn.capacity - existingAnimals.length);
         if (openStalls < qty) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `${targetPlot.name}’s ${barn.name} only has ${openStalls} open ${
                 openStalls === 1 ? 'stall' : 'stalls'
@@ -1615,7 +1825,7 @@ export function App() {
         const totalCost = animal.buyCost * qty;
         if (synced.money < totalCost) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `Need ${formatCurrency(totalCost - synced.money)} more to buy ${qty}× ${animal.name}.`,
               tone: 'warning',
@@ -1678,7 +1888,7 @@ export function App() {
         const state = getAnimalGrowthState(animal, settings, ts);
         if (!state.isMature) {
           return {
-            nextFarm: synced,
+            nextFarm: current,
             toast: {
               text: `${def.name} is still growing — wait for full maturity to sell!`,
               tone: 'warning',
