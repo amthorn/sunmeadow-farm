@@ -175,7 +175,7 @@ export const BarnYard: React.FC<BarnYardProps> = ({
             <p>
               <strong>Mimi:</strong> &ldquo;This estate is all set for a cozy barn whenever
               you&apos;re ready, dear! Bigger barns hold more stalls and welcome heavier livestock
-              like Dairy Cows and Shire Horses.&rdquo;
+              like Cows and Horses.&rdquo;
             </p>
             {ownedBarns.length > 0 && (
               <div className="barn-other-farms-row">

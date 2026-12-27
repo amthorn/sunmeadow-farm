@@ -1378,7 +1378,7 @@ export const BARN_CATALOG: BarnDefinition[] = [
   {
     id: 'pasture_barn',
     name: 'Pasture Dairy Barn',
-    tagline: 'Spacious gambrel-roof barn built for Dairy Cows, Alpacas & Donkeys.',
+    tagline: 'Spacious gambrel-roof barn built for Cows, Alpacas & Donkeys.',
     tier: 3,
     capacity: 14,
     cost: 950000,
@@ -1388,7 +1388,7 @@ export const BARN_CATALOG: BarnDefinition[] = [
   {
     id: 'grand_barn',
     name: 'Grand Estate Barn',
-    tagline: 'Monumental ranch hall capable of housing Shire Horses, Buffalo & Prize Bulls.',
+    tagline: 'Monumental ranch hall capable of housing Horses, Buffalo & Bulls.',
     tier: 4,
     capacity: 24,
     cost: 3500000,
@@ -1401,7 +1401,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   // Tier 1: Small Coop Barn+
   {
     id: 'chicken',
-    name: 'Farm Chicken',
+    name: 'Chicken',
     tagline: 'Cheerful speckled hen that grows plump on meadow grain.',
     minBarnTier: 1,
     buyCost: 8000,
@@ -1411,7 +1411,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'duck',
-    name: 'Meadow Duck',
+    name: 'Duck',
     tagline: 'Glossy-feathered pond duck prized at village markets.',
     minBarnTier: 1,
     buyCost: 14000,
@@ -1421,7 +1421,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'rabbit',
-    name: 'Angora Rabbit',
+    name: 'Rabbit',
     tagline: 'Fluffy heirloom rabbit yielding premium market coin.',
     minBarnTier: 1,
     buyCost: 24000,
@@ -1433,7 +1433,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   // Tier 2: Timber Homestead Barn+
   {
     id: 'goat',
-    name: 'Alpine Goat',
+    name: 'Goat',
     tagline: 'Nimble bearded goat prized by mountain creameries.',
     minBarnTier: 2,
     buyCost: 45000,
@@ -1443,7 +1443,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'sheep',
-    name: 'Merino Sheep',
+    name: 'Sheep',
     tagline: 'Thick-fleeced heritage sheep fetching rich wool-fair coin.',
     minBarnTier: 2,
     buyCost: 78000,
@@ -1453,7 +1453,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'pig',
-    name: 'Berkshire Pig',
+    name: 'Pig',
     tagline: 'Hearty spotted hog raised for grand harvest auctions.',
     minBarnTier: 2,
     buyCost: 125000,
@@ -1465,8 +1465,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   // Tier 3: Pasture Dairy Barn+
   {
     id: 'cow',
-    name: 'Dairy Cow',
-    tagline: 'Classic spotted dairy cow — too large for small or timber barns.',
+    name: 'Cow',
+    tagline: 'Classic spotted cow — too large for small or timber barns.',
     minBarnTier: 3,
     buyCost: 220000,
     sellValue: 415000,
@@ -1475,7 +1475,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'alpaca',
-    name: 'Golden Alpaca',
+    name: 'Alpaca',
     tagline: 'Velvety highland alpaca prized for luxury golden fleece.',
     minBarnTier: 3,
     buyCost: 340000,
@@ -1485,7 +1485,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'donkey',
-    name: 'Draft Donkey',
+    name: 'Donkey',
     tagline: 'Sturdy valley pack donkey commanding top livestock prices.',
     minBarnTier: 3,
     buyCost: 480000,
@@ -1497,7 +1497,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   // Tier 4: Grand Estate Barn
   {
     id: 'horse',
-    name: 'Shire Horse',
+    name: 'Horse',
     tagline: 'Majestic chestnut draft horse worthy of a royal ranch.',
     minBarnTier: 4,
     buyCost: 750000,
@@ -1507,7 +1507,7 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'buffalo',
-    name: 'Water Buffalo',
+    name: 'Buffalo',
     tagline: 'Mighty horned meadow buffalo rewarding deep patience.',
     minBarnTier: 4,
     buyCost: 1200000,
@@ -1517,8 +1517,8 @@ export const ANIMAL_CATALOG: AnimalDefinition[] = [
   },
   {
     id: 'highlandbull',
-    name: 'Highland Bull',
-    tagline: 'Legendary shaggy-coated champion bull of Sunmeadow Valley.',
+    name: 'Bull',
+    tagline: 'Legendary shaggy-coated champion bull of Mimi’s Valley.',
     minBarnTier: 4,
     buyCost: 2000000,
     sellValue: 4200000,
