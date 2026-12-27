@@ -797,6 +797,15 @@ export function App() {
         const seed = getEffectiveSeedById(crop.seedId, settings);
         if (!seed) return null;
         const state = getCropGrowthState(crop, settings, ts);
+        if (state.isWithered) {
+          return {
+            nextFarm: synced,
+            toast: {
+              text: `${seed.name} has withered ($0) — tap it or use Clear Withered to free the soil.`,
+              tone: 'warning',
+            },
+          };
+        }
         if (!state.isMature) {
           return {
             nextFarm: synced,
@@ -886,7 +895,7 @@ export function App() {
       for (const crop of synced.plantedCrops) {
         const seed = getEffectiveSeedById(crop.seedId, settings);
         const state = getCropGrowthState(crop, settings, ts);
-        if (seed && state.isMature) {
+        if (seed && state.isMature && !state.isWithered) {
           const live = getLiveCropHarvestPayout(crop, workingSoil, workingMarketFarm, settings, ts);
           earnedTotal += live.payout;
           harvestedCount++;
@@ -1021,6 +1030,58 @@ export function App() {
     [ensureSignedInAndPersist]
   );
 
+  const handleClearWithered = useCallback(
+    (cropId: string) => {
+      const ts = Date.now();
+      void ensureSignedInAndPersist(`clear_withered:${cropId}`, (current) => {
+        const crop = current.plantedCrops.find((c) => c.id === cropId);
+        if (!crop) return null;
+        const state = getCropGrowthState(crop, settings, ts);
+        if (!state.isWithered) return null;
+        const seed = getEffectiveSeedById(crop.seedId, settings);
+        return {
+          nextFarm: {
+            ...current,
+            plantedCrops: current.plantedCrops.filter((c) => c.id !== cropId),
+          },
+          toast: {
+            text: `Cleared withered ${seed?.name || 'plant'} ($0 — crops die 24h after maturing). Soil is ready to replant!`,
+            tone: 'warning',
+          },
+        };
+      });
+    },
+    [settings, ensureSignedInAndPersist]
+  );
+
+  const handleClearAllWithered = useCallback(() => {
+    const ts = Date.now();
+    void ensureSignedInAndPersist('clear_all_withered', (current) => {
+      let clearedCount = 0;
+      const remaining: PlantedCrop[] = [];
+      for (const crop of current.plantedCrops) {
+        if (getCropGrowthState(crop, settings, ts).isWithered) {
+          clearedCount++;
+        } else {
+          remaining.push(crop);
+        }
+      }
+      if (clearedCount === 0) return null;
+      return {
+        nextFarm: {
+          ...current,
+          plantedCrops: remaining,
+        },
+        toast: {
+          text: `Cleared ${clearedCount} withered ${
+            clearedCount === 1 ? 'plant' : 'plants'
+          } ($0 earned). Soil is ready to replant!`,
+          tone: 'warning',
+        },
+      };
+    });
+  }, [settings, ensureSignedInAndPersist]);
+
   const handleApplyChemical = useCallback(
     (chemicalId: string, cropId?: string) => {
       const chemDef = CHEMICAL_CATALOG.find((c) => c.id === chemicalId);
@@ -1056,7 +1117,7 @@ export function App() {
           if (!isTarget) return crop;
 
           const state = getCropGrowthState(crop, settings, nowTs);
-          if (state.isMature) return crop;
+          if (state.isMature || state.isWithered) return crop;
 
           if ((crop.chemicalsApplied?.length || 0) >= MAX_TONICS_PER_CROP) {
             blockedByCap = true;
@@ -2272,6 +2333,8 @@ export function App() {
             onHarvest={handleHarvest}
             onHarvestAll={handleHarvestAll}
             onUproot={handleUproot}
+            onClearWithered={handleClearWithered}
+            onClearAllWithered={handleClearAllWithered}
             onApplyChemical={handleApplyChemical}
             onCompostSoil={handleCompostSoil}
             onSellAnimal={handleSellAnimal}

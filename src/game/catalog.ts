@@ -2351,6 +2351,8 @@ export function getEffectiveExpansionCost(
   return Math.max(0, Math.round(tier.baseCost * settings.landCostMultiplier));
 }
 
+export const CROP_WITHER_AFTER_MATURE_MS = 24 * 60 * 60 * 1000; // Crops wither 24h after reaching maturity
+
 export function getCropGrowthState(
   crop: PlantedCrop,
   settings: GlobalGameSettings,
@@ -2358,8 +2360,11 @@ export function getCropGrowthState(
 ): {
   progress: number;
   isMature: boolean;
+  isWithered: boolean;
   remainingMs: number;
-  stage: 'seed' | 'sprout' | 'growing' | 'mature';
+  witherRemainingMs: number;
+  maturedAt: number;
+  stage: 'seed' | 'sprout' | 'growing' | 'mature' | 'withered';
   effectiveTotalMs: number;
 } {
   const seed = getEffectiveSeedById(crop.seedId, settings);
@@ -2368,13 +2373,24 @@ export function getCropGrowthState(
     1000,
     (effectiveGrowSeconds * 1000) / Math.max(0.5, crop.speedMultiplier || 1)
   );
+  const bankedProgress = Math.max(0, Math.min(1, crop.bonusProgress || 0));
+  const remainingToMatureFromPlant = (1 - bankedProgress) * effectiveTotalMs;
+  const maturedAt = crop.plantedAt + remainingToMatureFromPlant;
   const elapsedMs = Math.max(0, now - crop.plantedAt);
-  const rawProgress = Math.min(1, (crop.bonusProgress || 0) + elapsedMs / effectiveTotalMs);
-  const isMature = rawProgress >= 1;
-  const remainingMs = isMature ? 0 : Math.max(0, Math.ceil((1 - rawProgress) * effectiveTotalMs));
+  const rawProgress = Math.min(1, bankedProgress + elapsedMs / effectiveTotalMs);
+  const hasReachedMaturity = rawProgress >= 1 || now >= maturedAt;
+  const msPastMaturity = hasReachedMaturity ? Math.max(0, now - maturedAt) : 0;
+  const isWithered = hasReachedMaturity && msPastMaturity >= CROP_WITHER_AFTER_MATURE_MS;
+  const isMature = hasReachedMaturity && !isWithered;
+  const remainingMs = hasReachedMaturity ? 0 : Math.max(0, Math.ceil(maturedAt - now));
+  const witherRemainingMs = isMature
+    ? Math.max(0, Math.ceil(maturedAt + CROP_WITHER_AFTER_MATURE_MS - now))
+    : 0;
 
-  let stage: 'seed' | 'sprout' | 'growing' | 'mature' = 'seed';
-  if (isMature) {
+  let stage: 'seed' | 'sprout' | 'growing' | 'mature' | 'withered' = 'seed';
+  if (isWithered) {
+    stage = 'withered';
+  } else if (isMature) {
     stage = 'mature';
   } else if (rawProgress >= 0.55) {
     stage = 'growing';
@@ -2385,7 +2401,10 @@ export function getCropGrowthState(
   return {
     progress: rawProgress,
     isMature,
+    isWithered,
     remainingMs,
+    witherRemainingMs,
+    maturedAt,
     stage,
     effectiveTotalMs,
   };
