@@ -104,6 +104,16 @@ import {
   sanitizeFarmForFirestore,
   syncActivePlotToFarm,
 } from './game/catalog';
+import {
+  computeUpcomingHarvestWaves,
+  getActivePushSubscription,
+  HarvestWave,
+  sendTestPushNotification,
+  showLocalHarvestNotification,
+  subscribeToHarvestPush,
+  syncHarvestPushSchedule,
+  unsubscribeFromHarvestPush,
+} from './game/pushNotifications';
 import { playSound } from './game/sound';
 import {
   ActiveTab,
@@ -184,6 +194,12 @@ export function App() {
   // PWA Install Prompt
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalledPwa, setIsInstalledPwa] = useState(false);
+
+  // Crop Harvest Web Push Notifications
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const lastSyncedPushSigRef = useRef('');
+  const lastLocalNotifiedAtRef = useRef(0);
 
   // Refs for race-free farm updates & non-blocking coalesced Firestore writes
   const farmRef = useRef(farm);
@@ -2913,6 +2929,124 @@ export function App() {
     return ready;
   }, [farm.farmPlots, settings, now]);
 
+  // Compute upcoming harvest maturity waves across all owned farms whenever farm plots or settings change
+  const scheduledHarvestWaves = useMemo<HarvestWave[]>(
+    () => computeUpcomingHarvestWaves(farm, settings, Date.now()),
+    [farm.farmPlots, farm.townOrders?.stars, settings]
+  );
+
+  const nextHarvestWave = useMemo<HarvestWave | null>(
+    () => scheduledHarvestWaves.find((w) => w.at > now) || null,
+    [scheduledHarvestWaves, now]
+  );
+
+  // Detect active Web Push subscription on this device when auth state changes
+  useEffect(() => {
+    let active = true;
+    lastSyncedPushSigRef.current = '';
+    if (!user) {
+      setPushEnabled(false);
+      return;
+    }
+    void (async () => {
+      const sub = await getActivePushSubscription();
+      if (!active) return;
+      const granted =
+        typeof Notification !== 'undefined' && Notification.permission === 'granted';
+      setPushEnabled(Boolean(sub && granted));
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  // Sync upcoming harvest waves to the server so background push notifications fire even when the app is closed
+  useEffect(() => {
+    if (!user || !farmLoaded || !pushEnabled) return;
+    const sig = `${user.uid}|${scheduledHarvestWaves
+      .map((w) => `${w.at}:${w.count}:${w.cropName}:${w.farmName}`)
+      .join(',')}`;
+    if (sig === lastSyncedPushSigRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastSyncedPushSigRef.current = sig;
+      void syncHarvestPushSchedule(user, scheduledHarvestWaves, lastLocalNotifiedAtRef.current);
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [user, farmLoaded, pushEnabled, scheduledHarvestWaves]);
+
+  // Instant local service-worker notification when a crop matures while the tab is open in the background
+  useEffect(() => {
+    if (!user || !farmLoaded || !pushEnabled) return;
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
+
+    const dueWaves = scheduledHarvestWaves.filter(
+      (w) => w.at <= now && w.at > lastLocalNotifiedAtRef.current
+    );
+    if (dueWaves.length === 0) return;
+
+    const latestDue = dueWaves[dueWaves.length - 1];
+    lastLocalNotifiedAtRef.current = latestDue.at;
+    void showLocalHarvestNotification(latestDue);
+
+    const remaining = scheduledHarvestWaves.filter((w) => w.at > latestDue.at);
+    lastSyncedPushSigRef.current = `${user.uid}|${remaining
+      .map((w) => `${w.at}:${w.count}:${w.cropName}:${w.farmName}`)
+      .join(',')}`;
+    void syncHarvestPushSchedule(user, remaining, latestDue.at);
+  }, [user, farmLoaded, pushEnabled, scheduledHarvestWaves, now]);
+
+  const handleEnablePush = useCallback(async () => {
+    if (!user) {
+      pushToast('Sign in with Google first to enable harvest notifications.', 'warning');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const waves = computeUpcomingHarvestWaves(farmRef.current, settings, Date.now());
+      const result = await subscribeToHarvestPush(user, waves);
+      if (result.ok) {
+        setPushEnabled(true);
+        lastSyncedPushSigRef.current = `${user.uid}|${waves
+          .map((w) => `${w.at}:${w.count}:${w.cropName}:${w.farmName}`)
+          .join(',')}`;
+        pushToast(result.message, 'success');
+      } else {
+        pushToast(result.message, 'warning');
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  }, [user, settings, pushToast]);
+
+  const handleDisablePush = useCallback(async () => {
+    setPushBusy(true);
+    try {
+      const result = await unsubscribeFromHarvestPush(user);
+      if (result.ok) {
+        setPushEnabled(false);
+        lastSyncedPushSigRef.current = '';
+        pushToast(result.message, 'default');
+      } else {
+        pushToast(result.message, 'warning');
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  }, [user, pushToast]);
+
+  const handleSendTestPush = useCallback(async () => {
+    if (!user) return;
+    setPushBusy(true);
+    try {
+      const result = await sendTestPushNotification(user);
+      pushToast(result.message, result.ok ? 'success' : 'warning');
+    } finally {
+      setPushBusy(false);
+    }
+  }, [user, pushToast]);
+
   return (
     <div className="app-shell">
       <header className="top-bar">
@@ -3364,6 +3498,12 @@ export function App() {
             onCopyDebugReport={handleCopyDebugReport}
             onClearDebugLogs={handleClearDebugLogs}
             lastSyncError={syncError}
+            pushEnabled={pushEnabled}
+            pushBusy={pushBusy}
+            nextHarvestWave={nextHarvestWave}
+            onEnablePush={handleEnablePush}
+            onDisablePush={handleDisablePush}
+            onSendTestPush={handleSendTestPush}
           />
         )}
       </main>

@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Bell,
+  BellOff,
+  BellRing,
   Bug,
   Check,
   Cloud,
@@ -26,6 +29,7 @@ import {
   getEffectiveSeed,
   SEED_CATALOG,
 } from '../game/catalog';
+import { getPushEnvironmentStatus, HarvestWave } from '../game/pushNotifications';
 import {
   ChemicalOverride,
   GlobalGameSettings,
@@ -67,6 +71,12 @@ interface SettingsPageProps {
   onCopyDebugReport: () => Promise<void>;
   onClearDebugLogs: () => void;
   lastSyncError: string | null;
+  pushEnabled: boolean;
+  pushBusy: boolean;
+  nextHarvestWave: HarvestWave | null;
+  onEnablePush: () => Promise<void>;
+  onDisablePush: () => Promise<void>;
+  onSendTestPush: () => Promise<void>;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -90,12 +100,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onCopyDebugReport,
   onClearDebugLogs,
   lastSyncError,
+  pushEnabled,
+  pushBusy,
+  nextHarvestWave,
+  onEnablePush,
+  onDisablePush,
+  onSendTestPush,
 }) => {
   const [farmName, setFarmName] = useState(farm.farmName);
   const [soundEnabled, setSoundEnabled] = useState(farm.preferences.soundEnabled);
   const [showTimers, setShowTimers] = useState(farm.preferences.showTimers);
   const [confirmReset, setConfirmReset] = useState(false);
   const [savingPersonal, setSavingPersonal] = useState(false);
+  const pushEnv = getPushEnvironmentStatus();
 
   // Admin draft state
   const [draft, setDraft] = useState<GlobalGameSettings>(settings);
@@ -365,6 +382,94 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </button>
             </div>
           </form>
+
+          <div className="divider-line" />
+
+          {/* Crop Harvest Push Notifications */}
+          <div className="push-settings-box" role="region" aria-label="Crop Harvest Notifications">
+            <div className="push-settings-header">
+              <div className="push-settings-title">
+                {pushEnabled ? <BellRing size={19} /> : <Bell size={19} />}
+                <strong>Crop Harvest Push Notifications</strong>
+              </div>
+              <span className={`push-status-pill ${pushEnabled ? 'is-on' : ''}`}>
+                {pushEnabled ? 'On for This Device' : 'Off'}
+              </span>
+            </div>
+
+            <p className="push-settings-desc">
+              Receive a push notification on your phone or computer when crops finish growing and
+              are ready to harvest — even when Mimi&apos;s Farm is closed.
+            </p>
+
+            {pushEnabled && nextHarvestWave && (
+              <div className="push-next-alert-line">
+                Next scheduled alert:{' '}
+                <strong>
+                  {nextHarvestWave.count > 1
+                    ? `${nextHarvestWave.count} ${nextHarvestWave.cropName}`
+                    : nextHarvestWave.cropName}
+                </strong>{' '}
+                on <strong>{nextHarvestWave.farmName}</strong> in{' '}
+                <strong>{formatDuration(Math.max(0, nextHarvestWave.at - Date.now()))}</strong>
+              </div>
+            )}
+
+            {!user ? (
+              <p className="push-hint-note">
+                Sign in with Google above to turn on harvest push notifications.
+              </p>
+            ) : pushEnv.needsIosHomeScreen ? (
+              <p className="push-hint-note">
+                <strong>iPhone / iPad step:</strong> Tap Safari&apos;s <strong>Share</strong>{' '}
+                button, choose <strong>Add to Home Screen</strong>, then open Mimi&apos;s Farm from
+                your Home Screen to turn on lock-screen alerts.
+              </p>
+            ) : !pushEnv.supported ? (
+              <p className="push-hint-note">
+                This browser does not support Web Push notifications. Try Chrome, Edge, Safari (Home
+                Screen App on iPhone/iPad), or Firefox.
+              </p>
+            ) : pushEnv.permission === 'denied' ? (
+              <p className="push-hint-note">
+                Notifications are currently blocked for this site. Please allow notifications for
+                Mimi&apos;s Farm in your browser or device settings, then reload.
+              </p>
+            ) : pushEnabled ? (
+              <div className="push-actions-row">
+                <button
+                  id="btn-push-test"
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={pushBusy}
+                  onClick={onSendTestPush}
+                >
+                  <BellRing size={15} /> {pushBusy ? 'Working...' : 'Send Test Alert'}
+                </button>
+                <button
+                  id="btn-push-disable"
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  disabled={pushBusy}
+                  onClick={onDisablePush}
+                >
+                  <BellOff size={15} /> Turn Off
+                </button>
+              </div>
+            ) : (
+              <div className="push-actions-row">
+                <button
+                  id="btn-push-enable"
+                  type="button"
+                  className="btn btn-harvest"
+                  disabled={pushBusy}
+                  onClick={onEnablePush}
+                >
+                  <Bell size={16} /> {pushBusy ? 'Enabling...' : 'Enable Harvest Notifications'}
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="divider-line" />
 
