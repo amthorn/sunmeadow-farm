@@ -5694,6 +5694,90 @@ input {
   }
 }
 
+/* =========================================================
+   CROP HARVEST PUSH NOTIFICATIONS (SETTINGS CARD)
+   ========================================================= */
+
+.push-settings-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border-pixel);
+  background: #fff9e8;
+  box-shadow: 0 3px 0 var(--border-pixel);
+}
+
+.push-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.push-settings-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.02rem;
+  color: var(--ink-primary);
+}
+
+.push-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--border-pixel);
+  background: #ede6d6;
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.push-status-pill.is-on {
+  background: #d5f3c4;
+  color: #1c541a;
+}
+
+.push-settings-desc {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.push-next-alert-line {
+  padding: 9px 12px;
+  border-radius: var(--radius-xs);
+  border: 2px solid #96be7d;
+  background: #eef9e4;
+  font-size: 0.88rem;
+  color: #1f4d1d;
+}
+
+.push-hint-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  border: 2px dashed #c7a262;
+  background: #fff5d6;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #5c3b04;
+}
+
+.push-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+
 
 
 

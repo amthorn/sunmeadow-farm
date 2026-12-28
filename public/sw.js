@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mimis-farm-v39';
+const CACHE_NAME = 'mimis-farm-v40';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -56,6 +56,68 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached);
       return cached || fetchPromise;
+    })
+  );
+});
+
+// Handle incoming Web Push notifications (works even when the app is closed or phone is locked)
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: "Harvest Ready on Mimi's Farm!",
+    body: 'Ripe crops are ready to harvest on your farm!',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: 'mimis-farm-harvest',
+    url: '/',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        payload = {
+          title: typeof parsed.title === 'string' && parsed.title ? parsed.title : payload.title,
+          body: typeof parsed.body === 'string' && parsed.body ? parsed.body : payload.body,
+          icon: typeof parsed.icon === 'string' ? parsed.icon : payload.icon,
+          badge: typeof parsed.badge === 'string' ? parsed.badge : payload.badge,
+          tag: typeof parsed.tag === 'string' ? parsed.tag : payload.tag,
+          url: typeof parsed.url === 'string' ? parsed.url : '/',
+        };
+      }
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon,
+      badge: payload.badge,
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url || '/' },
+    })
+  );
+});
+
+// Focus an open Mimi's Farm tab (or open the app) when the player taps a harvest notification
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
     })
   );
 });
