@@ -2496,7 +2496,7 @@ export function App() {
         },
         sound: 'reward',
         toast: {
-          text: `Daily Tasks Complete! Earned ${formatCurrency(rewardMoney)} (1/8 of Net Worth) + bonus supplies!`,
+          text: `Daily Tasks Complete! Earned ${formatCurrency(rewardMoney)} (1/50 of Net Worth) + bonus supplies!`,
           tone: 'success',
         },
       };

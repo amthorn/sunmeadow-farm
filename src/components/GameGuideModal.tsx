@@ -449,7 +449,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   <strong>Farm Net Worth</strong> (cash, land, barns, crops, livestock, supplies,
                   and unlocks) at the top of the <strong>Achievements</strong> page. Completing
                   today&apos;s 4-step chore list <strong>in order</strong> rewards{' '}
-                  <strong>1/8 of your Net Worth</strong> plus bonus seeds &amp; tonics!
+                  <strong>1/50 of your Net Worth</strong> plus bonus seeds &amp; tonics!
                 </li>
                 <li>
                   <strong>Town Orders &amp; Village Perks:</strong> Visit the{' '}

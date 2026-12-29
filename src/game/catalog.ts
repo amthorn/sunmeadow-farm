@@ -3279,7 +3279,7 @@ export function computeFarmNetWorth(
 }
 
 /**
- * Daily Tasks cash reward: 1/8 of the player's current Net Worth
+ * Daily Tasks cash reward: 1/50 of the player's current Net Worth
  * (scaled by the global dailyRewardMultiplier, minimum $10).
  */
 export function computeDailyRewardMoney(
@@ -3287,7 +3287,7 @@ export function computeDailyRewardMoney(
   settings: GlobalGameSettings
 ): number {
   const mult = Math.max(0.1, Number(settings.dailyRewardMultiplier) || 1);
-  return Math.max(10, Math.round((Math.max(0, netWorthTotal) / 8) * mult));
+  return Math.max(10, Math.round((Math.max(0, netWorthTotal) / 50) * mult));
 }
 
 
