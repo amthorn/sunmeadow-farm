@@ -1,5 +1,7 @@
 import {
   CHEMICAL_CATALOG,
+  computeFarmNetWorth,
+  createDefaultGlobalSettings,
   EXPANSION_TIERS,
   FEED_CATALOG,
   getHighestOwnedBarnTier,
@@ -16,6 +18,7 @@ import {
   AchievementDefinition,
   AchievementStats,
   AchievementTier,
+  GlobalGameSettings,
   PlayerFarm,
 } from './types';
 
@@ -44,7 +47,7 @@ export const ACHIEVEMENT_TIER_META: Record<
 };
 
 /**
- * 60 achievements across 6 categories with rewards scaled by difficulty
+ * 66 achievements across 6 categories with rewards scaled by difficulty
  * (from $38 starter milestones up to $6,250,000 endgame legends).
  */
 export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
@@ -589,8 +592,68 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
   },
 
   // =========================================================
-  // 6. WEALTH, MARKET & DAILY CHORES (8)
+  // 6. WEALTH, NET WORTH, MARKET & DAILY CHORES (14)
   // =========================================================
+  {
+    id: 'net_worth_5k',
+    title: 'Modest Nest Egg',
+    description: 'Reach $5,000 in total Farm Net Worth.',
+    category: 'wealth',
+    tier: 'bronze',
+    target: 5000,
+    rewardMoney: 125,
+    isCurrencyTarget: true,
+  },
+  {
+    id: 'net_worth_50k',
+    title: 'Growing Homestead',
+    description: 'Reach $50,000 in total Farm Net Worth.',
+    category: 'wealth',
+    tier: 'silver',
+    target: 50000,
+    rewardMoney: 1000,
+    isCurrencyTarget: true,
+  },
+  {
+    id: 'net_worth_500k',
+    title: 'Half-Million Estate',
+    description: 'Reach $500,000 in total Farm Net Worth.',
+    category: 'wealth',
+    tier: 'gold',
+    target: 500000,
+    rewardMoney: 10000,
+    isCurrencyTarget: true,
+  },
+  {
+    id: 'net_worth_5m',
+    title: 'Multi-Million Rancher',
+    description: 'Reach $5,000,000 in total Farm Net Worth.',
+    category: 'wealth',
+    tier: 'platinum',
+    target: 5000000,
+    rewardMoney: 100000,
+    isCurrencyTarget: true,
+  },
+  {
+    id: 'net_worth_50m',
+    title: 'Sunmeadow Tycoon',
+    description: 'Reach $50,000,000 in total Farm Net Worth.',
+    category: 'wealth',
+    tier: 'platinum',
+    target: 50000000,
+    rewardMoney: 1000000,
+    isCurrencyTarget: true,
+  },
+  {
+    id: 'net_worth_250m',
+    title: 'Quarter-Billion Legacy',
+    description: 'Reach $250,000,000 in total Farm Net Worth.',
+    category: 'wealth',
+    tier: 'legendary',
+    target: 250000000,
+    rewardMoney: 5000000,
+    isCurrencyTarget: true,
+  },
   {
     id: 'earned_10k',
     title: 'First Ten Thousand',
@@ -762,7 +825,8 @@ export interface EvaluatedAchievement {
 export function getAchievementCurrentValue(
   id: string,
   farm: PlayerFarm,
-  effectiveStats?: AchievementStats
+  effectiveStats?: AchievementStats,
+  netWorthTotal?: number
 ): number {
   const stats = effectiveStats || getEffectiveAchievementStats(farm);
   const mastery = normalizeMastery(farm.mastery);
@@ -860,6 +924,24 @@ export function getAchievementCurrentValue(
     case 'compost_10':
       return stats.compostsUsed;
 
+    case 'net_worth_5k':
+    case 'net_worth_50k':
+    case 'net_worth_500k':
+    case 'net_worth_5m':
+    case 'net_worth_50m':
+    case 'net_worth_250m': {
+      if (typeof netWorthTotal === 'number') {
+        return Math.max(0, Math.round(netWorthTotal));
+      }
+      const extraWitherMs = (farm.townOrders?.stars || 0) >= 16 ? 12 * 60 * 60 * 1000 : 0;
+      return computeFarmNetWorth(
+        farm,
+        createDefaultGlobalSettings(),
+        Date.now(),
+        extraWitherMs
+      ).total;
+    }
+
     case 'earned_10k':
     case 'earned_250k':
     case 'earned_2m':
@@ -879,12 +961,27 @@ export function getAchievementCurrentValue(
   }
 }
 
-export function evaluateAllAchievements(farm: PlayerFarm): EvaluatedAchievement[] {
+export function evaluateAllAchievements(
+  farm: PlayerFarm,
+  settings?: GlobalGameSettings,
+  now = Date.now(),
+  precomputedNetWorth?: number
+): EvaluatedAchievement[] {
   const claimedSet = new Set(Array.isArray(farm.claimedAchievements) ? farm.claimedAchievements : []);
   const effectiveStats = getEffectiveAchievementStats(farm);
+  const extraWitherMs = (farm.townOrders?.stars || 0) >= 16 ? 12 * 60 * 60 * 1000 : 0;
+  const netWorthTotal =
+    typeof precomputedNetWorth === 'number'
+      ? precomputedNetWorth
+      : computeFarmNetWorth(
+          farm,
+          settings || createDefaultGlobalSettings(),
+          now,
+          extraWitherMs
+        ).total;
 
   return ACHIEVEMENT_CATALOG.map((def) => {
-    const rawCurrent = getAchievementCurrentValue(def.id, farm, effectiveStats);
+    const rawCurrent = getAchievementCurrentValue(def.id, farm, effectiveStats, netWorthTotal);
     const current = Math.min(def.target, Math.max(0, rawCurrent));
     const isClaimed = claimedSet.has(def.id);
     const isComplete = isClaimed || rawCurrent >= def.target;
@@ -901,6 +998,13 @@ export function evaluateAllAchievements(farm: PlayerFarm): EvaluatedAchievement[
   });
 }
 
-export function getClaimableAchievements(farm: PlayerFarm): EvaluatedAchievement[] {
-  return evaluateAllAchievements(farm).filter((entry) => entry.isClaimable);
+export function getClaimableAchievements(
+  farm: PlayerFarm,
+  settings?: GlobalGameSettings,
+  now = Date.now(),
+  precomputedNetWorth?: number
+): EvaluatedAchievement[] {
+  return evaluateAllAchievements(farm, settings, now, precomputedNetWorth).filter(
+    (entry) => entry.isClaimable
+  );
 }

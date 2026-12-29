@@ -460,10 +460,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
                   36-hour crop freshness!
                 </li>
                 <li>
-                  <strong>60 Farm Achievements:</strong> Earn extra coin payouts as you plant
-                  seeds, harvest crops, expand land, unlock all tonics and feeds, build barns, and
-                  raise livestock. Harder achievements award bigger prizes — from Bronze starter
-                  bonuses up to Legendary valley jackpots!
+                  <strong>66 Farm Achievements:</strong> Earn extra coin payouts as you grow your
+                  Net Worth, plant seeds, harvest crops, expand land, unlock all tonics and feeds,
+                  build barns, and raise livestock. Harder achievements award bigger prizes — from
+                  Bronze starter bonuses up to Legendary valley jackpots!
                 </li>
                 <li>
                   <strong>Cloud Save &amp; Home Screen App:</strong> Sign in with Google to sync

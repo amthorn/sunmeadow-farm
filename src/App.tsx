@@ -950,10 +950,11 @@ export function App() {
         !reason.startsWith('switch_farm') &&
         !reason.startsWith('save_preferences')
       ) {
+        const nowTs = Date.now();
         const prevClaimableIds = new Set(
-          getClaimableAchievements(previousFarm).map((entry) => entry.def.id)
+          getClaimableAchievements(previousFarm, settings, nowTs).map((entry) => entry.def.id)
         );
-        const newlyReady = getClaimableAchievements(finalFarm).filter(
+        const newlyReady = getClaimableAchievements(finalFarm, settings, nowTs).filter(
           (entry) => !prevClaimableIds.has(entry.def.id)
         );
         if (newlyReady.length === 1) {
@@ -979,7 +980,7 @@ export function App() {
       };
       void flushPendingSave();
     },
-    [handleSignIn, pushToast, flushPendingSave]
+    [handleSignIn, pushToast, flushPendingSave, settings]
   );
 
   const handlePlant = useCallback(
@@ -2506,7 +2507,7 @@ export function App() {
   const handleClaimAchievement = useCallback(
     (achievementId: string) => {
       void ensureSignedInAndPersist(`claim_achievement:${achievementId}`, (current) => {
-        const evaluated = evaluateAllAchievements(current);
+        const evaluated = evaluateAllAchievements(current, settings);
         const match = evaluated.find((entry) => entry.def.id === achievementId);
         if (!match || !match.isClaimable) return null;
 
@@ -2530,12 +2531,12 @@ export function App() {
         };
       });
     },
-    [ensureSignedInAndPersist]
+    [ensureSignedInAndPersist, settings]
   );
 
   const handleClaimAllAchievements = useCallback(() => {
     void ensureSignedInAndPersist('claim_achievement:all', (current) => {
-      const claimable = getClaimableAchievements(current);
+      const claimable = getClaimableAchievements(current, settings);
       if (claimable.length === 0) return null;
 
       const totalReward = claimable.reduce((sum, entry) => sum + entry.def.rewardMoney, 0);
@@ -2562,7 +2563,7 @@ export function App() {
         },
       };
     });
-  }, [ensureSignedInAndPersist]);
+  }, [ensureSignedInAndPersist, settings]);
 
   const handleDeliverTownOrder = useCallback(
     (orderId: string) => {
@@ -2906,9 +2907,11 @@ export function App() {
   const allStepsDone = activeStepIdx === -1;
   const adventureReadyToClaim = allStepsDone && !todayProgress.rewardClaimed;
 
+  const achievementNetWorthTick = Math.floor(now / 5000);
   const claimableAchievementsCount = useMemo(
-    () => getClaimableAchievements(farm).length,
-    [farm]
+    () => getClaimableAchievements(farm, settings, now).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [farm, settings, achievementNetWorthTick]
   );
   const achievementsReadyCount =
     claimableAchievementsCount + (adventureReadyToClaim ? 1 : 0);
