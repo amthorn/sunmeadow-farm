@@ -3156,3 +3156,138 @@ export function sanitizeFarmForFirestore(farm: PlayerFarm, ownerId: string): Pla
   return result;
 }
 
+export interface FarmNetWorthBreakdown {
+  total: number;
+  cash: number;
+  land: number;
+  barns: number;
+  crops: number;
+  livestock: number;
+  inventory: number;
+  unlocks: number;
+}
+
+/**
+ * Calculates a player's full farm Net Worth across cash on hand, land & soil
+ * expansions, barns, growing/ripe crops, livestock, bags/supplies, and paid unlocks.
+ */
+export function computeFarmNetWorth(
+  farm: PlayerFarm,
+  settings: GlobalGameSettings,
+  now = Date.now(),
+  extraWitherMs = 0
+): FarmNetWorthBreakdown {
+  const synced = syncActivePlotToFarm(farm);
+  const cash = Math.max(0, Math.round(Number(synced.money) || 0));
+
+  let land = 0;
+  let barns = 0;
+  let crops = 0;
+  let livestock = 0;
+
+  for (const plot of synced.farmPlots || []) {
+    const estate =
+      FARM_ESTATES[plot.index] || FARM_ESTATES.find((e) => e.id === plot.id);
+    if (estate && estate.unlockCost > 0) {
+      land += getEffectiveFarmUnlockCost(estate, settings);
+    }
+
+    const expLvl = Math.max(
+      0,
+      Math.min(EXPANSION_TIERS.length - 1, Math.trunc(Number(plot.expansionLevel) || 0))
+    );
+    for (let lvl = 1; lvl <= expLvl; lvl++) {
+      land += getEffectiveExpansionCost(EXPANSION_TIERS[lvl], settings);
+    }
+
+    if (plot.barnId) {
+      const barn = getBarnById(plot.barnId);
+      if (barn) {
+        barns += getEffectiveBarnCost(barn, settings);
+      }
+    }
+
+    for (const crop of plot.plantedCrops || []) {
+      const seed = getEffectiveSeedById(crop.seedId, settings);
+      if (!seed) continue;
+      const growth = getCropGrowthState(crop, settings, now, extraWitherMs);
+      if (growth.isWithered) continue;
+      crops += growth.isMature ? seed.harvestValue : seed.seedCost;
+    }
+
+    for (const animal of plot.raisedAnimals || []) {
+      const def = getEffectiveAnimalById(animal.animalId, settings);
+      if (!def) continue;
+      const growth = getAnimalGrowthState(animal, settings, now);
+      livestock += growth.isMature ? def.sellValue : def.buyCost;
+    }
+  }
+
+  let inventory = 0;
+  for (const [seedId, rawQty] of Object.entries(synced.seedInventory || {})) {
+    const qty = Math.max(0, Math.trunc(Number(rawQty) || 0));
+    if (qty <= 0) continue;
+    const seed = getEffectiveSeedById(seedId, settings);
+    if (seed) inventory += qty * seed.seedCost;
+  }
+
+  for (const [chemId, rawQty] of Object.entries(synced.chemicalInventory || {})) {
+    const qty = Math.max(0, Math.trunc(Number(rawQty) || 0));
+    if (qty <= 0) continue;
+    const chemDef = CHEMICAL_CATALOG.find((c) => c.id === chemId);
+    if (chemDef) {
+      const chem = getEffectiveChemical(chemDef, settings);
+      inventory += qty * chem.price;
+    }
+  }
+
+  for (const [feedId, rawQty] of Object.entries(synced.feedInventory || {})) {
+    const qty = Math.max(0, Math.trunc(Number(rawQty) || 0));
+    if (qty <= 0) continue;
+    const feed = getEffectiveFeedById(feedId, settings);
+    if (feed) inventory += qty * feed.price;
+  }
+
+  let unlocks = 0;
+  for (const seedId of new Set(synced.unlockedSeeds || [])) {
+    const seed = getEffectiveSeedById(seedId, settings);
+    if (seed && seed.unlockCost > 0) unlocks += seed.unlockCost;
+  }
+  for (const chemId of new Set(synced.unlockedChemicals || [])) {
+    const chemDef = CHEMICAL_CATALOG.find((c) => c.id === chemId);
+    if (chemDef) {
+      const chem = getEffectiveChemical(chemDef, settings);
+      if (chem.unlockCost > 0) unlocks += chem.unlockCost;
+    }
+  }
+  for (const feedId of new Set(synced.unlockedFeeds || [])) {
+    const feed = getEffectiveFeedById(feedId, settings);
+    if (feed && feed.unlockCost > 0) unlocks += feed.unlockCost;
+  }
+
+  const total = cash + land + barns + crops + livestock + inventory + unlocks;
+  return {
+    total,
+    cash,
+    land,
+    barns,
+    crops,
+    livestock,
+    inventory,
+    unlocks,
+  };
+}
+
+/**
+ * Daily Tasks cash reward: 1/8 of the player's current Net Worth
+ * (scaled by the global dailyRewardMultiplier, minimum $10).
+ */
+export function computeDailyRewardMoney(
+  netWorthTotal: number,
+  settings: GlobalGameSettings
+): number {
+  const mult = Math.max(0.1, Number(settings.dailyRewardMultiplier) || 1);
+  return Math.max(10, Math.round((Math.max(0, netWorthTotal) / 8) * mult));
+}
+
+

@@ -67,6 +67,8 @@ import {
   checkSeedUnlockMilestones,
   CHEMICAL_CATALOG,
   computeAutoPlantPlacements,
+  computeDailyRewardMoney,
+  computeFarmNetWorth,
   createDefaultFarm,
   createDefaultGlobalSettings,
   createPlotFromEstate,
@@ -2461,14 +2463,14 @@ export function App() {
   const handleClaimDailyReward = useCallback(() => {
     const todayKey = getTodayDateKey();
     const adventure = getDailyAdventureForDate(todayKey);
-    const rewardMoney = Math.max(
-      10,
-      Math.round(adventure.rewardMoney * settings.dailyRewardMultiplier)
-    );
 
     void ensureSignedInAndPersist('claim_daily_reward', (current) => {
       const adv = ensureTodayAdventure(current.dailyAdventure, todayKey);
       if (adv.rewardClaimed || !adv.completedSteps.every(Boolean)) return null;
+
+      const perks = getVillagePerkBonuses(current);
+      const netWorth = computeFarmNetWorth(current, settings, Date.now(), perks.extraWitherMs);
+      const rewardMoney = computeDailyRewardMoney(netWorth.total, settings);
 
       const nextSeeds = { ...current.seedInventory };
       for (const [sid, qty] of Object.entries(adventure.rewardSeeds)) {
@@ -2494,7 +2496,7 @@ export function App() {
         },
         sound: 'reward',
         toast: {
-          text: `Daily Tasks Complete! Earned ${formatCurrency(rewardMoney)} + bonus supplies!`,
+          text: `Daily Tasks Complete! Earned ${formatCurrency(rewardMoney)} (1/8 of Net Worth) + bonus supplies!`,
           tone: 'success',
         },
       };
@@ -3452,6 +3454,7 @@ export function App() {
           <DailyAdventurePanel
             farm={farm}
             settings={settings}
+            now={now}
             onClaimReward={handleClaimDailyReward}
             onClaimAchievement={handleClaimAchievement}
             onClaimAllAchievements={handleClaimAllAchievements}
