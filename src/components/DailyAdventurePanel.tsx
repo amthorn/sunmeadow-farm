@@ -95,7 +95,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
     ? "Well look at that — every single chore checked off! Come claim your thank-you basket!"
     : completedCount > 0
     ? `You’re already ${completedCount}/${adventure.steps.length} of the way through today’s list! You’ve got the magic touch.`
-    : "Good morning! My old knees could sure use a hand with today’s chores — check them off in order for a basket worth 1/8 of your Net Worth!";
+    : "Good morning! My old knees could sure use a hand with today’s chores — check them off in order for a basket worth 1/50 of your Net Worth!";
 
   const rewardItems: string[] = [];
   for (const [seedId, qty] of Object.entries(adventure.rewardSeeds)) {
@@ -182,7 +182,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
               <h1 className="page-title">Achievements</h1>
               <p className="page-subtitle">
                 Track your Farm Net Worth, complete today&apos;s Daily Tasks for{' '}
-                <strong>1/8 of your Net Worth</strong>, and claim coin prizes across{' '}
+                <strong>1/50 of your Net Worth</strong>, and claim coin prizes across{' '}
                 <strong>{ACHIEVEMENT_CATALOG.length} farm milestones</strong>.
               </p>
             </div>
@@ -243,7 +243,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
               {formatCurrency(netWorth.total)}
             </strong>
             <span className="net-worth-daily-tag">
-              <Gift size={13} /> Daily Reward (1/8):{' '}
+              <Gift size={13} /> Daily Reward (1/50):{' '}
               <strong>{formatCurrency(rewardMoney)}</strong>
             </span>
           </div>
@@ -319,7 +319,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
               <div>
                 <strong>{adventure.title} — All Done for Today!</strong>
                 <p>
-                  You already claimed today&apos;s daily reward basket (1/8 of your Net Worth). A
+                  You already claimed today&apos;s daily reward basket (1/50 of your Net Worth). A
                   fresh chore list arrives tomorrow morning.
                 </p>
               </div>
@@ -350,7 +350,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
                   </span>
                   <div className="reward-cash">{formatCurrency(rewardMoney)}</div>
                   <div className="reward-networth-note">
-                    1/8 of your {formatCurrency(netWorth.total)} Net Worth
+                    1/50 of your {formatCurrency(netWorth.total)} Net Worth
                     {settings.dailyRewardMultiplier !== 1
                       ? ` · ${settings.dailyRewardMultiplier.toFixed(2)}× rule`
                       : ''}
