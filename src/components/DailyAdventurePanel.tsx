@@ -110,8 +110,12 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
     }
   }
 
-  // Evaluate all 60 achievements against live farm state
-  const evaluatedAchievements = useMemo(() => evaluateAllAchievements(farm), [farm]);
+  // Evaluate all achievements against live farm state and Net Worth
+  const evaluatedAchievements = useMemo(
+    () => evaluateAllAchievements(farm, settings, now, netWorth.total),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [farm, settings, netWorth.total]
+  );
 
   const claimableList = useMemo(
     () => evaluatedAchievements.filter((item) => item.isClaimable),
@@ -450,7 +454,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
         )}
       </div>
 
-      {/* SECTION 2: 60 FARM ACHIEVEMENTS */}
+      {/* SECTION 2: FARM ACHIEVEMENTS */}
       <div className="achievements-catalog-section">
         <div className="section-heading-row">
           <div className="section-heading-left">
