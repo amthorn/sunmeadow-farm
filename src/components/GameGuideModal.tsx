@@ -445,10 +445,11 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ isOpen, onClose 
               </div>
               <ul className="guide-list">
                 <li>
-                  <strong>Daily Tasks (In-Order Chores):</strong> Every day brings a fresh 4-step
-                  chore list at the top of the <strong>Achievements</strong> page. Complete the
-                  steps <strong>in order</strong> (Step 1 → Step 2 → Step 3 → Step 4) to claim bonus
-                  coins, seeds &amp; tonics, and grow your streak.
+                  <strong>Net Worth &amp; Daily Tasks:</strong> View your total{' '}
+                  <strong>Farm Net Worth</strong> (cash, land, barns, crops, livestock, supplies,
+                  and unlocks) at the top of the <strong>Achievements</strong> page. Completing
+                  today&apos;s 4-step chore list <strong>in order</strong> rewards{' '}
+                  <strong>1/8 of your Net Worth</strong> plus bonus seeds &amp; tonics!
                 </li>
                 <li>
                   <strong>Town Orders &amp; Village Perks:</strong> Visit the{' '}

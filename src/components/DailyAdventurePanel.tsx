@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Flame,
   Gift,
+  Landmark,
   Lock,
   Sparkles,
   Trophy,
@@ -20,6 +21,8 @@ import {
 } from '../game/achievements';
 import {
   CHEMICAL_CATALOG,
+  computeDailyRewardMoney,
+  computeFarmNetWorth,
   ensureTodayAdventure,
   formatCurrency,
   getDailyAdventureForDate,
@@ -27,6 +30,7 @@ import {
   getEffectiveSeedById,
   getTodayDateKey,
 } from '../game/catalog';
+import { getVillagePerkBonuses } from '../game/townOrders';
 import {
   AchievementCategory,
   GlobalGameSettings,
@@ -37,6 +41,7 @@ import { MimiArtwork } from './PlantArtwork';
 interface DailyAdventurePanelProps {
   farm: PlayerFarm;
   settings: GlobalGameSettings;
+  now: number;
   onClaimReward: () => void;
   onClaimAchievement: (achievementId: string) => void;
   onClaimAllAchievements: () => void;
@@ -48,6 +53,7 @@ type AchievementFilter = 'all' | 'ready' | AchievementCategory;
 export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
   farm,
   settings,
+  now,
   onClaimReward,
   onClaimAchievement,
   onClaimAllAchievements,
@@ -64,10 +70,16 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
   const activeIdx = progress.completedSteps.findIndex((done) => !done);
   const allComplete = activeIdx === -1;
   const completedCount = progress.completedSteps.filter(Boolean).length;
-  const rewardMoney = Math.max(
-    10,
-    Math.round(adventure.rewardMoney * settings.dailyRewardMultiplier)
+
+  const perks = useMemo(() => getVillagePerkBonuses(farm), [farm]);
+  const netWorthTick = Math.floor(now / 2000);
+  const netWorth = useMemo(
+    () => computeFarmNetWorth(farm, settings, now, perks.extraWitherMs),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [farm, settings, perks.extraWitherMs, netWorthTick]
   );
+  const rewardMoney = computeDailyRewardMoney(netWorth.total, settings);
+  const suppliesAndUnlocks = netWorth.inventory + netWorth.unlocks;
 
   const mimiMood = progress.rewardClaimed
     ? 'happy'
@@ -83,7 +95,7 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
     ? "Well look at that — every single chore checked off! Come claim your thank-you basket!"
     : completedCount > 0
     ? `You’re already ${completedCount}/${adventure.steps.length} of the way through today’s list! You’ve got the magic touch.`
-    : "Good morning! My old knees could sure use a hand with today’s chores — check them off in order for a basket of coins!";
+    : "Good morning! My old knees could sure use a hand with today’s chores — check them off in order for a basket worth 1/8 of your Net Worth!";
 
   const rewardItems: string[] = [];
   for (const [seedId, qty] of Object.entries(adventure.rewardSeeds)) {
@@ -169,9 +181,9 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
             <div>
               <h1 className="page-title">Achievements</h1>
               <p className="page-subtitle">
-                Complete today&apos;s Daily Tasks and earn coin prizes across{' '}
-                <strong>{ACHIEVEMENT_CATALOG.length} farm milestones</strong>. Harder goals pay
-                bigger rewards!
+                Track your Farm Net Worth, complete today&apos;s Daily Tasks for{' '}
+                <strong>1/8 of your Net Worth</strong>, and claim coin prizes across{' '}
+                <strong>{ACHIEVEMENT_CATALOG.length} farm milestones</strong>.
               </p>
             </div>
           </div>
@@ -209,6 +221,60 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
             </button>
           </div>
         )}
+      </div>
+
+      {/* FARM NET WORTH CARD */}
+      <div className="net-worth-card" role="region" aria-label="Farm Net Worth">
+        <div className="net-worth-header">
+          <div className="net-worth-title-block">
+            <span className="net-worth-icon" aria-hidden="true">
+              <Landmark size={22} />
+            </span>
+            <div>
+              <h2 className="net-worth-heading">Farm Net Worth</h2>
+              <p className="net-worth-subtitle">
+                Everything you own across all farms — grows your Daily Tasks reward automatically.
+              </p>
+            </div>
+          </div>
+          <div className="net-worth-total-box">
+            <span className="net-worth-total-label">Total Net Worth</span>
+            <strong className="net-worth-total-amount" data-testid="farm-net-worth-total">
+              {formatCurrency(netWorth.total)}
+            </strong>
+            <span className="net-worth-daily-tag">
+              <Gift size={13} /> Daily Reward (1/8):{' '}
+              <strong>{formatCurrency(rewardMoney)}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="net-worth-breakdown-grid">
+          <div className="net-worth-tile">
+            <span>Cash on Hand</span>
+            <strong>{formatCurrency(netWorth.cash)}</strong>
+          </div>
+          <div className="net-worth-tile">
+            <span>Land &amp; Expansions</span>
+            <strong>{formatCurrency(netWorth.land)}</strong>
+          </div>
+          <div className="net-worth-tile">
+            <span>Barns</span>
+            <strong>{formatCurrency(netWorth.barns)}</strong>
+          </div>
+          <div className="net-worth-tile">
+            <span>Growing Crops</span>
+            <strong>{formatCurrency(netWorth.crops)}</strong>
+          </div>
+          <div className="net-worth-tile">
+            <span>Livestock</span>
+            <strong>{formatCurrency(netWorth.livestock)}</strong>
+          </div>
+          <div className="net-worth-tile">
+            <span>Supplies &amp; Unlocks</span>
+            <strong>{formatCurrency(suppliesAndUnlocks)}</strong>
+          </div>
+        </div>
       </div>
 
       {/* SECTION 1: DAILY TASKS */}
@@ -253,8 +319,8 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
               <div>
                 <strong>{adventure.title} — All Done for Today!</strong>
                 <p>
-                  You already claimed today&apos;s {formatCurrency(rewardMoney)} basket. A fresh
-                  chore list arrives tomorrow morning.
+                  You already claimed today&apos;s daily reward basket (1/8 of your Net Worth). A
+                  fresh chore list arrives tomorrow morning.
                 </p>
               </div>
             </div>
@@ -283,6 +349,12 @@ export const DailyAdventurePanel: React.FC<DailyAdventurePanelProps> = ({
                     <Gift size={14} /> Mimi&apos;s Daily Reward
                   </span>
                   <div className="reward-cash">{formatCurrency(rewardMoney)}</div>
+                  <div className="reward-networth-note">
+                    1/8 of your {formatCurrency(netWorth.total)} Net Worth
+                    {settings.dailyRewardMultiplier !== 1
+                      ? ` · ${settings.dailyRewardMultiplier.toFixed(2)}× rule`
+                      : ''}
+                  </div>
                   <ul className="reward-bonus-list">
                     {rewardItems.map((item) => (
                       <li key={item}>{item}</li>
